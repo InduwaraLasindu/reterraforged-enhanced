@@ -10,13 +10,13 @@ license="LGPL-3.0-only"
 
 [[mods]]
     modId="reterraforged"
-    displayName="ReTerraForged"
+    displayName="ReTerraForged Enhanced"
     version="${version}"
-    authors="dags,Won-Ton,raccoonman"
-    credits="dags,Won-Ton,raccoonman"
+    authors="InduwaraLasindu"
+    credits="dags, Won-Ton, raccoonman, Vladeezyy"
     bannerFile="logo.png"
-    displayURL="https://github.com/Vladeezyy/reterraforged"
-    issueTrackerURL="https://github.com/Vladeezyy/reterraforged/issues"
+    displayURL="https://github.com/InduwaraLasindu/reterraforged-enhanced"
+    issueTrackerURL="https://github.com/InduwaraLasindu/reterraforged-enhanced/issues"
     description="Terrain generation for Minecraft ${minecraft_version} with configurable archipelagos, island mountains and volcanoes, adjustable island coasts and beaches, and corrected island biome routing."
 
 [[dependencies.reterraforged]]
