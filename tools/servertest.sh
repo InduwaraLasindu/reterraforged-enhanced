@@ -13,7 +13,8 @@
 # be identical. More (the FreeTerraForged release test plan): SEED=<number or text> another seed; PRESET=set:...seaLevel=
 # ...;...lavaLevel=... with EXTREMES=1 checks such a world ("rtf extremes"); HEIGHTS_REF=<file> [HEIGHTS_MODE=heights|
 # ground|all] the same shape as another run (MODS=biomes-o-plenty against a run without); LEGACY=<old version> a world
-# of that release opened with this build has the same ground as a new one (no seams); NOPRESET=1 a vanilla reference
+# of that release opened with this build has the same ground as a new one (no seams). LEGACY_REPO=owner/repo selects
+# its GitHub release repository (default Vladeezyy/reterraforged). NOPRESET=1 a vanilla reference
 # world; SKIP_STRUCTURES=1 leaves the structure test out, SKIP_SELFTEST=1 the self test (quick runs that only need the
 # world's shape: with both about 1 minute a loader instead of 6; compare such heights only with another SKIP_SELFTEST
 # run: a few "base" samples come out 1-2 blocks off when the self test has generated the chunks around them). tools/uiparity.sh: the preset screen's world.
@@ -69,6 +70,7 @@ FABRIC_API=${FABRIC_API:-$(prop fabric_api_test_version)}
 FABRIC_API=${FABRIC_API:-$(prop fabric_api_version)}
 LEGACY_FABRIC_API=${LEGACY_FABRIC_API:-$(prop fabric_api_legacy_test_version)}
 LEGACY_FABRIC_API=${LEGACY_FABRIC_API:-$FABRIC_API}
+LEGACY_REPO=${LEGACY_REPO:-Vladeezyy/reterraforged}
 # fabric_api_jar <version>: the Fabric API jar of that version for this Minecraft version, cached in run/fabric-api
 fabric_api_jar() {
     local f="run/fabric-api/fabric-api-$1.jar"
@@ -223,11 +225,15 @@ for loader in $LOADERS; do
     # the old version generated and the ones this build generates must have the same ground (no seams in old worlds)
     legacy=PASS
     if [ -n "$LEGACY" ]; then
-        old="run/legacy/$LEGACY"; mkdir -p "$old"
-        rel="https://github.com/Vladeezyy/reterraforged/releases/download/v$LEGACY-$MC"
+        old="run/legacy/$LEGACY_REPO/v$LEGACY-$MC"; mkdir -p "$old"
+        rel="https://github.com/$LEGACY_REPO/releases/download/v$LEGACY-$MC"
         oldjar="$old/reterraforged-$LEGACY-$loader-$MC.jar"
-        [ -s "$oldjar" ] || curl -fsSL -o "$oldjar" "$rel/reterraforged-$LEGACY-$loader-$MC.jar"
-        [ -s "$old/preset.zip" ] || curl -fsSL -o "$old/preset.zip" "$rel/reterraforged-preset-$MC.zip"
+        if ! { [ -s "$oldjar" ] || curl -fsSL --retry 3 --remove-on-error -o "$oldjar" "$rel/reterraforged-$LEGACY-$loader-$MC.jar"; } ||
+           ! { [ -s "$old/preset.zip" ] || curl -fsSL --retry 3 --remove-on-error -o "$old/preset.zip" "$rel/reterraforged-preset-$MC.zip"; }; then
+            echo "$loader: could not download the legacy jar or preset from $rel"
+            FAILS=$((FAILS+1))
+            continue
+        fi
         rm -rf "$dir/world-legacy"; mkdir -p "$dir/world-legacy/datapacks"; cp "$old/preset.zip" "$dir/world-legacy/datapacks/"
         printf "${props}level-name=world-legacy\n" > "$dir/server.properties"
         rm -f "$dir"/mods/reterraforged-*.jar; cp "$oldjar" "$dir/mods/"
