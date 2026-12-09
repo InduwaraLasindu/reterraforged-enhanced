@@ -1,9 +1,11 @@
-# ReTerraForged Enhanced for Minecraft 26.3
+# ReTerraForged Enhanced for Minecraft 26.4
 
-This branch builds Enhanced for Fabric and NeoForge on Minecraft 26.3. The pinned upgrade reference is
-[From the Ashes 0.0.36](https://github.com/Vladeezyy/reterraforged/releases/tag/v0.0.36-26.3).
-Use JDK 25 and run `./gradlew build` or `gradlew.bat build` on Windows.
+This branch tracks the experimental 26.4 port from the 26.3 Enhanced branch. It uses Java 25, Fabric Loader 0.20.1
+with Fabric API 0.169.3, and NeoForge 26.4.0.2-beta. The older TerraBlender API is a compile-only dependency. Validate
+a compatible 26.4 TerraBlender release separately before claiming integration support.
 
-The [Enhanced roadmap](https://github.com/InduwaraLasindu/reterraforged-enhanced/blob/main/docs/roadmap/README.md) tracks
-work across Minecraft versions. The [Actions runs](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions)
-show build and compatibility results. Report issues in [Enhanced](https://github.com/InduwaraLasindu/reterraforged-enhanced/issues).
+The compatibility gate for this preview is a working Fabric and NeoForge build, a new preset world on both loaders,
+minimum Fabric and cross-loader preset checks. This branch has no From the Ashes release for a same-version upgrade check.
+
+See [the 26.4 migration primer](https://github.com/neoforged/.github/blob/main/primers/26.4/index.md) and the
+[Enhanced roadmap](https://github.com/InduwaraLasindu/reterraforged-enhanced/blob/main/docs/roadmap/README.md).

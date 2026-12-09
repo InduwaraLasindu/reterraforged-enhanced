@@ -29,14 +29,11 @@
     ]
   },
   "depends": {
-    "fabricloader": ">=0.16",
+    "fabricloader": ">=0.20.1",
     "fabric-api": ">=${fabric_api_min}",
     "minecraft": "${minecraft_range_fabric}"
   },
   "accessWidener": "reterraforged.accesswidener",
-  "suggests": {
-    "terrablender": ">=26.3.0.0"
-  },
   "mixins": [
     "reterraforged-common.mixins.json",
     "reterraforged-fabric.mixins.json"

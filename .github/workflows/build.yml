@@ -1,17 +1,4 @@
-# Build on every push and pull request, then the release jars on real NeoForge and Fabric servers, at the same time
-# (tools/servertest.sh, structures left out):
-# - server-test new: a new world with this build's preset: the self test, rtf weather;
-# - server-test legacy: a world made by the last release for this Minecraft version, opened with this build: the same
-#   ground as a new world of that preset (worlds made before keep their terrain);
-# - fabric-minimum: the self test on the Fabric Loader and Fabric API the mod is built against and requires (the other
-#   Fabric servers run the newest ones, fabric_*_test_version in gradle.properties);
-# - fingerprint: the baseline release's jar and this build, each with that release's preset datapack on the same runner,
-#   hash the same blocks and biomes (a change of the code keeps the world of an existing preset);
-# - preset-other-loader: each loader's export has the biome modifiers of both, and the self test passes with it on the
-#   other loader (a NeoForge pack on Fabric had no trees, erosion or swamp surface of the mod), the same world as its own;
-# - parity: NeoForge and Fabric make the same world, and Fabric the same on its newest and its minimum versions.
-# The jars are kept as artifacts, and the server logs and world shapes of every test; the new world's NeoForge export
-# (server-neoforge-new) holds the preset datapack a release ships.
+# 26.4 has no released ReTerraForged baseline. The preview checks current worlds and loader parity.
 name: Build
 
 on:
@@ -22,10 +9,6 @@ on:
 
 permissions:
   contents: read
-
-env:
-  BASELINE_REPOSITORY: Vladeezyy/reterraforged
-  BASELINE_VERSION: '0.0.36'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -89,7 +72,7 @@ jobs:
       fail-fast: false
       matrix:
         loader: [neoforge, fabric]
-        world: [new, legacy]
+        world: [new]
     steps:
       # no token in .git/config: a release's jar runs in this job
       - uses: actions/checkout@v7
@@ -108,11 +91,7 @@ jobs:
       - name: Server test
         run: |
           sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
-          if [ "${{ matrix.world }}" = legacy ]; then
-            LEGACY_REPO="$BASELINE_REPOSITORY" LEGACY="$BASELINE_VERSION" SKIP_SELFTEST=1 SKIP_STRUCTURES=1 JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh ${{ matrix.loader }}
-          else
-            WEATHER=1 SKIP_STRUCTURES=1 JAVA=$JAVA_HOME/bin/java bash tools/servertest.sh ${{ matrix.loader }}
-          fi
+          WEATHER=1 SKIP_STRUCTURES=1 JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh ${{ matrix.loader }}
 
       # with the preset datapack of each loader's export: preset-other-loader runs it on the other loader
       - name: Upload the world shape and logs
@@ -168,80 +147,6 @@ jobs:
             run/server-*/*.log
             run/server-*/logs/latest.log
             run/server-*/fabric-versions.txt
-          if-no-files-found: ignore
-
-  # the world of an existing preset stays the same: the baseline release's NeoForge jar and this build, one after the other
-  # on this runner with that release's preset datapack (a reference taken on another machine differed in a few full
-  # chunks without any change). One generation thread (servertest.sh sets it): about two quick runs
-  fingerprint:
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      MC: ${{ needs.build.outputs.mc }}
-    steps:
-      # no token in .git/config: a release's jar runs in this job
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: jars
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: ${{ needs.build.outputs.java }}
-
-      # gh with the token, nothing downloaded runs here
-      - name: Download the baseline release
-        run: |
-          url="https://github.com/$BASELINE_REPOSITORY/releases/download/v$BASELINE_VERSION-$MC"
-          mkdir -p release
-          for asset in "reterraforged-$BASELINE_VERSION-neoforge-$MC.jar" "reterraforged-preset-$MC.zip"; do
-            curl -fsSL --retry 3 --remove-on-error -o "release/$asset" "$url/$asset"
-            test -s "release/$asset"
-          done
-
-      # the release's run only gives the reference: its other results do not fail the job
-      - name: Fingerprint of the baseline release
-        run: |
-          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
-          mkdir -p fingerprints
-          MOD_JAR="release/reterraforged-$BASELINE_VERSION-neoforge-$MC.jar" PRESET_ZIP="release/reterraforged-preset-$MC.zip" FINGERPRINT=1 SKIP_SELFTEST=1 SKIP_STRUCTURES=1 JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh neoforge \
-            || echo "::warning::the run of release $BASELINE_VERSION reported failures (release-console.log); only its fingerprint is used"
-          cp run/server-neoforge/console.log fingerprints/release-console.log || true
-          mv run/fingerprint-neoforge.txt fingerprints/release.txt || { echo "release $LAST wrote no fingerprint"; exit 1; }
-
-      # moved away above: a run that fails here leaves no stale fingerprint behind to compare
-      - name: Fingerprint of this build
-        run: |
-          st=0
-          PRESET_ZIP=release/reterraforged-preset-$MC.zip FINGERPRINT=1 SKIP_SELFTEST=1 SKIP_STRUCTURES=1 JAVA=$JAVA_HOME/bin/java bash tools/servertest.sh neoforge || st=$?
-          cp run/server-neoforge/console.log fingerprints/build-console.log || true
-          mv run/fingerprint-neoforge.txt fingerprints/build.txt || echo "this build wrote no fingerprint"
-          exit $st
-
-      # base and surface exact; a few full chunks may differ where features cross chunk borders (tools/comparefingerprint.py)
-      - name: The release's preset makes the same world
-        if: ${{ !cancelled() }}
-        run: |
-          [ -f fingerprints/release.txt ] && [ -f fingerprints/build.txt ] || { echo "a fingerprint is missing"; exit 1; }
-          r=$(python3 tools/comparefingerprint.py fingerprints/release.txt fingerprints/build.txt)
-          echo "$r"
-          { echo "### $BASELINE_REPOSITORY $BASELINE_VERSION against this build (NeoForge, $MC)"; echo; echo '```'; echo "$r"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$r" == *" differ where features cross chunk borders"* ]]; then echo "::notice::full chunks that differ: ${r##*: }"; fi
-          [[ "$r" == PASS* ]]
-
-      - name: Upload the fingerprints
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: fingerprint-neoforge
-          path: |
-            fingerprints/
-            run/heights-*.txt
           if-no-files-found: ignore
 
   # each loader's export (server-test new) on the other loader: the datapack has both loaders' biome modifier folders,

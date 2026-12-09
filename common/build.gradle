@@ -8,7 +8,8 @@ loom {
 
 dependencies {
     implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
-    compileOnly "com.github.glitchfiend:TerraBlender-neoforge:${rootProject.minecraft_version}-${rootProject.terrablender_version}"
+    // Compile the optional integration against the 26.3 API until a 26.4 artifact is available.
+    compileOnly "com.github.glitchfiend:TerraBlender-neoforge:26.3-${rootProject.terrablender_version}"
 	compileOnly "com.electronwill.night-config:toml:3.6.7"
 	testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
