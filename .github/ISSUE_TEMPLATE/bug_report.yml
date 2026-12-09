@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! The more of this you fill in, the faster we can find it. Please check the [open issues](https://github.com/Vladeezyy/reterraforged/issues) first.
+        Please check the [open Enhanced issues](https://github.com/InduwaraLasindu/reterraforged-enhanced/issues) first.
   - type: dropdown
     id: minecraft
     attributes:

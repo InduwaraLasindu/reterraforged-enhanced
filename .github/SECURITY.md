@@ -2,14 +2,11 @@
 
 ## Supported versions
 
-Fixes go into the latest release of ReTerraForged for each supported Minecraft version: 1.21.1, 1.21.3, 1.21.4,
-1.21.5, 1.21.8, 1.21.10, 1.21.11, 26.1.2, 26.2 and 26.3, on NeoForge and Fabric. Older releases are not updated.
+Enhanced development starts on Minecraft 1.21.1 with NeoForge and Fabric.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for a security problem (for example a crafted preset or datapack that crashes a
-server or reads files it should not). Report it privately through GitHub instead:
-[Report a vulnerability](https://github.com/Vladeezyy/reterraforged/security/advisories/new).
-
-Include the Minecraft version, the loader, the ReTerraForged version and the steps to reproduce. You will get an
-answer there; once a fix is released the advisory is published with credit to you, if you like.
+Please report security problems privately to the Enhanced maintainer. When GitHub private reporting is enabled, use
+the **Report a vulnerability** button on the
+[Enhanced advisories page](https://github.com/InduwaraLasindu/reterraforged-enhanced/security/advisories).
+Include the Minecraft, loader and mod versions and the steps to reproduce.
