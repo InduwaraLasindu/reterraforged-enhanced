@@ -5,7 +5,7 @@
 #   ground as a new world of that preset (worlds made before keep their terrain);
 # - fabric-minimum: the self test on the Fabric Loader and Fabric API the mod is built against and requires (the other
 #   Fabric servers run the newest ones, fabric_*_test_version in gradle.properties);
-# - fingerprint: the last release's jar and this build, each with that release's preset datapack on the same runner,
+# - fingerprint: the baseline release's jar and this build, each with that release's preset datapack on the same runner,
 #   hash the same blocks and biomes (a change of the code keeps the world of an existing preset);
 # - preset-other-loader: each loader's export has the biome modifiers of both, and the self test passes with it on the
 #   other loader (a NeoForge pack on Fabric had no trees, erosion or swamp surface of the mod), the same world as its own;
@@ -20,9 +20,12 @@ on:
   pull_request:
   workflow_dispatch:
 
-# read only: checkout, and gh release list and download of the last release (legacy and fingerprint)
 permissions:
   contents: read
+
+env:
+  BASELINE_REPOSITORY: Vladeezyy/reterraforged
+  BASELINE_VERSION: '0.0.36'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -102,28 +105,11 @@ jobs:
           distribution: temurin
           java-version: ${{ needs.build.outputs.java }}
 
-      # legacy: the last release for this Minecraft version (v<version>-<mc>); none yet: nothing to compare with. The
-      # token only here: the release's jar runs in the next step, without it
-      - name: Last release
-        id: last
-        if: matrix.world == 'legacy'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MC: ${{ needs.build.outputs.mc }}
-        run: |
-          last=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' | grep -- "-$MC\$" | sed 's/^v//; s/-[^-]*$//' | sort -V | tail -1)
-          echo "version=$last" >> "$GITHUB_OUTPUT"
-
       - name: Server test
-        env:
-          LAST: ${{ steps.last.outputs.version }}
-          MC: ${{ needs.build.outputs.mc }}
         run: |
           sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
           if [ "${{ matrix.world }}" = legacy ]; then
-            if [ -z "$LAST" ]; then echo "no release for $MC yet, nothing to compare"; exit 0; fi
-            echo "worlds of $LAST"
-            LEGACY=$LAST SKIP_SELFTEST=1 SKIP_STRUCTURES=1 JAVA=$JAVA_HOME/bin/java bash tools/servertest.sh ${{ matrix.loader }}
+            LEGACY_REPO="$BASELINE_REPOSITORY" LEGACY="$BASELINE_VERSION" SKIP_SELFTEST=1 SKIP_STRUCTURES=1 JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh ${{ matrix.loader }}
           else
             WEATHER=1 SKIP_STRUCTURES=1 JAVA=$JAVA_HOME/bin/java bash tools/servertest.sh ${{ matrix.loader }}
           fi
@@ -184,7 +170,7 @@ jobs:
             run/server-*/fabric-versions.txt
           if-no-files-found: ignore
 
-  # the world of an existing preset stays the same: the last release's NeoForge jar and this build, one after the other
+  # the world of an existing preset stays the same: the baseline release's NeoForge jar and this build, one after the other
   # on this runner with that release's preset datapack (a reference taken on another machine differed in a few full
   # chunks without any change). One generation thread (servertest.sh sets it): about two quick runs
   fingerprint:
@@ -209,33 +195,27 @@ jobs:
           java-version: ${{ needs.build.outputs.java }}
 
       # gh with the token, nothing downloaded runs here
-      - name: Download the last release
-        id: last
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Download the baseline release
         run: |
-          last=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' | grep -- "-$MC\$" | sed 's/^v//; s/-[^-]*$//' | sort -V | tail -1)
-          if [ -z "$last" ]; then echo "no release for $MC yet, nothing to compare"; exit 0; fi
-          gh release download "v$last-$MC" --repo "$GITHUB_REPOSITORY" --dir release --pattern "reterraforged-$last-neoforge-$MC.jar" --pattern "reterraforged-preset-$MC.zip"
-          ls -l release
-          echo "version=$last" >> "$GITHUB_OUTPUT"
+          url="https://github.com/$BASELINE_REPOSITORY/releases/download/v$BASELINE_VERSION-$MC"
+          mkdir -p release
+          for asset in "reterraforged-$BASELINE_VERSION-neoforge-$MC.jar" "reterraforged-preset-$MC.zip"; do
+            curl -fsSL --retry 3 --remove-on-error -o "release/$asset" "$url/$asset"
+            test -s "release/$asset"
+          done
 
       # the release's run only gives the reference: its other results do not fail the job
-      - name: Fingerprint of the release
-        if: steps.last.outputs.version != ''
-        env:
-          LAST: ${{ steps.last.outputs.version }}
+      - name: Fingerprint of the baseline release
         run: |
           sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
           mkdir -p fingerprints
-          MOD_JAR=release/reterraforged-$LAST-neoforge-$MC.jar PRESET_ZIP=release/reterraforged-preset-$MC.zip FINGERPRINT=1 SKIP_SELFTEST=1 SKIP_STRUCTURES=1 JAVA=$JAVA_HOME/bin/java bash tools/servertest.sh neoforge \
-            || echo "::warning::the run of release $LAST reported failures (release-console.log); only its fingerprint is used"
+          MOD_JAR="release/reterraforged-$BASELINE_VERSION-neoforge-$MC.jar" PRESET_ZIP="release/reterraforged-preset-$MC.zip" FINGERPRINT=1 SKIP_SELFTEST=1 SKIP_STRUCTURES=1 JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh neoforge \
+            || echo "::warning::the run of release $BASELINE_VERSION reported failures (release-console.log); only its fingerprint is used"
           cp run/server-neoforge/console.log fingerprints/release-console.log || true
           mv run/fingerprint-neoforge.txt fingerprints/release.txt || { echo "release $LAST wrote no fingerprint"; exit 1; }
 
       # moved away above: a run that fails here leaves no stale fingerprint behind to compare
       - name: Fingerprint of this build
-        if: steps.last.outputs.version != ''
         run: |
           st=0
           PRESET_ZIP=release/reterraforged-preset-$MC.zip FINGERPRINT=1 SKIP_SELFTEST=1 SKIP_STRUCTURES=1 JAVA=$JAVA_HOME/bin/java bash tools/servertest.sh neoforge || st=$?
@@ -245,14 +225,12 @@ jobs:
 
       # base and surface exact; a few full chunks may differ where features cross chunk borders (tools/comparefingerprint.py)
       - name: The release's preset makes the same world
-        if: ${{ !cancelled() && steps.last.outputs.version != '' }}
-        env:
-          LAST: ${{ steps.last.outputs.version }}
+        if: ${{ !cancelled() }}
         run: |
           [ -f fingerprints/release.txt ] && [ -f fingerprints/build.txt ] || { echo "a fingerprint is missing"; exit 1; }
           r=$(python3 tools/comparefingerprint.py fingerprints/release.txt fingerprints/build.txt)
           echo "$r"
-          { echo "### Release $LAST against this build, preset of $LAST (NeoForge, $MC)"; echo; echo '```'; echo "$r"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### $BASELINE_REPOSITORY $BASELINE_VERSION against this build (NeoForge, $MC)"; echo; echo '```'; echo "$r"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           if [[ "$r" == *" differ where features cross chunk borders"* ]]; then echo "::notice::full chunks that differ: ${r##*: }"; fi
           [[ "$r" == PASS* ]]
 
