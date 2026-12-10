@@ -2,7 +2,7 @@
 
 ## Starting point
 
-Enhanced starts with Minecraft **1.21.1**, Java **21**, and both **NeoForge and Fabric**. At fork setup on 9 December 2026,
+The original Enhanced baseline is Minecraft **1.21.1**, Java **21**, and both **NeoForge and Fabric**. At fork setup on 9 December 2026,
 Enhanced and From the Ashes had the same `main` commit, [`f634ebc`](https://github.com/Vladeezyy/reterraforged/commit/f634ebc31c9eb4f24d21cccd61c73860cca333df),
 and the same 58 branch names and tips. The latest 1.21.1 release at that point was
 [`v0.0.37-1.21.1`](https://github.com/Vladeezyy/reterraforged/releases/tag/v0.0.37-1.21.1) at `61eb6354`. The three
@@ -21,8 +21,8 @@ import, so a Git diff against racoonman2's 1.20.1 branch is a source comparison 
 
 Enhanced maintains the `mc/1.21.11`, `mc/26.1.2`, `mc/26.2` and `mc/26.3` branches with version-specific loader
 dependencies and pinned compatibility checks. The 26.4 port is tracked in `port/26.4`. The [roadmap](roadmap/README.md)
-lists the verification state, CI runs and 210 scoped proposals. Develop shared behavior on 1.21.1 first and port it
-using the APIs and compatibility fixtures of each target.
+lists the verification state, CI runs and 210 scoped proposals. Prioritize 26.x and 1.21.11 and use a 1.21.1 backport
+when practical. See [maintaining the fork](MAINTAINING.md) for the current version and upstream workflow.
 
 License files for this fork are [LGPL-3.0-only](../LICENSE), [the accompanying GPL-3.0 text](../licenses/COPYING) and
 [the inherited MIT notice](../licenses/LICENSE-MIT). The common build bundles them into both loader JARs.
@@ -106,8 +106,9 @@ additional cases.
 
 ## Initial development priorities
 
-1. Establish a clean 1.21.1 reference run on both loaders. Keep the artifacts and logs for the full build, loader parity,
-   cross-loader export, legacy upgrade and fingerprint checks.
+1. Establish fully verified 26.x and 1.21.11 reference runs on both loaders. Keep artifacts and logs for the full build,
+   loader parity, cross-loader export, legacy upgrade and fingerprint checks. Run the
+   [third-party compatibility checklist](COMPATIBILITY.md) against those references.
 2. Reproduce a focused compatibility bug. [From the Ashes #46](https://github.com/Vladeezyy/reterraforged/issues/46)
    reports that its spawn selection takes precedence over Biome Spawn Point on 1.21.1 NeoForge with 0.0.34. Recheck
    on 0.0.37 with fixed seeds, first with ReTerraForged alone, then with the spawn mod. This is a candidate for

@@ -2,7 +2,24 @@
 
 # ReTerraForged Enhanced
 
-Enhanced is a Minecraft world-generation mod based on [ReTerraForged: From the Ashes](https://github.com/Vladeezyy/reterraforged).
-Development targets Fabric and NeoForge on Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3. Minecraft 26.4 is an active port.
+ReTerraForged Enhanced is a Minecraft world-generation mod for Fabric and NeoForge. It builds on
+[ReTerraForged: From the Ashes](https://github.com/Vladeezyy/reterraforged) and aims for more realistic landscapes,
+more ways to customize them, better performance and strong compatibility with popular mods.
 
-Read the [210-feature roadmap and version status](docs/roadmap/README.md) and the [development guide](docs/DEVELOPMENT.md).
+**Developed with ChatGPT 6.2 Sol.** InduwaraLasindu maintains this fork. ChatGPT 6.2 Sol generated parts of the
+Enhanced fork's code, planning and documentation. The original work comes from **dags and the TerraForged team**,
+**racoonman2 and the ReTerraForged contributors**, **Won-Ton**, **Vladeezyy and the From the Ashes contributors**,
+and the contributors to the inherited ports. See the [full credits, source history and licenses](docs/CREDITS.md).
+
+## Minecraft versions
+
+Primary development targets **Minecraft 26.x and 1.21.11**. The **1.21.1** branch gets best-effort backports.
+The other 1.21.x branches are historical references. Each game and loader combination uses its own build.
+See the [version matrix and build artifacts](docs/roadmap/README.md#minecraft-targets) for current results.
+
+## Project plans
+
+- [210 feature ideas in plain language](docs/roadmap/FEATURES.md) with a roadmap diagram and links to each detailed plan.
+- [Full roadmap and priorities](docs/roadmap/README.md) with implementation steps and checks for every idea.
+- [Mod compatibility and release checks](docs/COMPATIBILITY.md) for LOD renderers, SeedGen, Vulkan, biome mods and rivers.
+- [Change records by version](docs/changes/README.md) and [how we bring in upstream updates](docs/MAINTAINING.md).

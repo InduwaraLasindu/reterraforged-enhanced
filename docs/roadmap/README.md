@@ -1,7 +1,9 @@
 # ReTerraForged Enhanced feature roadmap
 
 **210 planned changes across 10 areas.** Each entry has a tracking ID, an implementation path and a check that
-shows whether it works. The entries are proposals. The version branch and CI links below show what currently builds.
+shows whether it works. The entries are proposals. Read the [plain-language list and visual roadmap](FEATURES.md) for
+the player benefits, or use this page for engineering and version status. The [compatibility checklist](../COMPATIBILITY.md)
+applies to each release candidate.
 
 ## What we inherited
 
@@ -22,14 +24,17 @@ extend the current architecture, targeting known gaps and adding distinct new op
 
 | Minecraft Java | Branch | Java | Fabric and NeoForge evidence |
 | --- | --- | --- | --- |
-| 1.21.1 | `main` | 21 | [Enhanced baseline build and compatibility checks](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48376142777) |
+| 1.21.1, best-effort backports | `main` | 21 | [Enhanced build and world checks](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48566113872) |
 | 1.21.11 | [`mc/1.21.11`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/1.21.11) | 21 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48565277561) |
 | 26.1.2 | [`mc/26.1.2`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.1.2) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383806650) |
 | 26.2 | [`mc/26.2`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.2) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383813761) |
 | 26.3 | [`mc/26.3`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.3) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383833727) |
 | 26.4, released 8 December 2026 | [`port/26.4`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/port/26.4) | 25 | Active port. Requires a verified world on both loaders before promotion. [Port CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions?query=branch%3Aport%2F26.4) |
 
-The 26.x targets cover the latest patch of the 26.1 line and each subsequent game drop listed here.
+Prioritize the latest 26.x release and 1.21.11. The 26.x matrix covers the latest patch of the 26.1 line and each
+subsequent game drop listed here. The other 1.21.x lines are historical references. On a build run, open **Artifacts**
+and download **jars**. Use the file ending in `-fabric-<minecraft>.jar` or `-neoforge-<minecraft>.jar` for the matching
+loader and game. Use the Fabric API version required for that game.
 The 26.4 port starts from 26.3 because From the Ashes has no 26.4 release. It targets Fabric Loader 0.20.1 with
 Fabric API 0.169.3 and NeoForge 26.4.0.2-beta. The existing 26.1.2, 26.2 and 26.3 branches each keep their own
 Minecraft and loader dependencies.
@@ -71,9 +76,9 @@ and COM-19 gate the 26.4-only content in CAV-11.
 - **Use a sample set.** Start with Default plus the most affected preset. Include valleys, island coasts and steep
   slopes with fixed seeds and coordinates. Add inland, cold or dry fixtures as needed. Compare map images and in-world
   samples where a proposal changes visuals.
-- **Verify every affected branch.** Start shared work on 1.21.1, then port to 1.21.11 and the 26.x lines using their
-  native APIs. Use a tagged fallback when newer vanilla content is missing on the legacy branch. Run both loaders
-  before advertising support for a feature.
+- **Verify every affected branch.** Start shared work on a current 26.x line or 1.21.11, then port to the other
+  maintained targets using their native APIs. Backport to 1.21.1 when feasible. Run both loaders and the relevant
+  [mod compatibility checks](../COMPATIBILITY.md) before advertising support for a feature.
 - **Record evidence.** Attach checks for codec and preset changes, server startup and loader parity for runtime
   changes, and client screenshots or UI smoke tests for visual changes. Attach before/after fingerprints when changing
   engine internals and record a reason for expected differences on an opt-in preset.

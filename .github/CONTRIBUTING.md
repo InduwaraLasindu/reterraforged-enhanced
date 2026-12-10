@@ -11,8 +11,10 @@ version in the report.
 
 ## How the repository is laid out
 
-- `main` is the starting point for shared development on Minecraft 1.21.1. The [roadmap](../docs/roadmap/README.md)
-  links the maintained Minecraft branches, build checks and proposals.
+- Prioritize the latest Minecraft 26.x and 1.21.11. The [roadmap](../docs/roadmap/README.md) links the maintained
+  branches and build checks. Backport to 1.21.1 when practical.
+- Use the [compatibility checklist](../docs/COMPATIBILITY.md) and document meaningful changes in the
+  [change records](../docs/changes/README.md). Include the source and credit for inherited changes.
 - `common/` holds the code shared by both loaders; `neoforge/` and `fabric/` the loader-specific parts.
 - Preserve terrain and biomes for saved presets. Gate intentional generation changes with a setting or the world's
   `generationVersion`. Handle serialized preset migrations through `settingsVersion` and `PresetMigration`.
