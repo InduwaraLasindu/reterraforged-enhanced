@@ -21,7 +21,6 @@ public class RTFNeoForge {
     	RTFCommon.bootstrap();
 
     	if (dist == Dist.CLIENT) {
-    		modEventBus.addListener(RTFNeoForgeClient::registerPresetEditors);
     		RTFNeoForgeClient.registerEvents();
     	}
     	RTFNeoForgeNetwork.register(modEventBus);

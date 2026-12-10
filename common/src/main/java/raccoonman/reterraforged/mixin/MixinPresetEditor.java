@@ -1,4 +1,4 @@
-package raccoonman.reterraforged.fabric.mixin;
+package raccoonman.reterraforged.mixin;
 
 import java.util.HashMap;
 import java.util.Map;

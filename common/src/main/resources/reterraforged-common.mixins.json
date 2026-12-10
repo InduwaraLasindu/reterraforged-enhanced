@@ -44,7 +44,8 @@
 		"ScreenInvoker",
 		"MixinMinecraft",
 		"MixinCreateWorldScreen",
-		"MixinCreateWorldGameTab"
+		"MixinCreateWorldGameTab",
+		"MixinPresetEditor"
   	],
   	"injectors": {
 		"defaultRequire": 1
