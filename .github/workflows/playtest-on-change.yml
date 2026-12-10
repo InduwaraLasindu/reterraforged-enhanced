@@ -1,0 +1,21 @@
+name: Minecraft playtest
+
+on:
+  push:
+    branches: [mc/1.21.11, mc/26.1.2, mc/26.2, mc/26.3, port/26.4]
+    paths:
+      - 'common/src/**'
+      - 'fabric/src/**'
+      - 'neoforge/src/**'
+      - '**/*.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'tools/**'
+      - '.github/workflows/playtest-on-change.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  playtest:
+    uses: InduwaraLasindu/reterraforged-enhanced/.github/workflows/playtest.yml@main
