@@ -84,6 +84,8 @@ if [ -z "${VK_DRIVER_FILES:-}" ] && [ -d /usr/share/vulkan/icd.d ]; then
     driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
     if [ -n "$driver" ]; then
         export VK_DRIVER_FILES="$driver"
+        # Minecraft 26.4 filters out CPU devices unless its Vulkan backend opts in.
+        export JDK_JAVA_OPTIONS="${JDK_JAVA_OPTIONS:+$JDK_JAVA_OPTIONS }-Drenderpearl.vulkan.allowcpudevice=true"
     fi
 fi
 xvfb=(xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX')

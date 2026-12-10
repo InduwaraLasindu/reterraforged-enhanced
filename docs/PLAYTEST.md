@@ -37,8 +37,8 @@ For before/after reviews, use the same game version, loader, profile, seed and f
 river found by searching around spawn can move as the generator changes. Compare those screenshots for overall
 appearance and use the fixed targets to examine terrain at the same coordinates. The reference seed is `20261013`.
 
-Share the **Actions run link** in ChatGPT. The connected GitHub account can retrieve the artifact, read `report.json`,
-inspect screenshots and diagnose failures from the raw logs. GitHub holds the files for up to 90 days. Record useful
+ChatGPT can retrieve the latest run directly through GitHub. To request a review of a particular commit, share
+its **Actions run link**. ChatGPT can read the report, inspect screenshots and diagnose failures from the raw logs. GitHub holds the files for up to 90 days. Record useful
 results and links in the [version change notes](changes/README.md). For a longer-lived visual comparison, retain the
 chosen before/after images with the release evidence.
 

@@ -10,6 +10,8 @@
 - Keep features portable through shared behavior and per-version loader adapters. Test terrain continuity and both
   loaders on each affected target. Run the [compatibility checklist](docs/COMPATIBILITY.md) for every release candidate.
   Track tested combinations, limitations and mods waiting for a matching release.
+- Run [automated playtests](docs/PLAYTEST.md) for major terrain, biome, structure and preset changes. Record the
+  run link and keep fixed-seed reference screenshots for visual changes.
 - Add a [change record](docs/changes/README.md) for each release or meaningful batch with the old behavior or method,
   new behavior or method, benefit, impact on saves, version scope and verification.
 - Fetch From the Ashes from the `upstream` remote. Review new commits and choose compatible fixes deliberately. See
