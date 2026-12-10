@@ -17,6 +17,10 @@ import net.minecraft.world.level.levelgen.NoiseSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import raccoonman.reterraforged.world.worldgen.AltitudeCooling;
+import raccoonman.reterraforged.data.worldgen.preset.settings.Preset;
+import raccoonman.reterraforged.world.worldgen.GeneratorContext;
+import raccoonman.reterraforged.world.worldgen.RTFRandomState;
+import raccoonman.reterraforged.world.worldgen.feature.ErodeFeature;
 import raccoonman.reterraforged.world.worldgen.surface.RTFSurfaceSystem;
 
 @Mixin(NoiseBasedChunkGenerator.class)
@@ -27,7 +31,16 @@ class MixinNoiseBasedChunkGenerator {
         float previous = AltitudeCooling.enter(AltitudeCooling.of(randomState));
         RTFSurfaceSystem.BUILDING_CHUNK.set(chunk);
         try {
-            return original.call(chunk, blender, randomState, structures, region, biomes, settings);
+            ChunkAccess terrain = original.call(chunk, blender, randomState, structures, region, biomes, settings);
+            RTFRandomState state = (RTFRandomState) (Object) randomState;
+            GeneratorContext context = state.generatorContext();
+            Preset preset = state.preset();
+            if (context != null && preset != null && preset.miscellaneous().erosionDecorator) {
+                ErodeFeature.erodeChunk(ErodeFeature.Config.of(preset), context,
+                    (NoiseBasedChunkGenerator) (Object) this, terrain, terrain::getBiome, null);
+                terrain.setInhabitedTime(Math.max(terrain.getInhabitedTime(), ErodeFeature.ERODED));
+            }
+            return terrain;
         } finally {
             RTFSurfaceSystem.BUILDING_CHUNK.remove();
             AltitudeCooling.exit(previous);

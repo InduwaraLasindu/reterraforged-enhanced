@@ -18,6 +18,7 @@
 		"MixinBlockableEventLoop",
 		"MixinBiomeGenerationSettings",
 		"MixinMaterialSystem",
+		"MixinChunkTerrainBuilder",
 		"MaterialRuleContextAccessor",
 		"MixinStructure",
 		"StructurePlacementAccessor",
