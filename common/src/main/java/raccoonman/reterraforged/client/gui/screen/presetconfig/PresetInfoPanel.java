@@ -33,7 +33,6 @@ final class PresetInfoPanel {
 	private Shown shown;
 	@Nullable
 	private PreviewTexture texture;
-	@Nullable
 	// the key of the picture in the texture
 	@Nullable
 	private String uploaded;
