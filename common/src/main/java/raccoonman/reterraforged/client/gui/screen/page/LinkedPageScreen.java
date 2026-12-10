@@ -9,7 +9,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import raccoonman.reterraforged.client.gui.widget.Label;
 
 public abstract class LinkedPageScreen extends Screen {
 	public Button previousButton,
@@ -75,9 +74,6 @@ public abstract class LinkedPageScreen extends Screen {
 		this.currentPage.setScroll(this.scrolls.getOrDefault(this.currentPage.getClass(), 0.0));
 		this.currentPage.afterInit();
 
-		// these must be overlayed onto the current page
-		this.addRenderableOnly(new Label(16, 10, 20, 20, this.currentPage.title()));
-
 		this.addRenderableWidget(this.cancelButton);
 		this.addRenderableWidget(this.doneButton);
 		this.addRenderableWidget(this.previousButton);
@@ -85,9 +81,10 @@ public abstract class LinkedPageScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(graphics, mouseX, mouseY, partialTick);
-		this.currentPage.extractRenderState(graphics, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
+		graphics.text(this.font, this.currentPage.title(), 16, 16, 0xFFFFFFFF);
+		this.currentPage.extractRenderState(graphics, graphics.mouseX(), graphics.mouseY(), graphics.partialTicks());
 	}
 
 	@Override

@@ -29,7 +29,7 @@ public class PresetNoiseGeneratorSettings {
 		// 26.3: no cell size (the router interpolates 4 x 8 itself), aquifers configured here, ore veins in the material rule
 		ctx.register(NoiseGeneratorSettings.OVERWORLD, new NoiseGeneratorSettings(
 			NoiseSettings.create(-worldDepth, worldDepth + worldHeight), 
-			Blocks.STONE.defaultBlockState(), Blocks.WATER.defaultBlockState(), 
+			Blocks.WATER.defaultBlockState(),
 			PresetNoiseRouterData.overworld(preset, densityFunctions, noiseParams),
 			PresetSurfaceRuleData.overworld(preset, ctx.lookup(Registries.MATERIAL_RULE), ctx.lookup(Registries.BIOME), noises),
 			PresetNoiseRouterData.spawnTarget(preset, densityFunctions), 

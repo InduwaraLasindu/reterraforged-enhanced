@@ -15,6 +15,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import raccoonman.reterraforged.mixin.ServerLevelBiomeAccessor;
 import raccoonman.reterraforged.RTFCommon;
 
 /**
@@ -64,8 +65,8 @@ public final class RTFFingerprint {
 		{
 			for (int x = -16384; x <= 16384; x += 512) {
 				for (int z = -16384; z <= 16384; z += 512) {
-					int h = gen.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, rs);
-					String biome = level.getUncachedNoiseBiome(x >> 2, h >> 2, z >> 2).getRegisteredName();
+					int h = gen.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, rs);
+					String biome = ((ServerLevelBiomeAccessor) level).reterraforged$uncachedBiomeResolver().getNoiseBiome(x >> 2, h >> 2, z >> 2).getRegisteredName();
 					lines.add("base " + x + " " + z + " " + h + " " + biome);
 					all = all * 31 + h * 31L + biome.hashCode();
 				}
@@ -109,7 +110,7 @@ public final class RTFFingerprint {
 				h = h * 31 + Block.getId(section.getBlockState(x, y, z));
 			}
 			for (int y = 0; y < 4; y++) for (int z = 0; z < 4; z++) for (int x = 0; x < 4; x++) {
-				Holder<Biome> biome = section.getNoiseBiome(x, y, z);
+				Holder<Biome> biome = section.getBiome(x << 2, y << 2, z << 2);
 				h = h * 31 + biome.getRegisteredName().hashCode();
 			}
 		}

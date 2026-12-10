@@ -21,7 +21,7 @@
 		"MaterialRuleContextAccessor",
 		"MixinStructure",
 		"StructurePlacementAccessor",
-		"MixinNoiseBasedChunkGenerator",
+		"ServerLevelBiomeAccessor",
 		"StructureSetAccessor",
 		"MixinRegistryDataLoader",
 		"MixinResourceManagerRegistryLoadTask",

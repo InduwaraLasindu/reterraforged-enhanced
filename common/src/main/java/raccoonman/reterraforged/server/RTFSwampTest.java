@@ -17,6 +17,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import raccoonman.reterraforged.mixin.ServerLevelBiomeAccessor;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.world.worldgen.GeneratorContext;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
@@ -98,7 +99,7 @@ public final class RTFSwampTest {
 			if (cell.height <= ctx.levels.water) continue;
 			int y = ctx.levels.scale(cell.height);
 			CellSampler.clearThreadLocalCache();
-			Holder<Biome> biome = level.getUncachedNoiseBiome(x >> 2, y >> 2, z >> 2);
+			Holder<Biome> biome = ((ServerLevelBiomeAccessor) level).reterraforged$uncachedBiomeResolver().getNoiseBiome(x >> 2, y >> 2, z >> 2);
 			grid[i][j] = biome.unwrapKey().map((k) -> k.identifier().toString()).orElse("?");
 			isSwamp[i][j] = SwampHeights.isSwamp(biome);
 			if (isSwamp[i][j]) {

@@ -25,6 +25,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import raccoonman.reterraforged.mixin.ServerLevelBiomeAccessor;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.world.worldgen.GeneratorContext;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
@@ -105,9 +106,9 @@ public final class RTFIslandTest {
 			int y = ctx.levels.scale(cell.height);
 			if (land[i][j]) heights.add(y);
 			CellSampler.clearThreadLocalCache();
-			String top = name(level.getUncachedNoiseBiome(x >> 2, y >> 2, z >> 2));
+			String top = name(((ServerLevelBiomeAccessor) level).reterraforged$uncachedBiomeResolver().getNoiseBiome(x >> 2, y >> 2, z >> 2));
 			CellSampler.clearThreadLocalCache();
-			String deep = name(level.getUncachedNoiseBiome(x >> 2, 0, z >> 2));
+			String deep = name(((ServerLevelBiomeAccessor) level).reterraforged$uncachedBiomeResolver().getNoiseBiome(x >> 2, 0, z >> 2));
 			CellSampler.clearThreadLocalCache();
 			Climate.TargetPoint point = climate.sample(x >> 2, y >> 2, z >> 2);
 			int[] band = RTFBiomeModTest.bands(point);
@@ -235,7 +236,7 @@ public final class RTFIslandTest {
 				String block = BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(new BlockPos((cx << 4) + x, y, (cz << 4) + z)).getBlock()).getPath();
 				chunkTops.merge(block, 1, Integer::sum);
 				tops.merge(block, 1, Integer::sum);
-				String biome = name(chunk.getNoiseBiome(((cx << 4) + x) >> 2, y >> 2, ((cz << 4) + z) >> 2));
+				String biome = name(chunk.getBiome((cx << 4) + x, y, (cz << 4) + z));
 				chunkBiomes.merge(biome, 1, Integer::sum);
 				biomes.merge(biome, 1, Integer::sum);
 			}
@@ -260,7 +261,7 @@ public final class RTFIslandTest {
 			int rgb = 0x3d6fb8;
 			if (cell.height > ctx.levels.water) {
 				CellSampler.clearThreadLocalCache();
-				String biome = name(level.getUncachedNoiseBiome(x >> 2, y >> 2, z >> 2));
+				String biome = name(((ServerLevelBiomeAccessor) level).reterraforged$uncachedBiomeResolver().getNoiseBiome(x >> 2, y >> 2, z >> 2));
 				biomes.merge(biome, 1, Integer::sum);
 				land++;
 				if (y >= water + 10) high++;

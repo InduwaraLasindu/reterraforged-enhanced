@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.placement.PlacementContext;
@@ -51,10 +52,10 @@ public final class DensityFilter implements PlacementModifier {
 	}
 
 	private boolean scales(PlacementContext ctx) {
-		RandomState randomState = ctx.getLevel().getLevel().getChunkSource().randomState();
+		RandomState randomState = ctx.level().getLevel().getChunkSource().randomState();
 		Scope scope = this.scope;
 		if (scope == null || scope.randomState() != randomState) {
-			scope = new Scope(randomState, scalesIn(randomState, ctx.getLevel().registryAccess()));
+			scope = new Scope(randomState, scalesIn(randomState, ctx.level().registryAccess()));
 			this.scope = scope;
 		}
 		return scope.scales();
@@ -68,6 +69,11 @@ public final class DensityFilter implements PlacementModifier {
 	// a world of generation version 0 had the sliders on its biomes in every dimension
 	public static boolean scales(boolean presetWorld, @Nullable WorldSettings.Properties properties) {
 		return presetWorld || (properties != null && !properties.fixes(1));
+	}
+
+	@Override
+	public InclusiveRange<Integer> modifyXzDomain(InclusiveRange<Integer> input) {
+		return input;
 	}
 
 	@Override

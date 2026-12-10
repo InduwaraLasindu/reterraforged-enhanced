@@ -5,19 +5,14 @@ import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.FormattedCharSequence;
-import raccoonman.reterraforged.RTFCommon;
 
 /**
  * The selected preset's map and description under the preset list's buttons. Only the drawing: the pictures come from
@@ -37,9 +32,8 @@ final class PresetInfoPanel {
 	@Nullable
 	private Shown shown;
 	@Nullable
-	private DynamicTexture texture;
+	private PreviewTexture texture;
 	@Nullable
-	private Identifier textureId;
 	// the key of the picture in the texture
 	@Nullable
 	private String uploaded;
@@ -117,7 +111,7 @@ final class PresetInfoPanel {
 			int[] picture = this.maps.get(shown.mapKey(), shown.input());
 			if(picture != null) {
 				this.upload(shown.mapKey(), picture);
-				graphics.blit(RenderPipelines.GUI_TEXTURED, this.textureId, left + 1, top + 1, 0, 0, size - 2, size - 2, size - 2, size - 2);
+				this.texture.draw(graphics, left + 1, top + 1, size - 2, size - 2);
 				this.drawn = shown.mapKey();
 			}
 			graphics.outline(left, top, size, size, FRAME);
@@ -134,15 +128,13 @@ final class PresetInfoPanel {
 	private void upload(String key, int[] picture) {
 		if(this.texture == null) {
 			// smaller than its cells at GUI scale 3 and up: smoothed, or the rivers break into dots
-			this.texture = new SmoothTexture(PresetMapDrawer.SIZE);
-			this.textureId = RTFCommon.location("preset_map");
-			Minecraft.getInstance().getTextureManager().register(this.textureId, this.texture);
+			this.texture = new PreviewTexture("ReTerraForged preset map", PresetMapDrawer.SIZE, FilterMode.LINEAR);
 			this.uploaded = null;
 		}
 		if(key.equals(this.uploaded)) {
 			return;
 		}
-		NativeImage pixels = this.texture.getPixels();
+		NativeImage pixels = this.texture.pixels();
 		int size = PresetMapDrawer.SIZE;
 		for(int z = 0; z < size; z++) {
 			for(int x = 0; x < size; x++) {
@@ -153,22 +145,11 @@ final class PresetInfoPanel {
 		this.uploaded = key;
 	}
 
-	// the filter of a texture is its sampler in this Minecraft version (no AbstractTexture.setFilter): linear, repeating
-	// as a DynamicTexture's own one
-	private static final class SmoothTexture extends DynamicTexture {
-		SmoothTexture(int size) {
-			super(() -> "ReTerraForged preset map", size, size, false);
-			this.sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
-		}
-	}
-
-	/** Frees the texture (it closes with its release); a later picture makes a new one */
 	void release() {
-		if(this.textureId != null) {
-			Minecraft.getInstance().getTextureManager().release(this.textureId);
+		if (this.texture != null) {
+			this.texture.close();
+			this.texture = null;
 		}
-		this.texture = null;
-		this.textureId = null;
 		this.uploaded = null;
 		this.drawn = null;
 	}

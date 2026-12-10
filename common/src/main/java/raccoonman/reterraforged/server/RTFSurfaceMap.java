@@ -25,6 +25,7 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
+import raccoonman.reterraforged.mixin.ServerLevelBiomeAccessor;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.world.worldgen.GeneratorContext;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
@@ -172,7 +173,7 @@ public final class RTFSurfaceMap {
 					int px = spawn.getX() + x + (i % 3 - 1) * 24, pz = spawn.getZ() + z + (i / 3 - 1) * 24;
 					ctx.lookup.applyCell(cell, px, pz, false);
 					int ph = ctx.levels.scale(cell.height);
-					boolean in = cell.height > ctx.levels.water && level.getUncachedNoiseBiome(px >> 2, ph >> 2, pz >> 2).is(key);
+					boolean in = cell.height > ctx.levels.water && ((ServerLevelBiomeAccessor) level).reterraforged$uncachedBiomeResolver().getNoiseBiome(px >> 2, ph >> 2, pz >> 2).is(key);
 					if (i == 4) {
 						if (!in) break;
 						h = ph;

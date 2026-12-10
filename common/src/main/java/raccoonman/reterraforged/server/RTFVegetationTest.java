@@ -28,6 +28,7 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import raccoonman.reterraforged.mixin.ServerLevelBiomeAccessor;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.world.worldgen.GeneratorContext;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
@@ -219,7 +220,7 @@ public final class RTFVegetationTest {
 		for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) {
 			int px = centre.getX() + i * size / 8, pz = centre.getZ() + j * size / 8;
 			ctx.lookup.applyCell(cell, px, pz, false);
-			if (cell.height > ctx.levels.water && level.getUncachedNoiseBiome(px >> 2, ctx.levels.scale(cell.height) >> 2, pz >> 2).is(key)) inside++;
+			if (cell.height > ctx.levels.water && ((ServerLevelBiomeAccessor) level).reterraforged$uncachedBiomeResolver().getNoiseBiome(px >> 2, ctx.levels.scale(cell.height) >> 2, pz >> 2).is(key)) inside++;
 		}
 		return inside;
 	}

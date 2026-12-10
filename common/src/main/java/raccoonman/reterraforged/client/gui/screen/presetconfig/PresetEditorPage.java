@@ -20,6 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import org.joml.Matrix3x2fStack;
 
 import net.minecraft.ChatFormatting;
@@ -35,17 +36,14 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.util.ARGB;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.client.data.RTFTranslationKeys;
@@ -76,11 +74,6 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	static final String SEARCH_NONE = "reterraforged.gui.search.none";
 	private static final int SEARCH_WIDTH = 160;
 	private static final int SEARCH_MIN_WIDTH = 80;
-	// one texture for all the pages: a new one registered for each page stayed in the TextureManager after it was closed
-	@Nullable
-	private static DynamicTexture previewTexture;
-	@Nullable
-	private static Identifier previewTextureId;
 	// Default's settings by page and setting id, for each preset screen (the same while it is open, built once). Plain
 	// data: no widget or page, which would hold the screen and keep it in the map
 	private static final Map<Screen, Map<Class<?>, Map<String, DefaultValue>>> DEFAULTS = new WeakHashMap<>();
@@ -287,7 +280,7 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 		if(value == null) {
 			return false;
 		}
-		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 		row.control().restore(value.value());
 		return true;
 	}
@@ -318,7 +311,7 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
 		for(Tab tab : this.tabs) {
-			if(tab.button().visible && this.hasChanges(tab.page())) {
+			if(tab.button().isVisible() && this.hasChanges(tab.page())) {
 				ChangeMarker.extractRenderState(graphics, tab.button());
 			}
 		}
@@ -509,15 +502,6 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 		Toasts.tryOrToast(RTFTranslationKeys.GUI_CREATE_WORLD_APPLY_FAILED, () -> this.screen.applyPreset(this.preset));
 	}
 	
-	private static Identifier previewTexture() {
-		if(previewTexture == null) {
-			previewTexture = new DynamicTexture(() -> "ReTerraForged preset preview", new NativeImage(Preview.SIZE, Preview.SIZE, false));
-			previewTextureId = RTFCommon.location("preview_framebuffer");
-			Minecraft.getInstance().getTextureManager().register(previewTextureId, previewTexture);
-		}
-		return previewTextureId;
-	}
-	
 	// a picture of the preview, made off the render thread
 	private record Drawn(Tile tile, Levels levels, int topY, int[] colors, int hash, int centerX, int centerZ, int zoom) {
 	}
@@ -556,7 +540,7 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	    private static final int FACTOR = 4;
 	    public static final int SIZE = (1 << 4) << FACTOR;
 	    private static final float[] LEGEND_SCALES = { 1, 0.9F, 0.75F, 0.6F };
-	    private Identifier textureId = previewTexture();
+	    private final PreviewTexture texture = new PreviewTexture("ReTerraForged preset preview", SIZE, FilterMode.NEAREST);
 	    private Tile tile;
 	    private int centerX, centerZ, drawnZoom = 1;
 	    
@@ -588,32 +572,32 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	    }
 
 	    public void regenerate() {
-	    	this.dirty = true;
+			this.dirty = true;
 	    }
 	    
 	    private void pollPicture() {
-	    	if(this.pending != null && this.pending.isDone()) {
-	    		try {
-	    			this.show(this.pending.join());
-	    		} catch (RuntimeException e) {
-	    			RTFCommon.LOGGER.error("Could not draw the preset preview", e);
-	    		}
-	    		this.pending = null;
-	    		this.job = null;
-	    	}
-	    	if(this.pending == null && this.dirty) {
-	    		this.dirty = false;
-	    		// on this thread what the sliders change; off it the rest, which took long enough to stop the game at each move
-	    		Preset edited = PresetEditorPage.this.preset.getPreset().copy();
-	    		WorldCreationContext settings = PresetEditorPage.this.screen.getSettings();
-	    		RegistryAccess.Frozen registries = settings.worldgenLoadContext();
-	    		int seed = GeneratorContext.terrainSeed(settings.options().seed(), edited);
-	    		RenderMode mode = PresetEditorPage.this.renderMode.getValue();
-	    		int x = this.offsetX, z = this.offsetZ, zoom = this.getZoom();
-	    		Job job = new Job();
-	    		this.job = job;
-	    		this.pending = CompletableFuture.supplyAsync(() -> draw(job, edited, registries, seed, x, z, zoom, mode), Util.backgroundExecutor());
-	    	}
+			if(this.pending != null && this.pending.isDone()) {
+				try {
+					this.show(this.pending.join());
+				} catch (RuntimeException e) {
+					RTFCommon.LOGGER.error("Could not draw the preset preview", e);
+				}
+				this.pending = null;
+				this.job = null;
+			}
+			if(this.pending == null && this.dirty) {
+				this.dirty = false;
+				// on this thread what the sliders change; off it the rest, which took long enough to stop the game at each move
+				Preset edited = PresetEditorPage.this.preset.getPreset().copy();
+				WorldCreationContext settings = PresetEditorPage.this.screen.getSettings();
+				RegistryAccess.Frozen registries = settings.worldgenLoadContext();
+				int seed = GeneratorContext.terrainSeed(settings.options().seed(), edited);
+				RenderMode mode = PresetEditorPage.this.renderMode.getValue();
+				int x = this.offsetX, z = this.offsetZ, zoom = this.getZoom();
+				Job job = new Job();
+				this.job = job;
+				this.pending = CompletableFuture.supplyAsync(() -> draw(job, edited, registries, seed, x, z, zoom, mode), Util.backgroundExecutor());
+			}
 	    }
 	    
 	    private static Drawn draw(Job job, Preset edited, RegistryAccess.Frozen registries, int seed, int centerX, int centerZ, int zoom, RenderMode renderMode) {
@@ -649,39 +633,42 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	    }
 	    
 	    private void show(Drawn drawn) {
-	    	if(this.closed) {
-	    		return;
-	    	}
-	    	this.tile = drawn.tile();
-	    	this.levels = drawn.levels();
-	    	this.topY = drawn.topY();
-	    	this.centerX = drawn.centerX();
-	    	this.centerZ = drawn.centerZ();
-	    	this.drawnZoom = drawn.zoom();
-	    	int width = this.tile.getBlockSize().size();
-	    	NativeImage pixels = previewTexture.getPixels();
-	    	int[] colors = drawn.colors();
-	    	for(int z = 0; z < width; z++) {
-	    		for(int x = 0; x < width; x++) {
-	    			pixels.setPixel(x, z, colors[z * width + x]);
-	    		}
-	    	}
-	    	previewTexture.upload();
-	    	this.generation++;
-	    	this.hash = drawn.hash();
+			if(this.closed) {
+				return;
+			}
+			this.tile = drawn.tile();
+			this.levels = drawn.levels();
+			this.topY = drawn.topY();
+			this.centerX = drawn.centerX();
+			this.centerZ = drawn.centerZ();
+			this.drawnZoom = drawn.zoom();
+			int width = this.tile.getBlockSize().size();
+			NativeImage pixels = this.texture.pixels();
+			int[] colors = drawn.colors();
+			for(int z = 0; z < width; z++) {
+				for(int x = 0; x < width; x++) {
+					pixels.setPixel(x, z, colors[z * width + x]);
+				}
+			}
+			this.texture.upload();
+			this.generation++;
+			this.hash = drawn.hash();
 	    }
 	    
-	    // the texture is the pages' one (previewTexture), kept for the next preview: nothing of this one to free
 	    public void close() {
-	    	this.closed = true;
-	    	if(this.job != null) {
-	    		this.job.cancel();
-	    		this.job = null;
-	    	}
-	    	if(this.pending != null) {
-	    		this.pending.cancel(false);
-	    		this.pending = null;
-	    	}
+			if (this.closed) {
+				return;
+			}
+			this.closed = true;
+			this.texture.close();
+			if(this.job != null) {
+				this.job.cancel();
+				this.job = null;
+			}
+			if(this.pending != null) {
+				this.pending.cancel(false);
+				this.pending = null;
+			}
 	    }
 	
 	    @Override
@@ -690,14 +677,16 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	    }
 	
 	    @Override
-	    public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics, int mx, int my, float partialTicks) {
+	    public void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
+			int mx = guiGraphics.mouseX();
+			int my = guiGraphics.mouseY();
 	        this.pollPicture();
 	        
 	        int x = this.getX();
 	        int y = this.getY();
 	        
 	        this.height = this.getWidth(); // ensure height equals width for click area
-	        guiGraphics.blit(RenderPipelines.GUI_TEXTURED, this.textureId, x, y, 0, 0, this.width, this.height, this.width, this.height);
+	        this.texture.draw(guiGraphics, x, y, this.width, this.height);
 
 	        this.updateLegend(mx, my);
 

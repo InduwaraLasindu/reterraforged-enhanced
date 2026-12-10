@@ -130,7 +130,7 @@ public final class RTFStructureTest {
 	private static String check(ServerLevel level, Structure structure, BlockPos pos, Target target, String name) {
 		ChunkAccess startChunk = level.getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.STRUCTURE_STARTS, true);
 		StructureStart start = startChunk.getStartForStructure(structure);
-		if (start == null || !start.isValid()) {
+		if (start == null || start.getPieces().isEmpty()) {
 			return name + " at " + pos.getX() + ", " + pos.getZ() + " has no start";
 		}
 		BoundingBox box = start.getBoundingBox();

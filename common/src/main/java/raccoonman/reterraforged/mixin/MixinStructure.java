@@ -10,6 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.HolderLookup.RegistryLookup;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.Structure.GenerationContext;
@@ -39,7 +40,10 @@ public class MixinStructure {
 		if(!((Object) generationContext.randomState() instanceof RTFRandomState rtfRandomState) || rtfRandomState.generatorContext() == null) {
 			return;
 		}
-		RegistryLookup<StructureRule> structureRules = generationContext.registryAccess().lookupOrThrow(RTFRegistries.STRUCTURE_RULE);
+		HolderGetter<StructureRule> lookup = generationContext.registryAccess().lookupOrThrow(RTFRegistries.STRUCTURE_RULE);
+		if (!(lookup instanceof RegistryLookup<StructureRule> structureRules)) {
+			return;
+		}
 		Map.Entry<RegistryLookup<StructureRule>, List<StructureRule>> cached = reterraforged$rules;
 		if(cached == null || cached.getKey() != structureRules) {
 			cached = Map.entry(structureRules, structureRules.listElements().map(Holder::value).toList());
