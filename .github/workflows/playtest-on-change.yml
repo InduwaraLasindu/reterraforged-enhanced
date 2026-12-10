@@ -12,6 +12,17 @@ on:
       - 'gradle/**'
       - 'tools/**'
       - '.github/workflows/playtest-on-change.yml'
+  pull_request:
+    branches: [port/26.4]
+    paths:
+      - 'common/src/**'
+      - 'fabric/src/**'
+      - 'neoforge/src/**'
+      - '**/*.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'tools/**'
+      - '.github/workflows/playtest-on-change.yml'
 
 permissions:
   contents: read
