@@ -23,7 +23,7 @@ extend the current architecture, targeting known gaps and adding distinct new op
 | Minecraft Java | Branch | Java | Fabric and NeoForge evidence |
 | --- | --- | --- | --- |
 | 1.21.1 | `main` | 21 | [Enhanced baseline build and compatibility checks](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48376142777) |
-| 1.21.11 | [`mc/1.21.11`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/1.21.11) | 21 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383844799) |
+| 1.21.11 | [`mc/1.21.11`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/1.21.11) | 21 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48565277561) |
 | 26.1.2 | [`mc/26.1.2`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.1.2) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383806650) |
 | 26.2 | [`mc/26.2`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.2) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383813761) |
 | 26.3 | [`mc/26.3`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.3) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383833727) |
