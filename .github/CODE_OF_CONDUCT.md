@@ -22,7 +22,7 @@ Not acceptable:
 
 ## Enforcement
 
-The maintainer ([@Vladeezyy](https://github.com/Vladeezyy)) may edit, hide or remove comments, issues and pull
+The maintainer ([@InduwaraLasindu](https://github.com/InduwaraLasindu)) may edit, hide or remove comments, issues and pull
 requests that break these rules, and block people who keep breaking them.
 
 To report a problem, use GitHub's **Report content** option on the comment, issue or pull request (the "..." menu),

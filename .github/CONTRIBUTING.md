@@ -1,26 +1,26 @@
-# Contributing to ReTerraForged
+# Contributing to ReTerraForged Enhanced
 
 Thanks for helping! Bug reports, translations and fixes are all welcome.
 
 ## Reporting bugs and ideas
 
-Use the [issue forms](https://github.com/Vladeezyy/reterraforged/issues/new/choose): Bug report, Compatibility issue or
-Feature request. Please give the Minecraft version, the loader, the ReTerraForged version, the preset and the settings
-you changed, and a log or crash report: most questions back are about these. Problems of this fork go here, not to
-the original ReTerraForged or TerraForged.
+Use the [Enhanced issue forms](https://github.com/InduwaraLasindu/reterraforged-enhanced/issues/new/choose) for bugs,
+compatibility reports and feature requests. Include Minecraft, loader and mod versions, the preset and settings you
+changed, and the relevant log or crash report. If you reproduced the same behavior on From the Ashes, include its
+version in the report.
 
 ## How the repository is laid out
 
-- `main` is Minecraft 1.21.1. Every other version has its own branch: `mc/1.21.3`, `mc/1.21.4`, ... `mc/26.3`.
-- Fixes are made on `main` first and then ported to each `mc/*` branch.
+- `main` is the starting point for shared development on Minecraft 1.21.1. The [roadmap](../docs/roadmap/README.md)
+  links the maintained Minecraft branches, build checks and proposals.
 - `common/` holds the code shared by both loaders; `neoforge/` and `fabric/` the loader-specific parts.
-- The world generation follows ReTerraForged 0.0.6 (TerraForged). A change must keep existing worlds as they are:
-  new chunks next to old ones must match. New behaviour for old presets goes behind a setting or the preset's
-  `settingsVersion` (see `PresetMigration`).
+- Preserve terrain and biomes for saved presets. Gate intentional generation changes with a setting or the world's
+  `generationVersion`. Handle serialized preset migrations through `settingsVersion` and `PresetMigration`.
+- The [development guide](../docs/DEVELOPMENT.md) explains the baseline, world-generation flow and test tools.
 
 ## Building
 
-JDK 21 for 1.21.x, JDK 25 for 26.x:
+Use JDK 21 on `main`. The inherited 26.x ports use JDK 25.
 
 ```
 ./gradlew build
@@ -32,9 +32,8 @@ The jars end up in `neoforge/build/libs` and `fabric/build/libs`.
 
 The tests run the built jars on real servers and dev clients (Git Bash on Windows works):
 
-- `tools/servertest.sh neoforge fabric` — the self test, the structures, the same world on both loaders.
-  `SKIP_SELFTEST=1 SKIP_STRUCTURES=1` for a quick run; `HEIGHTS_REF=<file>` or `LEGACY=<version>` to check that
-  worlds keep their terrain.
+- `bash tools/servertest.sh neoforge fabric` runs the server self test, checks structures and compares the loaders.
+  Use `LEGACY=0.0.37` for the initial From the Ashes compatibility check.
 - `tools/clienttest.sh neoforge gui` — a new world made through the screens with mouse clicks.
 - `tools/stresstest.sh neoforge effects` / `curves` — whether every setting of the preset screen changes the world.
 

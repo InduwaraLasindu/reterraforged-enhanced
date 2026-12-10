@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security issue
-    url: https://github.com/Vladeezyy/reterraforged/security/advisories/new
+    url: https://github.com/InduwaraLasindu/reterraforged-enhanced/security/policy
     about: Report a security problem privately, not in a public issue.
-  - name: CurseForge page
+  - name: From the Ashes on CurseForge
     url: https://www.curseforge.com/projects/1749029
-    about: Downloads, screenshots and the description of the mod.
+    about: Downloads and screenshots for the upstream mod.
