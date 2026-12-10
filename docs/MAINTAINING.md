@@ -13,7 +13,9 @@ results per version, even when the feature has the same name and settings throug
 ## When From the Ashes updates
 
 A GitHub fork has its own branches. Upstream pushes do not update Enhanced automatically. The `origin` remote is
-Enhanced, and `upstream` is From the Ashes. Fetch both so you can see their latest commits.
+Enhanced, and `upstream` is From the Ashes. A new clone usually starts with only `origin`. Run
+`git remote add upstream https://github.com/Vladeezyy/reterraforged.git` if `git remote -v` does not list it.
+Fetch both remotes so you can see their latest commits.
 
 ```bash
 git fetch origin
