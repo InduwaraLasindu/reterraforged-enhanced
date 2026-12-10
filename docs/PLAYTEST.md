@@ -11,8 +11,10 @@ mod's existing playtest controls to open the preset editor, fly to terrain viewp
 2. Choose a Minecraft version or **all**, a loader or **both**, and **full** or **world**. The version choices follow
    the [support matrix](roadmap/README.md#minecraft-targets). Enter an optional source ref to check a different
    branch, tag, or exact commit in the fork when comparing two runs.
-3. Keep **standard** for the baseline. Choose **distant-horizons** to add the published Distant Horizons build for
-   that Minecraft version and loader. An unavailable dependency shows up as a failed setup with logs.
+3. Keep **standard** for the baseline or choose **distant-horizons** for its normal rendering. Choose
+   **distant-horizons-seedgen** or **voxy-seedgen** for a separate client with just that renderer and its SeedGen add-on.
+   Voxy uses Fabric. The pinned profiles cover 1.21.11, 26.1.2 and 26.2 for both renderers, and 26.3 for Distant
+   Horizons only. Neither SeedGen profile has a matching 26.4 release. Use a single matching target and loader.
 4. Open the completed run and download its `playtest-<version>-<loader>-<profile>-<attempt>` artifact.
 
 Changes to generator or loader source, resources, build configuration and test tooling trigger a full playtest on
@@ -23,6 +25,11 @@ the matrix. A newer run for the same branch and selection replaces an in-progres
 client reopens a copy, saves and reloads a preset, then captures the preview, mountain, desert, river, spawn
 overview and village. The camera also visits two fixed X/Z targets for comparing commits. `full` additionally
 changes settings through the editor, creates a world from those settings and captures the editor and creation screens.
+
+The SeedGen profiles download the authors' matching releases at test time and record their file hashes. They use a
+copy of the control world and photograph the same river bend from outside and inside Minecraft's 16-chunk view.
+The report requires evidence that the add-on actually generated distant terrain. A fallback to normal generation or
+a client without SeedGen output is listed separately. Compare both pictures by eye before claiming terrain parity.
 
 ## Review a change
 
@@ -45,6 +52,7 @@ chosen before/after images with the release evidence.
 The virtual display uses software graphics. The screenshots and functional results reflect that setup. Use a GPU
 machine for shader, driver or frame-rate comparisons. Automatic screenshots use new test worlds and their copies.
 Upgrade testing for a player's existing save remains a separate test.
+To use a GPU on Linux, run from an X session with `PLAYTEST_DISPLAY=existing LIBGL_ALWAYS_SOFTWARE=0`.
 
 ## Add another Minecraft target
 

@@ -19,6 +19,7 @@ case "$suite" in full|world) ;; *) exit 2 ;; esac
 case "$profile" in
     standard) ;;
     distant-horizons) export MODS=distanthorizons ;;
+    distant-horizons-seedgen|voxy-seedgen) ;;
     *) exit 2 ;;
 esac
 [[ "$SEED" =~ ^-?[0-9]+$ ]] || exit 2
@@ -81,7 +82,7 @@ collect_client() {
 } > "$evidence/logs/environment.txt" 2>&1
 
 # Prefer Lavapipe for Vulkan software rendering. OpenGL versions use Mesa through GLX.
-if [ -z "${VK_DRIVER_FILES:-}" ] && [ -d /usr/share/vulkan/icd.d ]; then
+if [ "$LIBGL_ALWAYS_SOFTWARE" = 1 ] && [ -z "${VK_DRIVER_FILES:-}" ] && [ -d /usr/share/vulkan/icd.d ]; then
     driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
     if [ -n "$driver" ]; then
         export VK_DRIVER_FILES="$driver"
@@ -90,8 +91,28 @@ if [ -z "${VK_DRIVER_FILES:-}" ] && [ -d /usr/share/vulkan/icd.d ]; then
     fi
 fi
 xvfb=(xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX')
+if [ "${PLAYTEST_DISPLAY:-}" = existing ]; then
+    : "${DISPLAY:?Set DISPLAY to the X session on the test machine.}"
+    xvfb=()
+fi
 "${xvfb[@]}" glxinfo -B > "$evidence/logs/opengl.log" 2>&1 || true
 "${xvfb[@]}" vulkaninfo --summary > "$evidence/logs/vulkan.log" 2>&1 || true
+
+client_mods="$loader/run/mods"
+lod_manifest="$client_mods/.playtest-lod-mods"
+if [ -f "$lod_manifest" ]; then
+    while IFS= read -r jar; do
+        case "$jar" in */*|.*|*\\*) continue ;; *.jar) rm -f -- "$client_mods/$jar" ;; esac
+    done < "$lod_manifest"
+    rm -f -- "$lod_manifest"
+fi
+case "$profile" in
+    distant-horizons-seedgen|voxy-seedgen)
+        # The dedicated-server fixture is a control without either client renderer.
+        bash tools/extramods.sh "$loader" "$client_mods"
+        stage lod-setup 6m python3 "$automation_dir/playtest-lod.py" "$profile" "$mc" "$loader" "$client_mods" "$evidence/logs/lod-mods.json"
+        ;;
+esac
 
 chmod +x gradlew
 build_ok=0
@@ -130,6 +151,12 @@ if [ -s "run/server-$loader/world/level.dat" ]; then
     # The original client test also captures scene targets that it finds near spawn.
     # These extra locations stay fixed across Minecraft versions and Enhanced commits.
     export SPOTS='0,0,150,25;1024,0,150,25'
+    case "$profile" in
+        distant-horizons-seedgen|voxy-seedgen)
+            # Same bend from outside the vanilla view (480 blocks), then from inside it (120 blocks).
+            SPOTS='3472,896,480,12;3472,897,120,20'
+            ;;
+    esac
     if ! stage world 13m "${xvfb[@]}" bash tools/clienttest.sh "$loader" world; then
         result=1
     fi

@@ -18,6 +18,15 @@ WORLD_SHOTS = (
     "spot_0_0", "spot_1024_0",
 )
 CLIENT_FAILURE = re.compile(r"\[RTF clienttest\] (?:FAIL\b|failed\b|preset save FAIL|could not open world)")
+SEEDGEN_OUTPUT = {
+    "distant-horizons-seedgen": re.compile(r"Seed Renderer drew [1-9][0-9]* sections of .* from the seed"),
+    "voxy-seedgen": re.compile(r"Voxy SeedGen filled [1-9][0-9]* tiles"),
+}
+SEEDGEN_FALLBACK = re.compile(
+    r"test columns match what SeedGen reads|falling back to vanilla.s worldgen definitions|"
+    r"the world.s ground is not where its coordinates say|SeedGen is drawing terrain that does not match|"
+    r"leaving this world.s Overworld to Distant Horizons", re.IGNORECASE
+)
 SIGNALS = re.compile(
     r"\[RTF (?:selftest|heights|weather|clienttest)\].*(?:PASS|FAIL|height samples|chunks fully generated"
     r"|highest point|\bat -?\d|screenshots|no .+ found)|"
@@ -64,6 +73,7 @@ def make_report(source, root):
     suite = os.environ.get("PLAYTEST_SUITE", "full")
     loader = os.environ.get("PLAYTEST_LOADER", "fabric")
     profile = os.environ.get("PLAYTEST_PROFILE", "standard")
+    seedgen = None
     stages = {
         row["stage"]: {"exit_code": int(row["status"]), "seconds": int(row["seconds"])}
         for row in csv.DictReader(read(root / "stages.tsv").splitlines(), delimiter="\t")
@@ -71,6 +81,8 @@ def make_report(source, root):
 
     problems = []
     required_stages = ["build", "server", "world"]
+    if profile in SEEDGEN_OUTPUT:
+        required_stages.append("lod-setup")
     if suite == "full":
         required_stages.append("gui")
     for name in required_stages:
@@ -112,7 +124,10 @@ def make_report(source, root):
         seen = {Path(shot["path"]).stem.removeprefix("rtf-")
                 for shot in captures if Path(shot["path"]).parent.name == mode}
         if mode == "world":
-            missing = sorted(set(WORLD_SHOTS) - seen)
+            expected = WORLD_SHOTS
+            if profile in SEEDGEN_OUTPUT:
+                expected = (*WORLD_SHOTS[:-2], "spot_3472_896", "spot_3472_897")
+            missing = sorted(set(expected) - seen)
             if missing:
                 problems.append(f"Required terrain screenshots missing: {', '.join(missing)}.")
             if "[RTF clienttest] preset save PASS" not in log:
@@ -122,6 +137,21 @@ def make_report(source, root):
                 problems.append("The preset editor did not report all checks passed.")
             if not seen:
                 problems.append("No preset editor screenshots were captured.")
+
+    if profile in SEEDGEN_OUTPUT:
+        log = read(root / "logs/world-client.log")
+        messages = list(dict.fromkeys(line.strip() for line in log.splitlines()
+                                      if SEEDGEN_OUTPUT[profile].search(line) or SEEDGEN_FALLBACK.search(line)))
+        state = "unconfirmed"
+        if SEEDGEN_FALLBACK.search(log):
+            state = "fallback"
+            problems.append("SeedGen reported a terrain mismatch or a fallback. Review the distant and near captures separately.")
+        elif SEEDGEN_OUTPUT[profile].search(log):
+            state = "generated"
+        else:
+            problems.append("The client log did not confirm generated SeedGen tiles or sections.")
+        installed = read(root / "logs/lod-mods.json")
+        seedgen = {"state": state, "mods": json.loads(installed) if installed else [], "messages": messages[:12]}
 
     highlights = {}
     for log in sorted((root / "logs").glob("*.log")):
@@ -140,6 +170,7 @@ def make_report(source, root):
         "preset": "Default",
         "suite": suite,
         "profile": profile,
+        "seedgen": seedgen,
         "source_commit": revision,
         "run": os.environ.get("GITHUB_RUN_ID"),
         "attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
@@ -169,6 +200,10 @@ def write_report(root, report):
     ]
     for name, step in report["stages"].items():
         lines.append(f"| {name} | {step['exit_code']} | {step['seconds']} s |")
+    if report["seedgen"] is not None:
+        lines += ["", f"SeedGen output: **{report['seedgen']['state']}**"]
+        for mod in report["seedgen"]["mods"]:
+            lines.append(f"- {html.escape(mod['file'])} ([Modrinth release](https://modrinth.com/version/{mod['id']}))")
     if report["problems"]:
         lines += ["", "### Findings", ""]
         # Treat game output as text rather than allowing it to add Markdown or HTML to the summary.
