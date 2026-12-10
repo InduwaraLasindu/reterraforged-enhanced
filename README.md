@@ -1,12 +1,10 @@
--Changes in progress-
-
 # ReTerraForged Enhanced
 
 ReTerraForged Enhanced is a Minecraft world-generation mod for Fabric and NeoForge. It builds on
 [ReTerraForged: From the Ashes](https://github.com/Vladeezyy/reterraforged) and aims for more realistic landscapes,
 more ways to customize them, better performance and strong compatibility with popular mods.
 
-**Developed with ChatGPT 6.2 Sol.** InduwaraLasindu maintains this fork. ChatGPT 6.2 Sol generated parts of the
+**Developed with ChatGPT 6.2 Sol.** ChatGPT 6.2 Sol generated parts of the
 Enhanced fork's code, planning and documentation. The original work comes from **dags and the TerraForged team**,
 **racoonman2 and the ReTerraForged contributors**, **Won-Ton**, **Vladeezyy and the From the Ashes contributors**,
 and the contributors to the inherited ports. See the [full credits, source history and licenses](docs/CREDITS.md).
