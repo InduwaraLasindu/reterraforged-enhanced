@@ -29,7 +29,7 @@ extend the current architecture, targeting known gaps and adding distinct new op
 | 26.1.2 | [`mc/26.1.2`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.1.2) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383806650) |
 | 26.2 | [`mc/26.2`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.2) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383813761) |
 | 26.3 | [`mc/26.3`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.3) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383833727) |
-| 26.4, released 8 December 2026 | [`port/26.4`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/port/26.4) | 25 | Active port. Requires a verified world on both loaders before promotion. [Port CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions?query=branch%3Aport%2F26.4) |
+| 26.4, released 8 December 2026 | [`port/26.4`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/port/26.4) | 25 | Preview. Fabric generated a test world. See the [two-loader port run](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48575316174). |
 
 Prioritize the latest 26.x release and 1.21.11. The 26.x matrix covers the latest patch of the 26.1 line and each
 subsequent game drop listed here. The other 1.21.x lines are historical references. On a build run, open **Artifacts**
