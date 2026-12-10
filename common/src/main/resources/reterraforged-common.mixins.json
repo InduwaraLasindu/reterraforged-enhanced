@@ -19,6 +19,7 @@
 		"MixinMaterialSystem",
 		"MixinChunkTerrainBuilder",
 		"MaterialRuleContextAccessor",
+		"MixinMaterialRuleContext",
 		"MixinStructure",
 		"StructurePlacementAccessor",
 		"ServerLevelBiomeAccessor",

@@ -15,8 +15,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.material.MaterialRuleContext;
 import net.minecraft.world.level.levelgen.material.rule.MaterialRule;
 import net.minecraft.world.level.levelgen.material.rule.RuleEvaluator;
@@ -28,6 +26,7 @@ import raccoonman.reterraforged.world.worldgen.noise.NoiseUtil;
 import raccoonman.reterraforged.world.worldgen.noise.module.Noise;
 import raccoonman.reterraforged.world.worldgen.noise.module.Noises;
 import raccoonman.reterraforged.world.worldgen.surface.RTFSurfaceSystem;
+import raccoonman.reterraforged.world.worldgen.surface.StrataColumnContext;
 
 public record StrataRule(Identifier name, Holder<Noise> selector, List<Strata> strata, int iterations) implements MaterialRule {
 	public static final MapCodec<StrataRule> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
@@ -44,9 +43,8 @@ public record StrataRule(Identifier name, Holder<Noise> selector, List<Strata> s
 	@Override
 	public RuleEvaluator compile(MaterialRuleContext ctx) {
 		MaterialRuleContextAccessor accessor = (MaterialRuleContextAccessor) (Object) ctx;
-		ChunkAccess chunk = RTFSurfaceSystem.BUILDING_CHUNK.get();
-		if(chunk != null && accessor.reterraforged$system() instanceof RTFSurfaceSystem rtfSurfaceSystem && (Object) accessor.reterraforged$randomState() instanceof RTFRandomState rtfRandomState && rtfRandomState.generatorContext() != null) {
-			return new Source(chunk, rtfRandomState.seed(this.selector.value()), rtfSurfaceSystem.getOrCreateStrata(this.name, this::generateStrata));
+		if(accessor.reterraforged$system() instanceof RTFSurfaceSystem rtfSurfaceSystem && (Object) accessor.reterraforged$randomState() instanceof RTFRandomState rtfRandomState && rtfRandomState.generatorContext() != null) {
+			return new Source((StrataColumnContext) (Object) ctx, rtfRandomState.seed(this.selector.value()), rtfSurfaceSystem.getOrCreateStrata(this.name, this::generateStrata));
 		} else {
 			return (x, y, z) -> null;
 		}
@@ -139,7 +137,7 @@ public record StrataRule(Identifier name, Holder<Noise> selector, List<Strata> s
 	}
 	
 	private class Source implements RuleEvaluator {
-		private ChunkAccess chunk;
+		private final StrataColumnContext columnContext;
 		private Noise selector;
 		private List<List<Layer>> strata;
 		private List<Layer> layers;
@@ -147,8 +145,8 @@ public record StrataRule(Identifier name, Holder<Noise> selector, List<Strata> s
 		private int lastX, lastZ;
 		private boolean initialized;
 		
-		public Source(ChunkAccess chunk, Noise selector, List<List<Layer>> strata) {
-			this.chunk = chunk;
+		public Source(StrataColumnContext columnContext, Noise selector, List<List<Layer>> strata) {
+			this.columnContext = columnContext;
 			this.selector = selector;
 			this.strata = strata;
 		}
@@ -175,16 +173,17 @@ public record StrataRule(Identifier name, Holder<Noise> selector, List<Strata> s
 		}
 		
 		private void initBuffer(int x, int z) {
-        	this.layers = this.selectLayers(x, z);
+			int height = this.columnContext.reterraforged$columnTop();
+			if (height == StrataColumnContext.NO_COLUMN) {
+				this.layers = List.of();
+				return;
+			}
+			this.layers = this.selectLayers(x, z);
 			int layerCount = this.layers.size();
-			
-	        if (this.depthBuffer == null || this.depthBuffer.length < layerCount) {
-	            this.depthBuffer = new float[layerCount];
-	        }
-	        
-            int localX = x & 0xF;
-            int localZ = z & 0xF;
-            int height = this.chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, localX, localZ);
+
+			if (this.depthBuffer == null || this.depthBuffer.length < layerCount) {
+				this.depthBuffer = new float[layerCount];
+			}
 
             float sum = 0.0F;
             for(int i = 0; i < layerCount; i++) {

@@ -21,7 +21,6 @@ import raccoonman.reterraforged.data.worldgen.preset.settings.Preset;
 import raccoonman.reterraforged.world.worldgen.GeneratorContext;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
 import raccoonman.reterraforged.world.worldgen.feature.ErodeFeature;
-import raccoonman.reterraforged.world.worldgen.surface.RTFSurfaceSystem;
 
 @Mixin(NoiseBasedChunkGenerator.class)
 class MixinNoiseBasedChunkGenerator {
@@ -29,7 +28,6 @@ class MixinNoiseBasedChunkGenerator {
         "buildTerrain(Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/levelgen/blending/Blender;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/server/level/WorldGenRegion;Ljava/util/Set;Lnet/minecraft/world/level/levelgen/NoiseSettings;)Lnet/minecraft/world/level/chunk/ChunkAccess;")
     private ChunkAccess bindTerrainContext(ChunkAccess chunk, Blender blender, RandomState randomState, StructureManager structures, WorldGenRegion region, Set<Holder<Biome>> biomes, NoiseSettings settings, Operation<ChunkAccess> original) {
         float previous = AltitudeCooling.enter(AltitudeCooling.of(randomState));
-        RTFSurfaceSystem.BUILDING_CHUNK.set(chunk);
         try {
             ChunkAccess terrain = original.call(chunk, blender, randomState, structures, region, biomes, settings);
             RTFRandomState state = (RTFRandomState) (Object) randomState;
@@ -42,7 +40,6 @@ class MixinNoiseBasedChunkGenerator {
             }
             return terrain;
         } finally {
-            RTFSurfaceSystem.BUILDING_CHUNK.remove();
             AltitudeCooling.exit(previous);
         }
     }
