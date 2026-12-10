@@ -4,9 +4,11 @@ ReTerraForged Enhanced is InduwaraLasindu's development fork of
 [ReTerraForged: From the Ashes](https://github.com/Vladeezyy/reterraforged). It builds on configurable continents, mountains,
 rivers, erosion and biome placement, with room for new presets, world-generation improvements and compatibility fixes.
 
-Development starts on **Minecraft 1.21.1** with **Java 21** for **Fabric and NeoForge**. The starting point is From the Ashes
-**0.0.37**. For the repository map, build commands, world compatibility checks and planned work, see the
-[development guide](docs/DEVELOPMENT.md). See [Contributing](.github/CONTRIBUTING.md) to report an Enhanced bug or propose a change.
+Enhanced targets **Minecraft 1.21.1, 1.21.11, 26.1.2, 26.2 and 26.3** on **Fabric and NeoForge**. The **26.4**
+port is tracked separately while it is being validated. The [feature roadmap](docs/roadmap/README.md) maps 210
+proposed changes to the code, test criteria and supported version branches. See the
+[development guide](docs/DEVELOPMENT.md) for the generator and build tools or [Contributing](.github/CONTRIBUTING.md)
+to report a bug or propose a patch.
 
 ### From the Ashes reference
 

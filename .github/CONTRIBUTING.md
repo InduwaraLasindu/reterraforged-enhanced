@@ -11,7 +11,8 @@ version in the report.
 
 ## How the repository is laid out
 
-- `main` is the starting point for Enhanced on Minecraft 1.21.1. The inherited `mc/*` branches contain the other upstream ports.
+- `main` is the starting point for shared development on Minecraft 1.21.1. The [roadmap](../docs/roadmap/README.md)
+  links the maintained Minecraft branches, build checks and proposals.
 - `common/` holds the code shared by both loaders; `neoforge/` and `fabric/` the loader-specific parts.
 - Preserve terrain and biomes for saved presets. Gate intentional generation changes with a setting or the world's
   `generationVersion`. Handle serialized preset migrations through `settingsVersion` and `PresetMigration`.

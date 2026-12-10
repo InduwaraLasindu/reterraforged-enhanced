@@ -19,9 +19,10 @@ publish a GitHub Release of its own.
 The shared Git history connects Enhanced to From the Ashes. The From the Ashes `main` history starts with the source
 import, so a Git diff against racoonman2's 1.20.1 branch is a source comparison without a merge base.
 
-The inherited `mc/1.21.11`, `mc/26.1.2`, `mc/26.2` and `mc/26.3` branches have recent upstream ports. The
-`mc/1.21.3` through `mc/1.21.10` lines were at 0.0.25. Those branches are useful references for later ports. Develop
-and test a feature on 1.21.1 first, then port it to a specific Minecraft line with that line's own baseline and JDK.
+Enhanced maintains the `mc/1.21.11`, `mc/26.1.2`, `mc/26.2` and `mc/26.3` branches with version-specific loader
+dependencies and pinned compatibility checks. The 26.4 port is tracked in `port/26.4`. The [roadmap](roadmap/README.md)
+lists the verification state, CI runs and 210 scoped proposals. Develop shared behavior on 1.21.1 first and port it
+using the APIs and compatibility fixtures of each target.
 
 License files for this fork are [LGPL-3.0-only](../LICENSE), [the accompanying GPL-3.0 text](../licenses/COPYING) and
 [the inherited MIT notice](../licenses/LICENSE-MIT). The common build bundles them into both loader JARs.
