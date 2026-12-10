@@ -46,6 +46,9 @@ collect_server() {
         [ ! -f "run/$file" ] || cp "run/$file" "$evidence/terrain/"
     done
     [ ! -f "$server/reterraforged-preset.zip" ] || cp "$server/reterraforged-preset.zip" "$evidence/terrain/"
+    if [ -d "$server/mods" ]; then
+        find "$server/mods" -maxdepth 1 -type f -name '*.jar' -exec sha256sum {} + > "$evidence/logs/server-mods.txt"
+    fi
     if [ -d "$server/crash-reports" ]; then
         cp -r "$server/crash-reports" "$evidence/logs/server-crashes"
     fi
@@ -60,6 +63,9 @@ collect_client() {
     done
     [ ! -f "$output/client.log" ] || cp "$output/client.log" "$evidence/logs/$mode-client.log"
     [ ! -f "$loader/run/logs/latest.log" ] || cp "$loader/run/logs/latest.log" "$evidence/logs/$mode-latest.log"
+    if [ -d "$loader/run/mods" ]; then
+        find "$loader/run/mods" -maxdepth 1 -type f -name '*.jar' -exec sha256sum {} + > "$evidence/logs/$mode-client-mods.txt"
+    fi
     if [ -d "$loader/run/crash-reports" ]; then
         mkdir -p "$evidence/logs/$mode-crashes"
         cp "$loader/run"/crash-reports/*.txt "$evidence/logs/$mode-crashes/" 2>/dev/null || true
@@ -73,23 +79,34 @@ collect_client() {
     grep -E '^(neoforge_version|fabric_loader_version|fabric_api_version)=' gradle.properties
 } > "$evidence/logs/environment.txt" 2>&1
 
-# SDL uses Vulkan on the new renderer. Choose Lavapipe explicitly on software CI runners.
-case "$mc" in
-    26.3*|26.4*)
-        if [ -z "${VK_DRIVER_FILES:-}" ]; then
-            driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
-            if [ -n "$driver" ]; then
-                export VK_DRIVER_FILES="$driver"
-            fi
-        fi
-        ;;
-esac
+# Prefer Lavapipe for Vulkan software rendering. OpenGL versions use Mesa through GLX.
+if [ -z "${VK_DRIVER_FILES:-}" ] && [ -d /usr/share/vulkan/icd.d ]; then
+    driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+    if [ -n "$driver" ]; then
+        export VK_DRIVER_FILES="$driver"
+    fi
+fi
 xvfb=(xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX')
 "${xvfb[@]}" glxinfo -B > "$evidence/logs/opengl.log" 2>&1 || true
 "${xvfb[@]}" vulkaninfo --summary > "$evidence/logs/vulkan.log" 2>&1 || true
 
 chmod +x gradlew
-stage build 40m ./gradlew ":${loader}:assemble" --console=plain || exit 1
+build_ok=0
+for delay in 0 25 55; do
+    if [ "$delay" -ne 0 ]; then
+        echo "Retrying a transient dependency download error after ${delay}s."
+        cp "$evidence/logs/build.log" "$evidence/logs/build-before-retry-${delay}.log"
+        sleep "$delay"
+    fi
+    if stage build 40m ./gradlew ":${loader}:assemble" --console=plain; then
+        build_ok=1
+        break
+    fi
+    if ! grep -Eiq 'status code (429|502|503)|connection reset|read timed out|remote host terminated' "$evidence/logs/build.log"; then
+        break
+    fi
+done
+[ "$build_ok" = 1 ] || exit 1
 # Keep the real dedicated-server self-checks and height sampling. The long structure scan has its own workflow.
 export SKIP_STRUCTURES=1 WEATHER=1
 server_status=0

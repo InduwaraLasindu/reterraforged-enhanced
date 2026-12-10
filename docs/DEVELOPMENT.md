@@ -87,6 +87,8 @@ feature branch and run the relevant checks there. Record the upstream SHA in the
 
 ## Checking a change
 
+[Automated playtests](PLAYTEST.md) run Minecraft’s client and dedicated server and save screenshots with the logs.
+
 | Goal | Command |
 | --- | --- |
 | Build both loaders and run unit tests | `./gradlew build` |

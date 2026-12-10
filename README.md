@@ -20,4 +20,5 @@ See the [version matrix and build artifacts](docs/roadmap/README.md#minecraft-ta
 - [210 feature ideas in plain language](docs/roadmap/FEATURES.md) with a roadmap diagram and links to each detailed plan.
 - [Full roadmap and priorities](docs/roadmap/README.md) with implementation steps and checks for every idea.
 - [Mod compatibility and release checks](docs/COMPATIBILITY.md) for LOD renderers, SeedGen, Vulkan, biome mods and rivers.
+- [Automated playtests and screenshot downloads](docs/PLAYTEST.md).
 - [Change records by version](docs/changes/README.md) and [how we bring in upstream updates](docs/MAINTAINING.md).

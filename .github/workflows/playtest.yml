@@ -19,6 +19,9 @@ on:
         type: choice
         options: [current, all, '26.4', '1.21.11', '26.3', '26.2', '26.1.2', '1.21.1']
         default: current
+      source_ref:
+        description: Optional branch, tag, or commit SHA for a before/after run
+        type: string
       loader:
         description: Mod loader
         type: choice
@@ -45,7 +48,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: minecraft-playtest-${{ github.ref }}-${{ inputs.target || 'current' }}-${{ inputs.loader || 'both' }}-${{ inputs.suite || 'full' }}-${{ inputs.profile || 'standard' }}
+  group: minecraft-playtest-${{ (github.ref_name == 'enhanced/playtest' && github.sha) || github.ref }}-${{ inputs.source_ref || inputs.target || 'current' }}-${{ inputs.loader || 'both' }}-${{ inputs.suite || 'full' }}-${{ inputs.profile || 'standard' }}
   cancel-in-progress: true
 
 jobs:
@@ -60,6 +63,7 @@ jobs:
           TARGET: ${{ inputs.target || (github.ref_name == 'enhanced/playtest' && '26.4') || 'current' }}
           LOADER: ${{ inputs.loader || 'both' }}
           SOURCE_SHA: ${{ github.sha }}
+          REQUESTED_REF: ${{ inputs.source_ref }}
         run: |
           python3 - <<'PY'
           import json
@@ -76,7 +80,12 @@ jobs:
           target = os.environ["TARGET"]
           requested = os.environ["LOADER"]
           loaders = ["fabric", "neoforge"] if requested == "both" else [requested]
-          if target == "current":
+          custom_ref = os.environ["REQUESTED_REF"].strip()
+          if custom_ref:
+              if target == "all":
+                  raise SystemExit("Select one target or current when supplying a source ref.")
+              chosen = {"custom source": custom_ref}
+          elif target == "current":
               chosen = {"selected branch": os.environ["SOURCE_SHA"]}
           elif target == "all":
               chosen = branches
