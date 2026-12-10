@@ -30,10 +30,28 @@ can make a quicker picture from the seed before Minecraft generates those chunks
   [Upstream compatibility notes](https://www.curseforge.com/minecraft/mc-mods/reterraforged-from-the-ashes)
 - **Enhanced evidence.** The [version matrix](roadmap/README.md#minecraft-targets) links the build, dedicated-server,
   legacy and loader tests. Third-party pairings need a separate result below before they are advertised.
-- **26.4 availability on 10 December 2026.** Distant Horizons lists 26.4. The published listings checked for Voxy,
-  DH SeedGen, Voxy SeedGen, Biomes O' Plenty, Oh The Biomes We've Gone, TerraBlender, Terralith, Lithosphere and
-  Streams Reflowing did not list 26.4 builds at that time. Recheck availability on each candidate. Weight the
-  Vulkan tests by matching game version and renderer path.
+
+## Published versions to test
+
+Project listings checked on 10 December 2026. **Listed** means the linked project publishes a matching Minecraft
+version. A dash means the listing had no matching build. Check the loader, renderer, base mod and dependency versions
+before assigning a test. See the table above for the source projects and what each combination should do.
+
+| Project | 1.21.1 | 1.21.11 | 26.1.2 | 26.2 | 26.3 | 26.4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Distant Horizons | Listed | Listed | Listed | Listed | Listed | Listed |
+| Voxy | — | Listed | Listed | Listed | Listed | — |
+| Distant Horizons SeedGen | Listed | Listed | Listed | Listed | Listed | — |
+| Voxy SeedGen | Listed | Listed | Listed | Listed | — | — |
+| VulkanMod | Listed | Listed | Listed | — | — | — |
+| Distant Horizons for VulkanMod | — | Listed | — | — | — | — |
+| Vulkanite modpack | Listed | Listed | — | — | — | — |
+| Biomes O' Plenty | Listed | Listed | Listed | Listed | Listed | — |
+| Oh The Biomes We've Gone | Listed | Listed | — | — | — | — |
+| TerraBlender | Listed | Listed | Listed | Listed | Listed | — |
+| Terralith | Listed | Listed | Listed | Listed | Listed | — |
+| Lithosphere | Listed | Listed | Listed | Listed | Listed | — |
+| Streams Reflowing | Listed | Listed | Listed | Listed | Listed | — |
 
 ## Record results for a candidate
 

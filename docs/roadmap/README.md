@@ -29,7 +29,7 @@ extend the current architecture, targeting known gaps and adding distinct new op
 | 26.1.2 | [`mc/26.1.2`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.1.2) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383806650) |
 | 26.2 | [`mc/26.2`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.2) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383813761) |
 | 26.3 | [`mc/26.3`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/mc/26.3) | 25 | [Version branch CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48383833727) |
-| 26.4, released 8 December 2026 | [`port/26.4`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/port/26.4) | 25 | Preview. Both loaders built and passed dedicated new-world checks. See the [two-loader port run](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48575316174). |
+| 26.4, released 8 December 2026 | [`port/26.4`](https://github.com/InduwaraLasindu/reterraforged-enhanced/tree/port/26.4) | 25 | Preview. All seven [two-loader CI jobs](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48575316174) passed, including new worlds, exchanged presets and terrain parity. |
 
 Prioritize the latest 26.x release and 1.21.11. The 26.x matrix covers the latest patch of the 26.1 line and each
 subsequent game drop listed here. The other 1.21.x lines are historical references. On a build run, open **Artifacts**
