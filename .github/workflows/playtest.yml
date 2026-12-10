@@ -1,0 +1,193 @@
+name: Minecraft playtest
+
+on:
+  push:
+    branches: [main, enhanced/playtest]
+    paths:
+      - 'common/src/**'
+      - 'fabric/src/**'
+      - 'neoforge/src/**'
+      - '**/*.gradle'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'tools/**'
+      - '.github/workflows/playtest.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Minecraft version or the selected branch
+        type: choice
+        options: [current, all, '26.4', '1.21.11', '26.3', '26.2', '26.1.2', '1.21.1']
+        default: current
+      source_ref:
+        description: Optional branch, tag, or commit SHA for a before/after run
+        type: string
+      loader:
+        description: Mod loader
+        type: choice
+        options: [both, fabric, neoforge]
+        default: both
+      suite:
+        description: World only, or world and preset editor
+        type: choice
+        options: [full, world]
+        default: full
+      profile:
+        description: Optional mod set
+        type: choice
+        options: [standard, distant-horizons]
+        default: standard
+  workflow_call:
+    inputs:
+      automation_ref:
+        description: Ref containing the shared playtest scripts
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minecraft-playtest-${{ (github.ref_name == 'enhanced/playtest' && github.sha) || github.ref }}-${{ inputs.source_ref || inputs.target || 'current' }}-${{ inputs.loader || 'both' }}-${{ inputs.suite || 'full' }}-${{ inputs.profile || 'standard' }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - name: Select game branches and loaders
+        id: targets
+        env:
+          TARGET: ${{ inputs.target || (github.ref_name == 'enhanced/playtest' && '26.4') || 'current' }}
+          LOADER: ${{ inputs.loader || 'both' }}
+          SOURCE_SHA: ${{ github.sha }}
+          REQUESTED_REF: ${{ inputs.source_ref }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+
+          branches = {
+              "26.4": "refs/heads/port/26.4",
+              "1.21.11": "refs/heads/mc/1.21.11",
+              "26.3": "refs/heads/mc/26.3",
+              "26.2": "refs/heads/mc/26.2",
+              "26.1.2": "refs/heads/mc/26.1.2",
+              "1.21.1": "refs/heads/main",
+          }
+          target = os.environ["TARGET"]
+          requested = os.environ["LOADER"]
+          loaders = ["fabric", "neoforge"] if requested == "both" else [requested]
+          custom_ref = os.environ["REQUESTED_REF"].strip()
+          if custom_ref:
+              if target == "all":
+                  raise SystemExit("Select one target or current when supplying a source ref.")
+              chosen = {"custom source": custom_ref}
+          elif target == "current":
+              chosen = {"selected branch": os.environ["SOURCE_SHA"]}
+          elif target == "all":
+              chosen = branches
+          else:
+              chosen = {target: branches[target]}
+          matrix = {"include": [
+              {"name": name, "ref": ref, "loader": loader}
+              for name, ref in chosen.items()
+              for loader in loaders
+          ]}
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"matrix={json.dumps(matrix, separators=(',', ':'))}\n")
+          PY
+
+  playtest:
+    needs: plan
+    name: ${{ matrix.name }} · ${{ matrix.loader }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      max-parallel: 4
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PLAYTEST_LOADER: ${{ matrix.loader }}
+      PLAYTEST_SUITE: ${{ inputs.suite || 'full' }}
+      PLAYTEST_PROFILE: ${{ inputs.profile || 'standard' }}
+      PLAYTEST_SEED: '20261013'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - name: Start evidence directory
+        env:
+          REQUESTED_REF: ${{ matrix.ref }}
+        run: |
+          mkdir -p evidence/logs
+          printf '%s\n' "Requested ref: $REQUESTED_REF" "Loader: $PLAYTEST_LOADER" "Run: $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" > evidence/run.txt
+
+      - name: Check out game source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          path: source
+          persist-credentials: false
+
+      - name: Check out shared playtest scripts
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.automation_ref || github.sha }}
+          path: automation
+          persist-credentials: false
+          sparse-checkout: tools
+
+      - name: Read target versions
+        id: target
+        working-directory: source
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          prop() { sed -n "s/^$1=//p" gradle.properties | tr -d '[:space:]'; }
+          mc=$(prop minecraft_version)
+          java_version=$(prop java_version)
+          case "$mc" in
+            26.*) java_version=${java_version:-25} ;;
+            1.*) java_version=${java_version:-21} ;;
+            *) echo "Unrecognized Minecraft version: $mc"; exit 1 ;;
+          esac
+          echo "mc=$mc" >> "$GITHUB_OUTPUT"
+          echo "java=$java_version" >> "$GITHUB_OUTPUT"
+          git rev-parse HEAD >> ../evidence/run.txt
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ steps.target.outputs.java }}
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Install virtual display and software rendering
+        run: |
+          set -o pipefail
+          {
+            sudo apt-get update &&
+            sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils mesa-vulkan-drivers vulkan-tools libgl1-mesa-dri libglx-mesa0 libopenal1
+          } 2>&1 | tee evidence/logs/render-setup.log
+
+      - name: Playtest Minecraft
+        run: bash automation/tools/playtest.sh source evidence
+
+      - name: Write review bundle
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f automation/tools/playtest-report.py ]; then
+            python3 automation/tools/playtest-report.py source evidence
+          else
+            printf '\nThe playtest scripts could not be checked out. Open the failed step for details.\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Upload screenshots and diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playtest-${{ steps.target.outputs.mc || 'setup' }}-${{ matrix.loader }}-${{ env.PLAYTEST_PROFILE }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 90
