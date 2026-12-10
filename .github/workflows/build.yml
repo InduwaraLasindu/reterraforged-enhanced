@@ -34,7 +34,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     outputs:
       java: ${{ steps.props.outputs.java }}
       mc: ${{ steps.props.outputs.mc }}
