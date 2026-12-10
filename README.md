@@ -1,3 +1,17 @@
+# ReTerraForged Enhanced for Minecraft 1.21.11
+
+This is the Fabric and NeoForge development branch for Minecraft 1.21.11. InduwaraLasindu maintains the
+Enhanced fork with **ChatGPT 6.2 Sol**, which generated portions of its code, planning and documentation.
+
+The mod builds on work by **dags and the TerraForged team**, **racoonman2 and the ReTerraForged contributors**,
+**Won-Ton**, **Vladeezyy and the From the Ashes contributors**, and the contributors to the inherited ports.
+See the [credits and licenses](https://github.com/InduwaraLasindu/reterraforged-enhanced/blob/main/docs/CREDITS.md)
+and the [version matrix, build artifacts and roadmap](https://github.com/InduwaraLasindu/reterraforged-enhanced/blob/main/docs/roadmap/README.md).
+
+## From the Ashes reference
+
+The documentation below describes the upstream project and its releases.
+
 # ReTerraForged
 
 TerraForged-style world generation for Minecraft **1.21.1 – 26.3** · **NeoForge** & **Fabric** · the generation of
