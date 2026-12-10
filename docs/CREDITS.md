@@ -19,7 +19,7 @@ aliases and collaborators.
 
 Retain individual authorship in Git history when carrying commits forward. Credit contributors whose work ships in a
 release, including translations, tests and assets. Record the source, author, license and modifications for imported
-code or resources. The project includes [LGPL-3.0-only](../LICENSE), [the GPL text it references](../licenses/COPYING)
+code or resources. The project includes [LGPL-3.0-only](../LICENSE), [the GPL text it references](../licenses/COPYING),
 the [inherited ReTerraForged MIT notice](../licenses/LICENSE-MIT) and the [original TerraForged MIT notice](../licenses/LICENSE-TERRAFORGED-MIT).
 
 Use dependencies from their released sources. Check their licenses before bundling or adapting code, art or resources.

@@ -24,10 +24,15 @@ dependencies and pinned compatibility checks. The 26.4 port is tracked in `port/
 lists the verification state, CI runs and 210 scoped proposals. Prioritize 26.x and 1.21.11 and use a 1.21.1 backport
 when practical. See [maintaining the fork](MAINTAINING.md) for the current version and upstream workflow.
 
-License files for this fork are [LGPL-3.0-only](../LICENSE), [the accompanying GPL-3.0 text](../licenses/COPYING) and
-[the inherited MIT notice](../licenses/LICENSE-MIT). The common build bundles them into both loader JARs.
+License files for this fork are [LGPL-3.0-only](../LICENSE), [the accompanying GPL-3.0 text](../licenses/COPYING),
+[the ReTerraForged MIT notice](../licenses/LICENSE-MIT) and [the TerraForged MIT notice](../licenses/LICENSE-TERRAFORGED-MIT).
+The common build bundles them into both loader JARs. See [credits and provenance](CREDITS.md) for their source history.
 
 ## Working on the fork
+
+Choose a Minecraft target in the [version matrix](roadmap/README.md#minecraft-targets). For current work, start a
+feature branch from the selected 26.x branch or `origin/mc/1.21.11`, then use the Java version listed there.
+The example below reproduces the 1.21.1 baseline from `main`.
 
 ```bash
 git clone https://github.com/InduwaraLasindu/reterraforged-enhanced.git
