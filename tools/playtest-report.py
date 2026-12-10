@@ -22,7 +22,7 @@ SIGNALS = re.compile(
     r"\[RTF (?:selftest|heights|weather|clienttest)\].*(?:PASS|FAIL|height samples|chunks fully generated"
     r"|highest point|\bat -?\d|screenshots|no .+ found)|"
     r"Mixin apply.*failed|Failed to create backend|No Vulkan capable devices|"
-    r"Caused by:|Error: Could not find|^HUNG:|^FAILURE:|^\* What went wrong:"
+    r"Received status code (?:429|502|503)|Caused by:|Error: Could not find|^HUNG:|^FAILURE:|^\* What went wrong:"
 )
 
 

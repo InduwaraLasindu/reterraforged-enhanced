@@ -2,6 +2,7 @@
 # A disposable source checkout is required. The existing test scripts recreate their fixture worlds.
 set -euo pipefail
 
+automation_dir=$(realpath "$(dirname "$0")")
 source_dir=$(realpath "$1")
 evidence=$(realpath -m "$2")
 loader=${PLAYTEST_LOADER:-fabric}
@@ -106,6 +107,15 @@ for delay in 0 25 55; do
     fi
     if ! grep -Eiq 'status code (429|502|503)|connection reset|read timed out|remote host terminated' "$evidence/logs/build.log"; then
         break
+    fi
+    if [ "${GITHUB_ACTIONS:-}" = true ] && [ -n "${GRADLE_USER_HOME:-}" ] &&
+            grep -Fq 'repo.maven.apache.org/maven2' "$evidence/logs/build.log" &&
+            grep -Fq 'status code 429' "$evidence/logs/build.log"; then
+        mkdir -p "$GRADLE_USER_HOME/init.d"
+        central_init="$GRADLE_USER_HOME/init.d/rtf-playtest-central.init.gradle"
+        cp "$automation_dir/playtest-central.init.gradle" "$central_init"
+        trap 'rm -f "$central_init"' EXIT
+        echo "Maven Central rate-limited the runner. The next attempt will use its other official address."
     fi
 done
 [ "$build_ok" = 1 ] || exit 1
