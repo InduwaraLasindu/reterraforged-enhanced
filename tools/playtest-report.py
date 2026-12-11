@@ -29,8 +29,8 @@ DH_STATS = re.compile(r"SeedRenderer.*\[dhstats\] [1-9][0-9]* sections,")
 DH_PROBE = re.compile(r"\[RTF SeedGen probe\] completed sections=(\d+)\s*$", re.MULTILINE)
 DH_QUEUES = re.compile(r"Set world gen queue for level \[([^\]]+)\]")
 VOXY_BATCH = re.compile(r"Voxy SeedGen filled \d+ tiles .*?(\d+) so far \[([^\]\n]+)\]")
-SOFTWARE_DEVICE = re.compile(r"(?:OpenGL Renderer|Using graphics device|SeedGen GPU):[^\n]*"
-                             r"(?:llvmpipe|lavapipe|softpipe|swiftshader|software rasterizer)", re.I)
+CLIENT_DEVICE = re.compile(r"(?:OpenGL Renderer: |Using graphics device: |SeedGen GPU: tier=\w+ \| )([^|\n]+)", re.I)
+SOFTWARE_DEVICE = re.compile(r"llvmpipe|lavapipe|softpipe|swiftshader|software rasterizer|swrast", re.I)
 LOD_SHOTS = tuple(f"spot_1664_{z}" for z in range(1915, 1923))
 SEEDGEN_FALLBACK = re.compile(
     r"test columns match what SeedGen reads|falling back to vanilla.s worldgen definitions|"
@@ -266,8 +266,11 @@ def make_report(source, root):
 
     if profile in SEEDGEN_OUTPUT:
         state = seedgen_result(profile, world_log, problems) if world_log else "not started"
-        if "GALLIUM_DRIVER=zink" not in renderer_env and SOFTWARE_DEVICE.search(world_log):
+        devices = list(dict.fromkeys(value.strip() for value in CLIENT_DEVICE.findall(world_log) if value.strip()))
+        if "GALLIUM_DRIVER=zink" not in renderer_env and any(map(SOFTWARE_DEVICE.search, devices)):
             warnings.append("The client used software rendering. GPU performance and driver compatibility remain unverified.")
+        if not devices and world_log:
+            warnings.append("The Minecraft client did not identify its rendering device.")
         if "Seed Renderer could not paint" in world_log:
             warnings.append("SeedGen omitted at least one surface feature. Check the ground and river banks.")
         if "unable to serialize: net.minecraft.world.level.biome.Biome" in world_log:
@@ -284,7 +287,7 @@ def make_report(source, root):
         mods = json.loads(installed) if installed else []
         if world_log:
             check_mods(root, profile, game, loader, mods, problems)
-        seedgen = {"state": state, "mods": mods, "messages": messages}
+        seedgen = {"state": state, "mods": mods, "messages": messages, "devices": devices}
         if profile == "distant-horizons-seedgen":
             seedgen["observed_sections"] = observed_sections(world_log)
             storage = read(root / "logs/dh-storage.json")

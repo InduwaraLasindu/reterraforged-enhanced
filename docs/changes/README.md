@@ -14,6 +14,16 @@ counter and distinguishes populated Voxy tiles from attempts. Idle Architectury 
 empty output, mixed dimensions, software rendering and duplicate batches. The four live clients still need
 verification. These changes affect the test harness only and leave player saves and shipped mods unchanged.
 
+**SeedGen compatibility on the game branches** — [1.21.11](https://github.com/InduwaraLasindu/reterraforged-enhanced/commit/f35cad3c4760aa83717ffe5d263fd96bd8a69cfc)
+recovers a missing DH biome ID only when the destination registry contains its key.
+[26.3](https://github.com/InduwaraLasindu/reterraforged-enhanced/commit/68c808ff46b2260cd72b9df24e51a9fb0dd9aef6)
+passes the top-level feature to Minecraft's biome check when SeedGen paints filtered features, including
+sand, gravel and clay. Both fixes are client-only and require both mods. They leave real chunks and
+saves unchanged. [26.2](https://github.com/InduwaraLasindu/reterraforged-enhanced/commit/03e8c4ff1dd5d09e6d8efce8450584ef25241265)
+and 1.21.11 now use the 26.3 foreground check instead of relying on a fixed delay alone. Check the
+client logs for missing chunks, omitted features and invalid biome IDs. Use the [GPU check](../PLAYTEST.md#review-a-change)
+for hardware verification.
+
 **Terrain on 26.4 · COM-01** — The old code wrote sampled columns in 26.3 order. Minecraft 26.4 stores the
 horizontal axes in the opposite order, which broke slopes and river channels at chunk borders. The
 [correction](https://github.com/InduwaraLasindu/reterraforged-enhanced/pull/4) uses the game's own volume

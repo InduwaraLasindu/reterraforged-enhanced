@@ -7,6 +7,7 @@ import runpy
 import sqlite3
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from playtest_profiles import DH_PROFILE, VOXY_PROFILE, plan, release_ids
@@ -14,6 +15,7 @@ from playtest_profiles import DH_PROFILE, VOXY_PROFILE, plan, release_ids
 
 REPORT = runpy.run_path(str(Path(__file__).with_name("playtest-report.py")))
 INSTALLER = runpy.run_path(str(Path(__file__).with_name("playtest-lod.py")))
+GPU = runpy.run_path(str(Path(__file__).with_name("playtest-gpu.py")))
 DH_OUTPUT = "Seed Renderer drew 17 sections of minecraft:overworld from the seed"
 VOXY_OUTPUT = "Voxy SeedGen filled 24 tiles in 480 ms [L0:23@<=60ch nothing-built:1]"
 DH_STATS = "(SeedRenderer) [dhstats] 250 sections, 10 us/col"
@@ -58,6 +60,31 @@ class SelectionTests(unittest.TestCase):
     def test_pull_requests(self):
         self.assertEqual(len(jobs(EVENT="pull_request", BASE_REF="main")), 4)
         self.assertEqual(len(jobs(EVENT="pull_request", BASE_REF="port/26.4")), 2)
+
+    def test_hardware_run_requires_four_passes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            (home / "bin").mkdir()
+            (home / "bin/javac").touch()
+            calls = []
+
+            def run(command, **kwargs):
+                if command[0] == "python3":
+                    env = kwargs["env"]
+                    self.assertEqual(env["LIBGL_ALWAYS_SOFTWARE"], "0")
+                    self.assertEqual(env["PLAYTEST_DISPLAY"], "existing")
+                    calls.append((env["PLAYTEST_LOADER"], env["PLAYTEST_PROFILE"]))
+                    evidence = command[-1]
+                    evidence.mkdir()
+                    status = "limited" if len(calls) == 1 else "pass"
+                    (evidence / "report.json").write_text(json.dumps({"result": status}))
+                return SimpleNamespace(returncode=0)
+
+            with patch.dict("os.environ", DISPLAY=":1", JAVA21_HOME=folder, JAVA25_HOME=folder), \
+                    patch("sys.argv", ["gpu", str(home / "results")]), patch("subprocess.run", run), \
+                    patch("builtins.print"):
+                self.assertEqual(GPU["main"](), 1)
+            self.assertEqual(calls, [(j["loader"], j["profile"]) for j in jobs(EVENT="pull_request", BASE_REF="main")])
 
     def test_custom_ref(self):
         self.assertEqual([j["ref"] for j in jobs(REQUESTED_REF="tag", PROFILE=VOXY_PROFILE)], ["tag"])
@@ -177,6 +204,7 @@ class ReportTests(unittest.TestCase):
             (logs / "lod-mods.json").write_text(json.dumps(mods))
             (logs / "world-client-mods.txt").write_text("".join(f"hash  mods/{m['file']}\n" for m in mods))
             log = "with Fabric Loader 0.19.5\n[RTF clienttest] preset save PASS\n" + VOXY_OUTPUT + "\n" + DONE
+            log += "OpenGL Renderer: NVIDIA GeForce RTX 3070\n"
             (logs / "world-client.log").write_text(log + "BUILD SUCCESSFUL")
             png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/w8AAgMBAp/B5CcAAAAASUVORK5CYII=")
             for name in (*REPORT["WORLD_SHOTS"][:-2], *REPORT["LOD_SHOTS"]):
@@ -185,6 +213,9 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(report["result"], "pass", report["problems"])
             self.assertEqual(report["server_loader_version"], "0.19.5")
             self.assertEqual(report["loader_version"], "0.19.5")
+            self.assertEqual(report["seedgen"]["devices"], ["NVIDIA GeForce RTX 3070"])
+            (logs / "world-client.log").write_text(log.replace("OpenGL Renderer:", "Unknown:") + "BUILD SUCCESSFUL")
+            self.assertEqual(REPORT["make_report"](root, root)["result"], "limited")
             (logs / "world-client.log").write_text("Using graphics device: llvmpipe\n" + log + "BUILD SUCCESSFUL")
             self.assertEqual(REPORT["make_report"](root, root)["result"], "limited")
             (logs / "voxy-renderer.txt").write_text("GALLIUM_DRIVER=zink\n")

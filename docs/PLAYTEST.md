@@ -105,6 +105,16 @@ warning. A timeout, an unrelated failed launch, incomplete captures or missing c
 Automatic screenshots use new worlds. Save upgrades and GPU performance need separate checks.
 To use a GPU on Linux, run from an X session with `PLAYTEST_DISPLAY=existing LIBGL_ALWAYS_SOFTWARE=0`.
 
+To repeat all four SeedGen checks, set `JAVA21_HOME` and `JAVA25_HOME` to the matching JDKs and run the
+following from the automation checkout. Each client uses a separate disposable worktree. The command
+requires a new evidence directory and returns failure for any limited or failed result. Check
+`seedgen.devices` in each report and review the distant shots even when all four pass.
+
+```bash
+git fetch origin 'refs/heads/mc/*:refs/remotes/origin/mc/*'
+python3 -B tools/playtest-gpu.py ~/rtf-gpu-evidence
+```
+
 ## Add another Minecraft target
 
 Update `BRANCHES` in `tools/playtest_profiles.py` and the workflow picker. Give the branch the same push trigger used
