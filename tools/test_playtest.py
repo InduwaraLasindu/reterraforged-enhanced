@@ -229,6 +229,27 @@ class ReportTests(unittest.TestCase):
             self.assertTrue(any("missing: spot_1664_1920" in item for item in report["problems"]))
             self.assertTrue(any("control server" in item for item in report["problems"]))
 
+            # Switch the fixture to DH on the same game version. A real counter
+            # must never override a fallback, missing captures or damaged biome data.
+            with patch.dict("os.environ", PLAYTEST_PROFILE=DH_PROFILE):
+                (logs / "voxy-renderer.txt").unlink()
+                (logs / "server-mods.txt").write_text("hash  mods/reterraforged.jar\n")
+                mods = [{"id": i, "file": i + ".jar"} for i in release_ids(DH_PROFILE, "1.21.11", "fabric")]
+                (logs / "lod-mods.json").write_text(json.dumps(mods))
+                (logs / "world-client-mods.txt").write_text("".join(f"hash  mods/{m['file']}\n" for m in mods))
+                dh = log.replace(VOXY_OUTPUT, OVERWORLD + "[STDOUT]: " + DH_PROBE)
+                (logs / "world-client.log").write_text(dh + "BUILD SUCCESSFUL")
+                self.assertEqual(REPORT["make_report"](root, root)["result"], "fail")
+                (shots / "rtf-spot_1664_1920.png").write_bytes(png)
+                report = REPORT["make_report"](root, root)
+                self.assertEqual(report["result"], "pass", report["problems"])
+                self.assertEqual(report["seedgen"]["observed_sections"], 13)
+                for diagnostic, expected in (("Null biome string deserialized.", "limited"),
+                                             ("Seed Renderer could not paint minecraft:disk_sand", "limited"),
+                                             ("Seed Renderer could not answer a section request", "fail")):
+                    (logs / "world-client.log").write_text(dh + diagnostic + "\nBUILD SUCCESSFUL")
+                    self.assertEqual(REPORT["make_report"](root, root)["result"], expected)
+
 
 if __name__ == "__main__":
     unittest.main()

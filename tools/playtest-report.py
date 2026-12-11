@@ -273,7 +273,8 @@ def make_report(source, root):
             warnings.append("The Minecraft client did not identify its rendering device.")
         if "Seed Renderer could not paint" in world_log:
             warnings.append("SeedGen omitted at least one surface feature. Check the ground and river banks.")
-        if "unable to serialize: net.minecraft.world.level.biome.Biome" in world_log:
+        if ("unable to serialize: net.minecraft.world.level.biome.Biome" in world_log
+                or "Null biome string deserialized." in world_log):
             warnings.append("Distant Horizons reported a biome serialization problem. Check distant colors and biome boundaries.")
         messages = []
         if state not in ("blocked", "not started"):
