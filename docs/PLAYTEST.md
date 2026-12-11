@@ -11,10 +11,10 @@ mod's existing playtest controls to open the preset editor, fly to terrain viewp
 2. Choose a Minecraft version or **all**, a loader or **both**, and **full** or **world**. The version choices follow
    the [support matrix](roadmap/README.md#minecraft-targets). Enter an optional source ref to check a different
    branch, tag, or exact commit in the fork when comparing two runs.
-3. Keep **standard** for the baseline or choose **distant-horizons** for its normal rendering. Choose
-   **distant-horizons-seedgen** or **voxy-seedgen** for a separate client with just that renderer and its SeedGen add-on.
-   Voxy uses Fabric. The pinned profiles cover 1.21.11, 26.1.2 and 26.2 for both renderers, and 26.3 for Distant
-   Horizons only. Neither SeedGen profile has a matching 26.4 release. Use a single matching target and loader.
+3. Keep **standard** for a baseline or choose **distant-horizons** to test that renderer alone. For two separate
+   clients, select **seedgen** and choose a supported game version. For just one client, select
+   **distant-horizons-seedgen** or **voxy-seedgen**. The planner filters **all** and **both** to the available
+   combinations below. It explains when a selection has no match.
 4. Open the completed run and download its `playtest-<version>-<loader>-<profile>-<attempt>` artifact.
 
 Changes to generator or loader source, resources, build configuration and test tooling trigger a full playtest on
@@ -26,17 +26,45 @@ client reopens a copy, saves and reloads a preset, then captures the preview, mo
 overview and village. The camera also visits two fixed X/Z targets for comparing commits. `full` additionally
 changes settings through the editor, creates a world from those settings and captures the editor and creation screens.
 
-The SeedGen profiles download the authors' matching releases at test time and record their file hashes. They use a
-copy of the control world and photograph the same river bend from outside and inside Minecraft's 16-chunk view.
-The report requires evidence that the add-on actually generated distant terrain. A fallback to normal generation or
-a client without SeedGen output is listed separately. Compare both pictures by eye before claiming terrain parity.
+## Compare SeedGen with real terrain
+
+Each supported version push schedules the full standard runs plus independent world-only jobs for each matching
+SeedGen profile on that exact commit. A playtest tooling PR to main exercises the two Fabric clients on 1.21.11,
+Fabric Voxy on 26.2 and NeoForge Distant Horizons on 26.3. These are test targets. See the
+[compatibility record](COMPATIBILITY.md) for results.
+
+| Minecraft | Distant Horizons + SeedGen 0.9.1, Fabric and NeoForge | Voxy + SeedGen 0.3.1, Fabric only |
+| --- | --- | --- |
+| 26.4 | Waiting for the add-on | Waiting for matching releases |
+| 26.3 | 3.3.4 | Waiting for the add-on |
+| 26.2 | 3.3.3 | 0.2.19-beta with Sodium 0.9.1 |
+| 26.1.2 | 3.3.3 | 0.2.18-beta with Sodium 0.9.1 |
+| 1.21.11 | 3.3.3 | 0.2.16-beta with Sodium 0.8.12 |
+
+Each job downloads the authors' releases using [pinned Modrinth IDs](../tools/playtest_profiles.py), checks the
+loader, game version and SHA-512, and records the exact files. SeedGen 0.9.1 expects a Java `HashMap` in the
+Distant Horizons generator registry. DH 3.4.1 changed it to `ConcurrentHashMap`, which broke the add-on's
+accessor. The 3.3.x selection applies only to the paired test. When updating, recheck the registry and both loaders.
+
+The dedicated server uses Enhanced without the renderers. It exports Default, runs self-checks and saves height
+samples. Each client opens its own copy. The standard profile also runs the long weather scan.
+
+1. Check `logs/lod-mods.json`, `logs/world-client-mods.txt` and `logs/server-mods.txt` for isolation.
+2. Read `seedgen.state` in `report.json`. **generated** requires a positive count of Overworld sections from
+   Distant Horizons SeedGen or filled tiles from Voxy SeedGen. Starting a generator, agreeing on nearby columns
+   or taking screenshots is insufficient. A failed mixin or shader, an explicit fallback or absent output fails the test.
+3. Compare `rtf-spot_1664_1920.png` (480 blocks away) with `rtf-spot_1664_1921.png` (120 blocks away).
+   This river on seed `20261013` is away from the earlier camera route. The one-block target shift keeps the
+   filenames distinct. The first view is outside the normal 16-chunk distance. Look for missing water, steps at
+   the boundary, floating trees or a change of course when real chunks arrive. A positive output count alone
+   cannot establish a visual match. Allow for different camera scale and pitch.
 
 ## Review a change
 
 | In the artifact | What it contains |
 | --- | --- |
 | `index.html` and `screenshots/` | A gallery of original Minecraft PNGs. Open the index after extracting the ZIP. |
-| `report.md` and `report.json` | Pass/fail, failures, commit, game version, loader, profile, seed, timings, terrain hashes and a list of screenshots. |
+| `report.md` and `report.json` | Pass, limited or fail, diagnostics, commit, game version, client and server loaders, profile, seed, timings, terrain hashes and screenshots. |
 | `terrain/` | Heights and biome samples, weather samples when available and the exact exported preset. |
 | `logs/` | Build and server output, client and graphics output, and any crash reports. |
 
@@ -49,16 +77,24 @@ its **Actions run link**. ChatGPT can read the report, inspect screenshots and d
 results and links in the [version change notes](changes/README.md). For a longer-lived visual comparison, retain the
 chosen before/after images with the release evidence.
 
-The virtual display uses software graphics. The screenshots and functional results reflect that setup. Use a GPU
-machine for shader, driver or frame-rate comparisons. Automatic screenshots use new test worlds and their copies.
-Upgrade testing for a player's existing save remains a separate test.
+The virtual display uses software graphics. When llvmpipe reports GLSL 4.50, the Voxy client tries Zink over
+software Vulkan only if its probe reports 4.60. Read `logs/opengl*.log` and `logs/voxy-renderer.txt`. Zink on
+software Vulkan is **limited** at best. Shader compilation errors still fail the job. The 1.21.11 Voxy client
+uses the branch's Fabric test loader 0.19.5. Its MixinExtras 0.5.5 handles multiple redirect targets in the
+SeedGen add-on. The minimum loader stays unchanged for the normal client and the published mod.
+
+The inherited development launcher can hang after `[RTF clienttest] done`. Read `client_exit` and `warnings`
+even if Actions is green. A shutdown watchdog after complete captures gives a **limited** result and a workflow
+warning. A timeout, an unrelated failed launch, incomplete captures or missing completion message fails the test.
+Automatic screenshots use new worlds. Save upgrades and GPU performance need separate checks.
 To use a GPU on Linux, run from an X session with `PLAYTEST_DISPLAY=existing LIBGL_ALWAYS_SOFTWARE=0`.
 
 ## Add another Minecraft target
 
-Point the workflow's target map and picker at the new game branch and give that branch the same push trigger used
+Update `BRANCHES` in `tools/playtest_profiles.py` and the workflow picker. Give the branch the same push trigger used
 by the maintained branches. The runner reads the branch's game, Java and loader versions from `gradle.properties`
 and uses its own `tools/servertest.sh` and `tools/clienttest.sh`. Both helpers need to work on the new version.
+Add only published, matching SeedGen dependencies. Update the expected job counts and run `python3 -B tools/test_playtest.py`.
 
 For a local Linux run with the graphics packages installed, use a disposable checkout as the first argument.
 The existing client and server helpers recreate their fixture worlds. Use a separate output directory.

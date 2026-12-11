@@ -8,31 +8,7 @@ import re
 import sys
 from urllib.request import Request, urlopen
 
-
-# SeedGen 0.9.1 accesses a HashMap in WorldGeneratorInjector. DH 3.4.1 changed
-# the field to ConcurrentHashMap, so the add-on cannot attach its generator.
-# Pin only the SeedGen clients to DH 3.3.x. Standalone DH is independent.
-DH = {
-    "1.21.11": ("oNqCUHFk", "Fvs32diL", "5UKovuQE"),
-    "26.1.2": ("QHxoccsN", "7wsfarMU", "IpQ6jrfG"),
-    "26.2": ("aAow4a9f", "v75Xb7I2", "5yPiyAGA"),
-    "26.3": ("TGgEbP9A", "7hGTqcL4", "Jt85EL7Y"),
-}
-# Voxy's Sodium pins are the required IDs in its release manifests.
-VOXY = {
-    "1.21.11": ("H3w2nVdU", "EMpmtpsM", "NFkjnzWE"),
-    "26.1.2": ("Zt3LPI0b", "InhlRUuR", "vf7UgZpC"),
-    "26.2": ("LzyXnE51", "uCViFMIi", "2Yom1N68"),
-}
-
-
-def release_ids(profile, game, loader):
-    if profile == "distant-horizons-seedgen" and game in DH and loader in ("fabric", "neoforge"):
-        renderer, fabric, neoforge = DH[game]
-        return renderer, fabric if loader == "fabric" else neoforge
-    if profile == "voxy-seedgen" and game in VOXY and loader == "fabric":
-        return VOXY[game]
-    raise ValueError(f"No pinned {profile} stack for Minecraft {game} on {loader}.")
+from playtest_profiles import release_ids
 
 
 def fetch(url):
@@ -42,6 +18,8 @@ def fetch(url):
 def install(profile, game, loader, mods, evidence):
     selected = release_ids(profile, game, loader)
     mods.mkdir(parents=True, exist_ok=True)
+    if any(mods.glob("*.jar")):
+        raise ValueError("The client mods folder must be empty before an isolated SeedGen run.")
     manifest = mods / ".playtest-lod-mods"
     records = []
     for version_id in selected:

@@ -12,6 +12,8 @@ import struct
 import subprocess
 import sys
 
+from playtest_profiles import release_ids
+
 
 WORLD_SHOTS = (
     "preset-screen", "mountains", "desert", "river", "overview", "village",
@@ -32,6 +34,10 @@ SEEDGEN_FALLBACK = re.compile(
 BLOCKERS = (
     (r"InvalidAccessorException: .*worldGeneratorByLevelWrapper", "SeedGen could not access the Distant Horizons generator registry."),
     (r"GLSL 4\.60 is not supported", "The graphics driver rejected Voxy's GLSL 4.60 shader."),
+    (r"Shader compilation failed of type", "The graphics driver failed to compile a shader."),
+    (r"IllegalStateException: Recursive update[\s\S]{0,1200}getOrCreateStrata", "A nested rock-layer cache request crashed chunk generation."),
+    (r"ClassCastException: [^\n]*AnnotationNode[\s\S]{0,700}FactoryRedirectWrapperMixinTransformer",
+     "The client's MixinExtras could not read the SeedGen redirect targets. Check the Fabric Loader version."),
     (r"Mixin apply for mod (?:voxyseedgen|seedrenderer) failed", "The SeedGen mixin failed to load."),
     (r"Incompatible mods found", "Fabric rejected the installed mods."),
 )
@@ -105,6 +111,35 @@ def client_exit(log):
     return f"{reason} (exit {code[1]})" if code else reason
 
 
+def check_mods(root, profile, game, loader, mods, problems):
+    """Verify the installed client stack and that the reference server stayed independent."""
+    try:
+        expected = release_ids(profile, game, loader)
+    except ValueError as exc:
+        problems.append(str(exc))
+        return
+    if tuple(mod["id"] for mod in mods) != expected:
+        problems.append("The installed releases do not match the selected SeedGen profile.")
+    actual = read(root / "logs/world-client-mods.txt").splitlines()
+    if sorted(line.rsplit("/", 1)[-1] for line in actual) != sorted(mod["file"] for mod in mods):
+        problems.append("The client mod folder differs from the isolated SeedGen manifest.")
+    server = read(root / "logs/server-mods.txt")
+    if not server or re.search(r"voxy|distant[ _-]?horizons|seedrenderer", server, re.IGNORECASE):
+        problems.append("Cannot verify a control server without LOD mods.")
+
+
+def highlights_for(path):
+    # A repeated mixin error can leave hundreds of megabytes in a single log.
+    lines = {}
+    with path.open(encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            if SIGNALS.search(line):
+                lines[line.strip()[:700]] = None
+                if len(lines) == 30:
+                    break
+    return list(lines)
+
+
 def make_report(source, root):
     values = dict(line.split("=", 1) for line in read(source / "gradle.properties").splitlines()
                   if "=" in line and not line.lstrip().startswith("#"))
@@ -114,6 +149,7 @@ def make_report(source, root):
     suite = os.environ.get("PLAYTEST_SUITE", "full")
     loader = os.environ.get("PLAYTEST_LOADER", "fabric")
     profile = os.environ.get("PLAYTEST_PROFILE", "standard")
+    game = values.get("minecraft_version", "").strip() or "unknown"
     seedgen = None
     stages = {
         row["stage"]: {"exit_code": int(row["status"]), "seconds": int(row["seconds"])}
@@ -124,8 +160,8 @@ def make_report(source, root):
     warnings = []
     exits = {}
     renderer_env = read(root / "logs/voxy-renderer.txt").splitlines()
-    if any("GLSL_VERSION_OVERRIDE" in item for item in renderer_env):
-        warnings.append("Experimental software test with a Mesa version override. Native GLSL 4.60 support is unverified.")
+    if "GALLIUM_DRIVER=zink" in renderer_env:
+        warnings.append("Voxy used Zink with software Vulkan. GPU performance and driver compatibility remain unverified.")
     required_stages = ["build", "server", "world"]
     if profile in SEEDGEN_OUTPUT:
         required_stages.append("lod-setup")
@@ -140,6 +176,7 @@ def make_report(source, root):
     if stages.get("build", {}).get("exit_code") and "status code 429" in read(root / "logs/build.log"):
         problems.append("Dependency downloads were rate-limited. Minecraft could not start.")
     server = read(root / "logs/server-console.log")
+    version = re.search(r"with Fabric Loader (\S+)|NeoForge mod loading, version ([^,]+)", server)
     counts = re.findall(r"\[RTF selftest\] PASS all (\d+)", server)
     terrain = root / "terrain" / f"heights-{loader}.txt"
     terrain_lines = read(terrain).splitlines()
@@ -158,12 +195,17 @@ def make_report(source, root):
         else:
             problems.append(f"Incomplete PNG capture: {path.relative_to(root)}.")
 
+    world_log = ""
     for mode in ("world", "gui"):
         if mode not in required_stages or mode not in stages:
             continue
         log = read(root / f"logs/{mode}-client.log")
+        if mode == "world":
+            world_log = log
         exits[mode] = client_exit(log)
-        if exits[mode] not in ("clean", "incomplete"):
+        if exits[mode].startswith("launch task failed"):
+            problems.append(f"{mode} client: {exits[mode]}.")
+        elif exits[mode] not in ("clean", "incomplete"):
             warnings.append(f"{mode} client after captures: {exits[mode]}.")
         if not log:
             problems.append(f"Missing Minecraft {mode} client log.")
@@ -190,18 +232,31 @@ def make_report(source, root):
                 problems.append("No preset editor screenshots were captured.")
 
     if profile in SEEDGEN_OUTPUT:
-        log = read(root / "logs/world-client.log")
-        messages = list(dict.fromkeys(line.strip() for line in log.splitlines()
-                                      if SEEDGEN_OUTPUT[profile].search(line) or SEEDGEN_FALLBACK.search(line)))
-        state = seedgen_result(profile, log, problems) if log else "not started"
+        state = seedgen_result(profile, world_log, problems) if world_log else "not started"
+        messages = []
+        if state not in ("blocked", "not started"):
+            for line in world_log.splitlines():
+                if SEEDGEN_OUTPUT[profile].search(line) or SEEDGEN_FALLBACK.search(line):
+                    messages.append(line.strip()[:700])
+                    if len(messages) == 12:
+                        break
         installed = read(root / "logs/lod-mods.json")
-        seedgen = {"state": state, "mods": json.loads(installed) if installed else [], "messages": messages[:12]}
+        mods = json.loads(installed) if installed else []
+        if world_log:
+            check_mods(root, profile, game, loader, mods, problems)
+        seedgen = {"state": state, "mods": mods, "messages": messages}
 
+    client_version = re.search(r"with Fabric Loader (\S+)|NeoForge mod loading, version ([^,]+)", world_log)
+    declared_version = values.get("neoforge_version" if loader == "neoforge" else "fabric_loader_version")
+    actual_version = (client_version[1] or client_version[2]) if client_version else None
+    if profile == "voxy-seedgen" and game == "1.21.11" and world_log:
+        if not actual_version or actual_version != values.get("fabric_loader_test_version"):
+            problems.append("The Voxy client did not start with the branch's Fabric test loader.")
     highlights = {}
     for log in sorted((root / "logs").glob("*.log")):
-        lines = list(dict.fromkeys(line.strip() for line in read(log).splitlines() if SIGNALS.search(line)))
+        lines = highlights_for(log)
         if lines:
-            highlights[log.name] = lines[:30]
+            highlights[log.name] = lines
 
     return {
         "schema": 2,
@@ -209,9 +264,11 @@ def make_report(source, root):
         "warnings": warnings,
         "client_exit": exits,
         "renderer_env": renderer_env,
-        "minecraft": values.get("minecraft_version", "").strip() or "unknown",
+        "minecraft": game,
+        "server_loader_version": (version[1] or version[2]) if version else None,
         "loader": loader,
-        "loader_version": values.get("neoforge_version" if loader == "neoforge" else "fabric_loader_version"),
+        "loader_version": actual_version or declared_version,
+        "declared_loader_version": declared_version,
         "fabric_api": values.get("fabric_api_version") if loader == "fabric" else None,
         "seed": os.environ.get("PLAYTEST_SEED", "20261013"),
         "preset": "Default",

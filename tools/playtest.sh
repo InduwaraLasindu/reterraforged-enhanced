@@ -98,8 +98,7 @@ fi
 "${xvfb[@]}" glxinfo -B > "$evidence/logs/opengl.log" 2>&1 || true
 "${xvfb[@]}" vulkaninfo --summary > "$evidence/logs/vulkan.log" 2>&1 || true
 
-# Test the unmodified Voxy shaders. Prefer a driver that actually exposes GLSL 4.60.
-# Keep the baseline probe and label the experimental llvmpipe fallback in every report.
+# Test the unmodified Voxy shaders. Use Zink only when its probe exposes GLSL 4.60.
 voxy_env=()
 if [ "$profile" = voxy-seedgen ] && [ "$LIBGL_ALWAYS_SOFTWARE" = 1 ] &&
         grep -q 'OpenGL core profile shading language version string: 4.50' "$evidence/logs/opengl.log" &&
@@ -108,11 +107,19 @@ if [ "$profile" = voxy-seedgen ] && [ "$LIBGL_ALWAYS_SOFTWARE" = 1 ] &&
     voxy_env=(MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink)
     if ! "${xvfb[@]}" env "${voxy_env[@]}" glxinfo -B > "$probe" 2>&1 ||
             ! grep -q 'OpenGL core profile shading language version string: 4.60' "$probe"; then
-        voxy_env=(MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460)
-        echo "Experimental Mesa override on software graphics. This cannot verify GPU support."
-        "${xvfb[@]}" env "${voxy_env[@]}" glxinfo -B > "$evidence/logs/opengl-experimental.log" 2>&1 || true
+        voxy_env=()
+        echo "Zink did not expose GLSL 4.60. Retaining the default graphics driver."
+    else
+        printf '%s\n' "${voxy_env[@]}" > "$evidence/logs/voxy-renderer.txt"
     fi
-    printf '%s\n' "${voxy_env[@]}" > "$evidence/logs/voxy-renderer.txt"
+fi
+if [ "$profile" = voxy-seedgen ] && [ "$mc" = 1.21.11 ]; then
+    # Loader 0.17.3 bundles MixinExtras 0.5.0, which casts Voxy SeedGen's
+    # array of @At targets to a single node. Use the branch's test loader for this client only.
+    client_loader=$(sed -n 's/^fabric_loader_test_version=//p' gradle.properties | tr -d '[:space:]')
+    [[ "$client_loader" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+    voxy_env+=("GRADLE_OPTS=${GRADLE_OPTS:-} -Dorg.gradle.project.fabric_loader_version=$client_loader")
+    printf 'Voxy client Fabric Loader %s\n' "$client_loader" >> "$evidence/logs/environment.txt"
 fi
 
 client_mods="$loader/run/mods"
@@ -164,8 +171,12 @@ for delay in 0 25 55; do
     fi
 done
 [ "$build_ok" = 1 ] || exit 1
-# Keep the real dedicated-server self-checks and height sampling. The long structure scan has its own workflow.
+# Keep the dedicated-server self-checks and height sampling for every profile.
+# The standard run already covers the long weather scan on the same control world.
 export SKIP_STRUCTURES=1 WEATHER=1
+case "$profile" in
+    distant-horizons-seedgen|voxy-seedgen) unset WEATHER ;;
+esac
 server_status=0
 stage server 18m bash tools/servertest.sh "$loader" || server_status=$?
 collect_server
