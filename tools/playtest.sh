@@ -214,8 +214,9 @@ if [ -s "run/server-$loader/world/level.dat" ]; then
             SPOTS+=';1664,1922,119,20;1664,1921,120,20'
             ;;
     esac
-    world_limit=13m
-    case "$profile" in distant-horizons-seedgen|voxy-seedgen) world_limit=22m ;; esac
+    # Allow the per-camera three-minute readiness deadline plus launch/IO overhead.
+    world_limit=25m
+    case "$profile" in distant-horizons-seedgen|voxy-seedgen) world_limit=45m ;; esac
     world_env=("${voxy_env[@]}")
     client_options=${JDK_JAVA_OPTIONS:-}
     case "$profile" in
