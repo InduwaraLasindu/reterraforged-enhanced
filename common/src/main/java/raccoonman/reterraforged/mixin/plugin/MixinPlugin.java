@@ -34,6 +34,9 @@ public class MixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+		if (mixinClassName.equals("raccoonman.reterraforged.mixin.seedgen.MixinDhBiomeWrapper")) {
+			return ModLoaderUtil.isLoaded("seedrenderer") && ModLoaderUtil.isLoaded("distanthorizons");
+		}
 		if(mixinClassName.equals(C2ME_OPENCL_MIXIN)) {
 			// mod id: c2me-opts-accel-opencl on Fabric, c2me_opts_accel_opencl on NeoForge
 			return ModLoaderUtil.isLoaded("c2me-opts-accel-opencl") || ModLoaderUtil.isLoaded("c2me_opts_accel_opencl");

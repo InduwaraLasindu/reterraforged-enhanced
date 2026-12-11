@@ -42,6 +42,7 @@
   	],
   	"client": [
 		"ScreenInvoker",
+		"seedgen.MixinDhBiomeWrapper",
 		"MixinMinecraft",
 		"MixinCreateWorldScreen",
 		"MixinCreateWorldGameTab",
