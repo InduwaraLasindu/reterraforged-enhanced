@@ -32,6 +32,9 @@ public class MixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+		if (mixinClassName.equals("raccoonman.reterraforged.mixin.seedgen.MixinSeedGenPainter")) {
+			return ModLoaderUtil.isLoaded("seedrenderer") && ModLoaderUtil.isLoaded("distanthorizons");
+		}
 		if(mixinClassName.equals(CLIENT_TEST_MIXIN)) {
 			return System.getProperty("rtf.clienttest") != null;
 		}
