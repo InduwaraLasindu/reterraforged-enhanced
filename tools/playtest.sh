@@ -148,6 +148,20 @@ esac
 chmod +x gradlew
 build_ok=0
 central_init=
+probe_dir=
+cleanup_playtest() {
+    if [ -n "$central_init" ]; then rm -f -- "$central_init"; fi
+    if [ -n "$probe_dir" ]; then rm -rf -- "$probe_dir"; fi
+}
+trap cleanup_playtest EXIT
+add_client_agent() {
+    local agent=$1 release=$2
+    [ -n "$probe_dir" ] || probe_dir=$(mktemp -d)
+    javac --release "$release" -proc:none -d "$probe_dir" "$automation_dir/playtest/$agent.java"
+    printf 'Premain-Class: %s\n' "$agent" > "$probe_dir/manifest"
+    jar --create --file "$probe_dir/$agent.jar" --manifest "$probe_dir/manifest" -C "$probe_dir" "$agent.class"
+    client_options+=" \"-javaagent:$probe_dir/$agent.jar\""
+}
 for delay in 0 25 55; do
     if [ "$delay" -ne 0 ]; then
         echo "Retrying a transient dependency download error after ${delay}s."
@@ -167,7 +181,6 @@ for delay in 0 25 55; do
         if [ -z "$central_init" ]; then
             mkdir -p "$GRADLE_USER_HOME/init.d"
             central_init=$(mktemp "$GRADLE_USER_HOME/init.d/rtf-playtest-XXXXXX.gradle")
-            trap 'rm -f "$central_init"' EXIT
             cp "$automation_dir/playtest-central.init.gradle" "$central_init"
         fi
         export RTF_PLAYTEST_CENTRAL=repo1
@@ -203,7 +216,17 @@ if [ -s "run/server-$loader/world/level.dat" ]; then
     esac
     world_limit=13m
     case "$profile" in distant-horizons-seedgen|voxy-seedgen) world_limit=22m ;; esac
-    if ! stage world "$world_limit" "${xvfb[@]}" env "${voxy_env[@]}" bash tools/clienttest.sh "$loader" world; then
+    world_env=("${voxy_env[@]}")
+    client_options=${JDK_JAVA_OPTIONS:-}
+    case "$profile" in
+        distant-horizons-seedgen|voxy-seedgen)
+            # Both agents check rtf.clienttest and stay inactive in Gradle.
+            if [ "$profile" = distant-horizons-seedgen ]; then add_client_agent SeedGenProbe 21; fi
+            case "$mc" in 26.2|26.3) add_client_agent PlaytestPools 25 ;; esac
+            if [ -n "$probe_dir" ]; then world_env+=("JDK_JAVA_OPTIONS=$client_options"); fi
+            ;;
+    esac
+    if ! stage world "$world_limit" "${xvfb[@]}" env "${world_env[@]}" bash tools/clienttest.sh "$loader" world; then
         result=1
     fi
     collect_client world

@@ -52,9 +52,15 @@ samples. Each client opens its own copy. The standard profile also runs the long
 1. Check `logs/lod-mods.json`, `logs/world-client-mods.txt` and `logs/server-mods.txt` for isolation.
 2. Read `seedgen.state` in `report.json`. **generated** requires a positive count of Overworld sections from
    Distant Horizons SeedGen or a populated detail level from Voxy SeedGen. The integrated DH server may report
-   cumulative `[dhstats]` every 250 sections. This count is accepted only if the Overworld is the sole generation
-   queue in the log. The optional `logs/dh-storage.json` counts nonempty rows by detail level in the Overworld
-   database. Ordinary chunks can produce those rows too, so the report never uses them as proof of SeedGen.
+   cumulative `[dhstats]` every 250 sections. For shorter runs, the test reads SeedGen 0.9.1's
+   `SeedWorldGenerator.TOTAL_SECTIONS` every ten seconds. See `seedgen.observed_sections` for the highest
+   sampled count. Both sources require a positive count after the Overworld queue starts and no other
+   dimension queue in the log. An inaccessible counter alone cannot confirm generation. Voxy's
+   `seedgen.tiles.populated_in_log` counts populated levels in logged batches, excluding empty attempts.
+   The optional `logs/dh-storage.json` counts nonempty rows by detail level in the Overworld
+   database. On 26.3 the check looks under `dimensions/minecraft/overworld/data` in the test save.
+   On 1.21.11 it uses the save's `data` directory. Ordinary chunks can produce those rows too, so the
+   report never uses them as proof of SeedGen.
    Starting a generator, agreeing on nearby columns
    or taking screenshots is insufficient. A failed mixin or shader, an explicit fallback or absent output fails the test.
 3. Review the six distant captures in order from `rtf-spot_1664_1915.png` through `rtf-spot_1664_1920.png`.
@@ -90,7 +96,10 @@ software Vulkan is **limited** at best. Shader compilation errors still fail the
 uses the branch's Fabric test loader 0.19.5. Its MixinExtras 0.5.5 handles multiple redirect targets in the
 SeedGen add-on. The minimum loader stays unchanged for the normal client and the published mod.
 
-The inherited development launcher can hang after `[RTF clienttest] done`. Read `client_exit` and `warnings`
+The inherited development launcher can hang after `[RTF clienttest] done`. During 26.2 and 26.3 SeedGen
+world tests, a Java 25 agent lets idle workers in Architectury's development classpath reader and remapper
+retire after five seconds. Running tasks are left alone. The test agents are excluded from released mods.
+Read `client_exit` and `warnings`
 even if Actions is green. A shutdown watchdog after complete captures gives a **limited** result and a workflow
 warning. A timeout, an unrelated failed launch, incomplete captures or missing completion message fails the test.
 Automatic screenshots use new worlds. Save upgrades and GPU performance need separate checks.

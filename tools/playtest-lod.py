@@ -71,7 +71,9 @@ def install(profile, game, loader, mods, evidence):
 def dh_storage(world):
     # Count persisted Overworld data without publishing anyone's world database.
     # Normal chunk uploads can also populate this table. This is diagnostic only.
-    database = world / "data" / "DistantHorizons.sqlite"
+    # The 26.3 client puts the Overworld in its own dimension directory.
+    dimension = world / "dimensions" / "minecraft" / "overworld"
+    database = (dimension if dimension.is_dir() else world) / "data" / "DistantHorizons.sqlite"
     if not database.is_file():
         return {"status": "no Overworld database"}
     try:

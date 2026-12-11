@@ -17,6 +17,7 @@ INSTALLER = runpy.run_path(str(Path(__file__).with_name("playtest-lod.py")))
 DH_OUTPUT = "Seed Renderer drew 17 sections of minecraft:overworld from the seed"
 VOXY_OUTPUT = "Voxy SeedGen filled 24 tiles in 480 ms [L0:23@<=60ch nothing-built:1]"
 DH_STATS = "(SeedRenderer) [dhstats] 250 sections, 10 us/col"
+DH_PROBE = "[RTF SeedGen probe] completed sections=13\n"
 OVERWORLD = "Set world gen queue for level [minecraft:overworld].\n"
 DONE = "[RTF clienttest] done, 14 screenshots\n"
 
@@ -89,12 +90,47 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(before, path.read_bytes())
             self.assertEqual(REPORT["seedgen_result"](DH_PROFILE, str(summary), []), "unconfirmed")
 
+    def test_dimension_storage_ignores_other_worlds_and_legacy_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            world = Path(folder)
+            overworld = world / "dimensions/minecraft/overworld"
+            overworld.mkdir(parents=True)
+            for base, detail in [(world, 2), (world / "dimensions/minecraft/the_end", 3), (overworld, 1)]:
+                (base / "data").mkdir(parents=True)
+                with sqlite3.connect(base / "data/DistantHorizons.sqlite") as db:
+                    db.execute("CREATE TABLE FullData (DetailLevel INTEGER, Data BLOB)")
+                    db.execute("INSERT INTO FullData VALUES (?, ?)", (detail, b"data"))
+                db.close()
+                if base != overworld:
+                    self.assertEqual(INSTALLER["dh_storage"](world)["status"], "no Overworld database")
+            self.assertEqual(INSTALLER["dh_storage"](world)["rows_by_detail"], {1: 1})
+
+    def test_section_count_is_scoped_to_one_dimension(self):
+        count = REPORT["observed_sections"]
+        self.assertIsNone(count(DH_PROBE))
+        self.assertIsNone(count(DH_PROBE + OVERWORLD + DH_PROBE))
+        self.assertEqual(count(OVERWORLD + DH_PROBE + DH_PROBE.replace("13", "22")), 22)
+        self.assertEqual(count(OVERWORLD + DH_PROBE.replace("13", "0")), 0)
+        self.assertIsNone(count(OVERWORLD + DH_PROBE + OVERWORLD.replace("overworld", "the_nether")))
+
+    def test_voxy_batches_exclude_empty_and_replayed_attempts(self):
+        batch = "Voxy SeedGen filled 9 tiles in 50 ms, 9 so far [L0:2@<=50ch L1:5@<=60ch nothing-built:2]\n"
+        empty = "Voxy SeedGen filled 3 tiles in 50 ms, 12 so far [nothing-built:3]\n"
+        self.assertEqual(REPORT["voxy_tiles"](batch + empty + batch), {"attempts": 12, "populated_in_log": 7})
+
     def test_generation_requires_real_output(self):
         for profile, log, expected in (
             (DH_PROFILE, DH_OUTPUT, "generated"),
             (DH_PROFILE, DH_OUTPUT.replace("overworld", "the_end"), "unconfirmed"),
             (DH_PROFILE, DH_STATS, "unconfirmed"),
+            (DH_PROFILE, DH_STATS + "\n" + OVERWORLD, "unconfirmed"),
+            (DH_PROFILE, DH_PROBE + OVERWORLD, "unconfirmed"),
             (DH_PROFILE, OVERWORLD + DH_STATS, "generated"),
+            (DH_PROFILE, OVERWORLD + DH_PROBE, "generated"),
+            (DH_PROFILE, OVERWORLD + DH_PROBE.replace("13", "0"), "unconfirmed"),
+            (DH_PROFILE, OVERWORLD + DH_PROBE + OVERWORLD.replace("overworld", "the_end"), "unconfirmed"),
+            (DH_PROFILE, OVERWORLD + DH_PROBE + "Seed Renderer could not answer a section request", "fallback"),
+            (VOXY_PROFILE, OVERWORLD + DH_PROBE, "unconfirmed"),
             (DH_PROFILE, OVERWORLD + OVERWORLD.replace("overworld", "the_end") + DH_STATS, "unconfirmed"),
             (DH_PROFILE, "64 of 64 columns agree with the chunks", "unconfirmed"),
             (DH_PROFILE, DH_OUTPUT + "\nInvalidAccessorException: missing worldGeneratorByLevelWrapper", "blocked"),
@@ -149,6 +185,8 @@ class ReportTests(unittest.TestCase):
             self.assertEqual(report["result"], "pass", report["problems"])
             self.assertEqual(report["server_loader_version"], "0.19.5")
             self.assertEqual(report["loader_version"], "0.19.5")
+            (logs / "world-client.log").write_text("Using graphics device: llvmpipe\n" + log + "BUILD SUCCESSFUL")
+            self.assertEqual(REPORT["make_report"](root, root)["result"], "limited")
             (logs / "voxy-renderer.txt").write_text("GALLIUM_DRIVER=zink\n")
             self.assertEqual(REPORT["make_report"](root, root)["result"], "limited")
             (logs / "world-client.log").write_text(log + "Client shutdown from post-main\nnon-zero exit value 248")

@@ -23,6 +23,12 @@ failure in the 1.21.11 Voxy client. The following results use the subsequent
 | `1b3d0c8` | 1.21.11 Fabric 0.17.3 | DH 3.3.3 and SeedGen 0.9.1 | Fail | All 64 nearby column checks agreed within the add-on's tolerance. No completed distant section count. The far capture was mostly sky. DH warned about biome serialization. |
 | `1b3d0c8` | 1.21.11 Fabric 0.19.5 | Voxy 0.2.16-beta, SeedGen 0.3.1 and Sodium 0.8.12 | Limited | All eight captures completed. The log counted 431 tile attempts including empty results. The far view showed land beyond a large gap. The river was visible up close. Zink used software Vulkan. |
 
+The [longer camera test](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48712965636)
+captured all 14 images per target. Voxy logged 433 populated tiles in 446 attempts on 26.2 and 456 in
+471 attempts on 1.21.11. Both used software rendering. Neither DH client logged a completed section count.
+Check the new counter samples, 26.x launcher shutdown and outstanding biome and surface warnings on the next run.
+A clean hardware test still needs an accelerated display.
+
 The test profiles download unmodified releases by the [Distant Horizons team](https://modrinth.com/mod/distanthorizons),
 [Voxy developers](https://modrinth.com/mod/voxy), [Sodium developers](https://modrinth.com/mod/sodium) and
 Möbius, author of [Distant Horizons SeedGen](https://modrinth.com/mod/distant-horizons-seedgen) and

@@ -26,7 +26,11 @@ SEEDGEN_OUTPUT = {
     "voxy-seedgen": re.compile(r"Voxy SeedGen filled [1-9][0-9]* tiles\b.*\bL\d+:[1-9][0-9]*@"),
 }
 DH_STATS = re.compile(r"SeedRenderer.*\[dhstats\] [1-9][0-9]* sections,")
+DH_PROBE = re.compile(r"\[RTF SeedGen probe\] completed sections=(\d+)\s*$", re.MULTILINE)
 DH_QUEUES = re.compile(r"Set world gen queue for level \[([^\]]+)\]")
+VOXY_BATCH = re.compile(r"Voxy SeedGen filled \d+ tiles .*?(\d+) so far \[([^\]\n]+)\]")
+SOFTWARE_DEVICE = re.compile(r"(?:OpenGL Renderer|Using graphics device|SeedGen GPU):[^\n]*"
+                             r"(?:llvmpipe|lavapipe|softpipe|swiftshader|software rasterizer)", re.I)
 LOD_SHOTS = tuple(f"spot_1664_{z}" for z in range(1915, 1923))
 SEEDGEN_FALLBACK = re.compile(
     r"test columns match what SeedGen reads|falling back to vanilla.s worldgen definitions|"
@@ -84,6 +88,25 @@ def inspect_png(path, root):
     }
 
 
+def observed_sections(log):
+    # Both the counter and the published statistics combine all dimensions.
+    if set(DH_QUEUES.findall(log)) != {"minecraft:overworld"}:
+        return None
+    start = DH_QUEUES.search(log).end()
+    if any(int(value) for value in DH_PROBE.findall(log, 0, start)):
+        return None
+    return max((int(value) for value in DH_PROBE.findall(log, start)), default=None)
+
+
+def voxy_tiles(log):
+    # The cumulative "so far" includes empty attempts. Count only populated
+    # levels per batch and ignore repeated log lines for the same total.
+    batches = {}
+    for total, detail in VOXY_BATCH.findall(log):
+        batches[int(total)] = sum(map(int, re.findall(r"\bL\d+:(\d+)@", detail)))
+    return {"attempts": max(batches, default=None), "populated_in_log": sum(batches.values())}
+
+
 def seedgen_result(profile, log, problems):
     output = SEEDGEN_OUTPUT[profile]
     for pattern, description in BLOCKERS:
@@ -97,8 +120,8 @@ def seedgen_result(profile, log, problems):
         return "generated"
     # Singleplayer uses the server queue. The add-on logs cumulative successful
     # section counts every 250 completions, without a dimension in that line.
-    if (profile == "distant-horizons-seedgen" and DH_STATS.search(log)
-            and set(DH_QUEUES.findall(log)) == {"minecraft:overworld"}):
+    if (profile == "distant-horizons-seedgen" and set(DH_QUEUES.findall(log)) == {"minecraft:overworld"}
+            and (DH_STATS.search(log, DH_QUEUES.search(log).end()) or observed_sections(log))):
         return "generated"
     problems.append("The client log did not confirm generated SeedGen tiles or Overworld sections.")
     return "unconfirmed"
@@ -243,6 +266,8 @@ def make_report(source, root):
 
     if profile in SEEDGEN_OUTPUT:
         state = seedgen_result(profile, world_log, problems) if world_log else "not started"
+        if "GALLIUM_DRIVER=zink" not in renderer_env and SOFTWARE_DEVICE.search(world_log):
+            warnings.append("The client used software rendering. GPU performance and driver compatibility remain unverified.")
         if "Seed Renderer could not paint" in world_log:
             warnings.append("SeedGen omitted at least one surface feature. Check the ground and river banks.")
         if "unable to serialize: net.minecraft.world.level.biome.Biome" in world_log:
@@ -250,15 +275,22 @@ def make_report(source, root):
         messages = []
         if state not in ("blocked", "not started"):
             for line in world_log.splitlines():
-                if SEEDGEN_OUTPUT[profile].search(line) or DH_STATS.search(line) or SEEDGEN_FALLBACK.search(line):
+                if (SEEDGEN_OUTPUT[profile].search(line) or DH_STATS.search(line)
+                        or DH_PROBE.search(line) or SEEDGEN_FALLBACK.search(line)):
                     messages.append(line.strip()[:700])
-                    if len(messages) == 12:
-                        break
+                    if len(messages) > 12:
+                        del messages[6]
         installed = read(root / "logs/lod-mods.json")
         mods = json.loads(installed) if installed else []
         if world_log:
             check_mods(root, profile, game, loader, mods, problems)
         seedgen = {"state": state, "mods": mods, "messages": messages}
+        if profile == "distant-horizons-seedgen":
+            seedgen["observed_sections"] = observed_sections(world_log)
+            storage = read(root / "logs/dh-storage.json")
+            seedgen["storage"] = json.loads(storage) if storage else None
+        elif profile == "voxy-seedgen":
+            seedgen["tiles"] = voxy_tiles(world_log)
 
     client_version = re.search(r"with Fabric Loader (\S+)|NeoForge mod loading, version ([^,]+)", world_log)
     declared_version = values.get("neoforge_version" if loader == "neoforge" else "fabric_loader_version")
@@ -320,6 +352,13 @@ def write_report(root, report):
         lines.append(f"| {name} | {step['exit_code']} | {step['seconds']} s |")
     if report["seedgen"] is not None:
         lines += ["", f"SeedGen output: **{report['seedgen']['state']}**"]
+        seen = report["seedgen"].get("observed_sections")
+        if seen is not None:
+            lines += ["", f"Completed Overworld sections observed by the test: **{seen}**.", ""]
+        tiles = report["seedgen"].get("tiles")
+        if tiles and tiles["attempts"] is not None:
+            lines += ["", f"Voxy logged **{tiles['populated_in_log']}** populated tiles "
+                      f"across **{tiles['attempts']}** attempts.", ""]
         for mod in report["seedgen"]["mods"]:
             lines.append(f"- {html.escape(mod['file'])} ([Modrinth release](https://modrinth.com/version/{mod['id']}))")
     if report["warnings"]:

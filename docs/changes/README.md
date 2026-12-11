@@ -7,6 +7,13 @@ change a roadmap ID and mention the old and new methods in plain language.
 
 ### 26.4 terrain continuity and SeedGen testing
 
+**Short SeedGen runs on 1.21.11, 26.2 and 26.3** — The [earlier run](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48712965636)
+could miss DH completions below the first 250-section log entry. The test now samples the add-on's success
+counter and distinguishes populated Voxy tiles from attempts. Idle Architectury workers can retire during
+26.2 and 26.3 development tests so they need not keep the JVM open after capture. The reporting tests cover
+empty output, mixed dimensions, software rendering and duplicate batches. The four live clients still need
+verification. These changes affect the test harness only and leave player saves and shipped mods unchanged.
+
 **Terrain on 26.4 · COM-01** — The old code wrote sampled columns in 26.3 order. Minecraft 26.4 stores the
 horizontal axes in the opposite order, which broke slopes and river channels at chunk borders. The
 [correction](https://github.com/InduwaraLasindu/reterraforged-enhanced/pull/4) uses the game's own volume
