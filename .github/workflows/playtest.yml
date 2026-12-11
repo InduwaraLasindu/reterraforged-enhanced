@@ -12,6 +12,12 @@ on:
       - 'gradle/**'
       - 'tools/**'
       - '.github/workflows/playtest.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/playtest*'
+      - 'tools/test_playtest.py'
+      - '.github/workflows/playtest.yml'
   workflow_dispatch:
     inputs:
       target:
@@ -35,7 +41,7 @@ on:
       profile:
         description: Optional mod set
         type: choice
-        options: [standard, distant-horizons]
+        options: [standard, distant-horizons, seedgen, distant-horizons-seedgen, voxy-seedgen]
         default: standard
   workflow_call:
     inputs:
@@ -48,7 +54,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: minecraft-playtest-${{ (github.ref_name == 'enhanced/playtest' && github.sha) || github.ref }}-${{ inputs.source_ref || inputs.target || 'current' }}-${{ inputs.loader || 'both' }}-${{ inputs.suite || 'full' }}-${{ inputs.profile || 'standard' }}
+  group: minecraft-playtest-${{ (github.ref_name == 'enhanced/playtest' && github.sha) || github.ref }}-${{ inputs.source_ref || inputs.target || 'current' }}-${{ inputs.loader || 'both' }}-${{ inputs.suite || 'full' }}-${{ inputs.profile || (github.base_ref == 'main' && 'seedgen') || 'standard' }}
   cancel-in-progress: true
 
 jobs:
@@ -57,6 +63,14 @@ jobs:
     outputs:
       matrix: ${{ steps.targets.outputs.matrix }}
     steps:
+      - name: Check out the shared test planner
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.automation_ref || github.sha }}
+          persist-credentials: false
+          sparse-checkout: tools
+      - name: Check playtest selection and reporting
+        run: python3 -B tools/test_playtest.py
       - name: Select game branches and loaders
         id: targets
         env:
@@ -64,45 +78,15 @@ jobs:
           LOADER: ${{ inputs.loader || 'both' }}
           SOURCE_SHA: ${{ github.sha }}
           REQUESTED_REF: ${{ inputs.source_ref }}
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-
-          branches = {
-              "26.4": "refs/heads/port/26.4",
-              "1.21.11": "refs/heads/mc/1.21.11",
-              "26.3": "refs/heads/mc/26.3",
-              "26.2": "refs/heads/mc/26.2",
-              "26.1.2": "refs/heads/mc/26.1.2",
-              "1.21.1": "refs/heads/main",
-          }
-          target = os.environ["TARGET"]
-          requested = os.environ["LOADER"]
-          loaders = ["fabric", "neoforge"] if requested == "both" else [requested]
-          custom_ref = os.environ["REQUESTED_REF"].strip()
-          if custom_ref:
-              if target == "all":
-                  raise SystemExit("Select one target or current when supplying a source ref.")
-              chosen = {"custom source": custom_ref}
-          elif target == "current":
-              chosen = {"selected branch": os.environ["SOURCE_SHA"]}
-          elif target == "all":
-              chosen = branches
-          else:
-              chosen = {target: branches[target]}
-          matrix = {"include": [
-              {"name": name, "ref": ref, "loader": loader}
-              for name, ref in chosen.items()
-              for loader in loaders
-          ]}
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"matrix={json.dumps(matrix, separators=(',', ':'))}\n")
-          PY
+          PROFILE: ${{ inputs.profile || 'standard' }}
+          SUITE: ${{ inputs.suite || 'full' }}
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: python3 -B tools/playtest_profiles.py
 
   playtest:
     needs: plan
-    name: ${{ matrix.name }} · ${{ matrix.loader }}
+    name: ${{ matrix.name }} · ${{ matrix.loader }} · ${{ matrix.profile }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -111,8 +95,8 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       PLAYTEST_LOADER: ${{ matrix.loader }}
-      PLAYTEST_SUITE: ${{ inputs.suite || 'full' }}
-      PLAYTEST_PROFILE: ${{ inputs.profile || 'standard' }}
+      PLAYTEST_SUITE: ${{ matrix.suite }}
+      PLAYTEST_PROFILE: ${{ matrix.profile }}
       PLAYTEST_SEED: '20261013'
       LIBGL_ALWAYS_SOFTWARE: '1'
     steps:
