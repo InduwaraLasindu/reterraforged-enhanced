@@ -66,6 +66,8 @@ public final class RTFClientTest {
 	private static int shot;
 	private static int captureProbes;
 	private static int settledProbes;
+	private static long captureStarted;
+	private static long captureProgress;
 	private static float[][] spots;
 	private static String[] names;
 	private static CompletableFuture<float[][]> search;
@@ -162,6 +164,7 @@ public final class RTFClientTest {
 					float[] spot = spots[i / 2];
 					if (i % 2 == 0) {
 						captureProbes = settledProbes = 0;
+						captureStarted = captureProgress = System.nanoTime();
 						command(mc, String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f %.1f %.1f", spot[0], spot[1], spot[2], spot[3], spot[4]));
 						next(500); // chunks around the new place are generated and rendered
 					} else {
@@ -199,7 +202,15 @@ public final class RTFClientTest {
 			RTFCommon.LOGGER.info("[RTF clienttest] {} ready after {} terrain probes", name, captureProbes + 1);
 			return true;
 		}
-		if (++captureProbes >= 60) {
+		captureProbes++;
+		long now = System.nanoTime();
+		// Software rendering and concurrent LOD generation can take minutes.
+		// Bound the wait by elapsed time and keep the harness watchdog informed.
+		if (now - captureProgress >= 10_000_000_000L) {
+			RTFCommon.LOGGER.info("[RTF clienttest] waiting for {} ({} missing chunks, render queue empty: {})", name, missing, settled);
+			captureProgress = now;
+		}
+		if (now - captureStarted >= 180_000_000_000L) {
 			// Keep a diagnostic image, but do not certify a partial view.
 			RTFCommon.LOGGER.error("[RTF clienttest] FAIL {} did not settle ({} missing chunks, render queue empty: {})", name, missing, settled);
 			return true;
