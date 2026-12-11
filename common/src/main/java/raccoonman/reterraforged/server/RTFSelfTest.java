@@ -37,6 +37,9 @@ import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
+import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
@@ -52,6 +55,7 @@ import raccoonman.reterraforged.data.worldgen.preset.settings.StructureSettings;
 import raccoonman.reterraforged.server.stress.RTFEffectTest;
 import raccoonman.reterraforged.server.stress.RTFStressTest;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
+import raccoonman.reterraforged.world.worldgen.densityfunction.CellSampler;
 import raccoonman.reterraforged.world.worldgen.feature.template.SaplingTrees;
 import raccoonman.reterraforged.world.worldgen.feature.template.TemplateFeature;
 import raccoonman.reterraforged.world.worldgen.feature.template.decorator.TreeContext;
@@ -358,8 +362,12 @@ public final class RTFSelfTest {
 	}
 
 	private void overworld(ServerLevel level) {
-		boolean rtf = (Object) level.getChunkSource().randomState() instanceof RTFRandomState s && s.generatorContext() != null;
-		check("overworld uses the ReTerraForged generator", rtf);
+		if ((Object) level.getChunkSource().randomState() instanceof RTFRandomState randomState && randomState.generatorContext() != null) {
+			check("overworld uses the ReTerraForged generator", true);
+			this.checkTerrainColumnOrder(randomState);
+		} else {
+			check("overworld uses the ReTerraForged generator", false);
+		}
 		check("the density sliders act in the overworld", raccoonman.reterraforged.world.worldgen.feature.placement.DensityFilter.scalesIn(level.getChunkSource().randomState(), level.registryAccess()));
 		// the preset's biome modifiers are applied: the forest has the mod's trees instead of vanilla's (on NeoForge
 		// they were left out of the preset datapack, and every tree was vanilla)
@@ -728,6 +736,37 @@ public final class RTFSelfTest {
 	}
 
 	// the leaves around a sapling that are persistent or about to decay
+	private void checkTerrainColumnOrder(RTFRandomState randomState) {
+		CellSampler.Sampler sampler = new CellSampler.Sampler(randomState, CellSampler.Field.HEIGHT);
+		SamplerContext context = SamplerContext.EMPTY_UNCACHED;
+		// The second volume is non-square, crosses chunk borders and has a different spacing on each axis.
+		List<DensityVolume> volumes = List.of(
+			new DensityVolume(16, 3, 16, -1920, 0, 384, 1, 8, 1),
+			new DensityVolume(7, 2, 5, -1916, -8, 395, 4, 8, 2)
+		);
+		int mismatches = 0;
+		int columns = 0;
+		DensityBuffer point = DensityBuffer.createUnpooled(1);
+		for (DensityVolume volume : volumes) {
+			DensityBuffer batch = DensityBuffer.createUnpooled(volume.size());
+			sampler.sampleVolume(context, batch, volume);
+			for (int x = 0; x < volume.sizeX(); x++) {
+				for (int z = 0; z < volume.sizeZ(); z++) {
+					DensityVolume column = new DensityVolume(1, 1, 1, volume.blockX(x), 0, volume.blockZ(z), 1, 1, 1);
+					sampler.sampleVolume(context, point, column);
+					for (int y = 0; y < volume.sizeY(); y++) {
+						if (batch.get(volume.indexUnchecked(x, y, z)) != point.get(0)) {
+							mismatches++;
+							break;
+						}
+					}
+					columns++;
+				}
+			}
+		}
+		check("terrain columns match single-column sampling (" + mismatches + "/" + columns + " mismatches)", mismatches == 0);
+	}
+
 	private static int badLeaves(ServerLevel level, BlockPos ground) {
 		return (int) BlockPos.betweenClosedStream(ground.offset(-12, 0, -12), ground.offset(12, 40, 12)).map(level::getBlockState)
 			.filter((state) -> state.getBlock() instanceof LeavesBlock && (state.getValue(LeavesBlock.PERSISTENT) || state.getValue(LeavesBlock.DISTANCE) >= LeavesBlock.DECAY_DISTANCE)).count();

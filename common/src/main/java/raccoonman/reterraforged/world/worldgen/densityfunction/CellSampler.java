@@ -114,17 +114,16 @@ public final class CellSampler {
 			Tile.Chunk chunk = tiles && !column ? generatorContext.cache.provideAtChunk(chunkX, chunkZ).getChunkReader(chunkX, chunkZ) : null;
 			Cache2d cache2d = CELL.get();
 			int sizeY = volume.sizeY();
-			int index = 0;
-			for(int z = 0; z < volume.sizeZ(); z++) {
-				int blockZ = volume.blockZ(z);
-				for(int x = 0; x < volume.sizeX(); x++) {
-					int blockX = volume.blockX(x);
+			// Keep 26.4's Z-contiguous columns in buffer order; X was contiguous in 26.3.
+			for(int x = 0; x < volume.sizeX(); x++) {
+				int blockX = volume.blockX(x);
+				for(int z = 0; z < volume.sizeZ(); z++) {
+					int blockZ = volume.blockZ(z);
 					Cell cell = chunk != null && SectionPos.blockToSectionCoord(blockX) == chunkX && SectionPos.blockToSectionCoord(blockZ) == chunkZ ?
 						chunk.getCell(blockX, blockZ) :
 						cache2d.getAndUpdate(worldLookup, blockX, blockZ, true, tiles);
 					float value = this.field.read(cell, heightmap);
-					outputBuffer.setRange(index, sizeY, value);
-					index += sizeY;
+					outputBuffer.setRange(volume.indexUnchecked(x, 0, z), sizeY, value);
 				}
 			}
 		}
