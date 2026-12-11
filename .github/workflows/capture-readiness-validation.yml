@@ -1,0 +1,115 @@
+name: Capture readiness validation
+
+on:
+  push:
+    branches: [validation/capture-readiness]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: minecraft-playtest-${{ (github.ref_name == 'enhanced/playtest' && github.sha) || github.ref }}-${{ inputs.source_ref || inputs.target || 'current' }}-${{ inputs.loader || 'both' }}-${{ inputs.suite || 'full' }}-${{ inputs.profile || (github.base_ref == 'main' && 'seedgen') || 'standard' }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - id: targets
+        run: |
+          echo 'matrix={"include":[{"name":"1.21.11","ref":"a9ef9e161958e044bbdaa8c1396eef2cdb3d1719","loader":"fabric","profile":"standard","suite":"full"},{"name":"1.21.11","ref":"a9ef9e161958e044bbdaa8c1396eef2cdb3d1719","loader":"neoforge","profile":"standard","suite":"full"},{"name":"26.2","ref":"491c3b7c42155164ef3cb37b12d43336db2c842b","loader":"fabric","profile":"standard","suite":"full"},{"name":"26.2","ref":"491c3b7c42155164ef3cb37b12d43336db2c842b","loader":"neoforge","profile":"standard","suite":"full"},{"name":"26.3","ref":"0bf496f5b1c466c02f05e2fd2170469ecd885763","loader":"fabric","profile":"standard","suite":"full"},{"name":"26.3","ref":"0bf496f5b1c466c02f05e2fd2170469ecd885763","loader":"neoforge","profile":"standard","suite":"full"},{"name":"26.4","ref":"6cd51bf10e46489b6709766cfc5cc6082e826c48","loader":"fabric","profile":"standard","suite":"full"},{"name":"26.4","ref":"6cd51bf10e46489b6709766cfc5cc6082e826c48","loader":"neoforge","profile":"standard","suite":"full"},{"name":"1.21.11","ref":"a9ef9e161958e044bbdaa8c1396eef2cdb3d1719","loader":"fabric","profile":"distant-horizons-seedgen","suite":"world"},{"name":"1.21.11","ref":"a9ef9e161958e044bbdaa8c1396eef2cdb3d1719","loader":"fabric","profile":"voxy-seedgen","suite":"world"},{"name":"26.2","ref":"491c3b7c42155164ef3cb37b12d43336db2c842b","loader":"fabric","profile":"voxy-seedgen","suite":"world"},{"name":"26.3","ref":"0bf496f5b1c466c02f05e2fd2170469ecd885763","loader":"neoforge","profile":"distant-horizons-seedgen","suite":"world"}]}' >> "$GITHUB_OUTPUT"
+
+  playtest:
+    needs: plan
+    name: ${{ matrix.name }} · ${{ matrix.loader }} · ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    # Leave time for build, server, extended world capture, GUI, and evidence upload.
+    timeout-minutes: 180
+    strategy:
+      max-parallel: 4
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PLAYTEST_LOADER: ${{ matrix.loader }}
+      PLAYTEST_SUITE: ${{ matrix.suite }}
+      PLAYTEST_PROFILE: ${{ matrix.profile }}
+      PLAYTEST_SEED: '20261013'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - name: Start evidence directory
+        env:
+          REQUESTED_REF: ${{ matrix.ref }}
+        run: |
+          mkdir -p evidence/logs
+          printf '%s\n' "Requested ref: $REQUESTED_REF" "Loader: $PLAYTEST_LOADER" "Run: $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" > evidence/run.txt
+
+      - name: Check out game source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          path: source
+          persist-credentials: false
+
+      - name: Check out shared playtest scripts
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.automation_ref || github.sha }}
+          path: automation
+          persist-credentials: false
+          sparse-checkout: tools
+
+      - name: Read target versions
+        id: target
+        working-directory: source
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          prop() { sed -n "s/^$1=//p" gradle.properties | tr -d '[:space:]'; }
+          mc=$(prop minecraft_version)
+          java_version=$(prop java_version)
+          case "$mc" in
+            26.*) java_version=${java_version:-25} ;;
+            1.*) java_version=${java_version:-21} ;;
+            *) echo "Unrecognized Minecraft version: $mc"; exit 1 ;;
+          esac
+          echo "mc=$mc" >> "$GITHUB_OUTPUT"
+          echo "java=$java_version" >> "$GITHUB_OUTPUT"
+          git rev-parse HEAD >> ../evidence/run.txt
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ steps.target.outputs.java }}
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Install virtual display and software rendering
+        run: |
+          set -o pipefail
+          {
+            sudo apt-get update &&
+            sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils mesa-vulkan-drivers vulkan-tools libgl1-mesa-dri libglx-mesa0 libopenal1
+          } 2>&1 | tee evidence/logs/render-setup.log
+
+      - name: Playtest Minecraft
+        run: bash automation/tools/playtest.sh source evidence
+
+      - name: Write review bundle
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f automation/tools/playtest-report.py ]; then
+            python3 automation/tools/playtest-report.py source evidence
+          else
+            printf '\nThe playtest scripts could not be checked out. Open the failed step for details.\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: Upload screenshots and diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playtest-${{ steps.target.outputs.mc || 'setup' }}-${{ matrix.loader }}-${{ env.PLAYTEST_PROFILE }}-${{ github.run_attempt }}
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 90
