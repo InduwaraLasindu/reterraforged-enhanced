@@ -59,6 +59,7 @@ import raccoonman.reterraforged.world.worldgen.feature.template.placement.Templa
 import raccoonman.reterraforged.world.worldgen.feature.template.placement.TemplatePlacements;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.BlockInfo;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.FeatureTemplate;
+import raccoonman.reterraforged.world.worldgen.surface.RTFSurfaceSystem;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 
@@ -358,6 +359,7 @@ public final class RTFSelfTest {
 	private void overworld(ServerLevel level) {
 		boolean rtf = (Object) level.getChunkSource().randomState() instanceof RTFRandomState s && s.generatorContext() != null;
 		check("overworld uses the ReTerraForged generator", rtf);
+		this.checkNestedStrata(level);
 		check("the density sliders act in the overworld", raccoonman.reterraforged.world.worldgen.feature.placement.DensityFilter.scalesIn(level.getChunkSource().randomState(), level.registryAccess()));
 		// the preset's biome modifiers are applied: the forest has the mod's trees instead of vanilla's (on NeoForge
 		// they were left out of the preset datapack, and every tree was vanilla)
@@ -723,6 +725,18 @@ public final class RTFSelfTest {
 		int stone = 0;
 		for (int y = 40; y < 70; y++) if (c.getBlockState(new BlockPos(0, y, 0)).is(Blocks.END_STONE)) stone++;
 		check("the end island is there", stone > 5);
+	}
+
+	private void checkNestedStrata(ServerLevel level) {
+		RTFSurfaceSystem surface = (RTFSurfaceSystem) (Object) level.getChunkSource().randomState().surfaceSystem();
+		var name = RTFCommon.location("selftest/nested_strata");
+		// Model a second chunk completing the same cache entry before the first one returns.
+		var layers = surface.getOrCreateStrata(name, outer -> {
+			surface.getOrCreateStrata(name, inner -> List.of(List.of()));
+			return List.of();
+		});
+		var cached = surface.getOrCreateStrata(name, ignored -> List.of());
+		check("a nested strata request keeps the first completed layers", layers.size() == 1 && cached == layers);
 	}
 
 	// the leaves around a sapling that are persistent or about to decay

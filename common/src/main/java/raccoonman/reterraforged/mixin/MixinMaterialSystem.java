@@ -1,9 +1,9 @@
 package raccoonman.reterraforged.mixin;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.function.Function;
 
 import org.jetbrains.annotations.Nullable;
@@ -44,7 +44,7 @@ class MixinMaterialSystem {
 	@Unique
 	private RandomState randomState;
 	@Unique
-	private Map<Identifier, List<List<StrataRule.Layer>>> strata;
+	private ConcurrentMap<Identifier, List<List<StrataRule.Layer>>> strata;
 
 	@Inject(
 		at = @At("TAIL"),
@@ -86,9 +86,15 @@ class MixinMaterialSystem {
 	}
 
 	public List<List<StrataRule.Layer>> reterraforged$RTFSurfaceSystem$getOrCreateStrata(Identifier name, Function<RandomSource, List<List<StrataRule.Layer>>> strata) {
-		return this.strata.computeIfAbsent(name, (k) -> {
-			PositionalRandomFactory factory = this.randomState.getOrCreateRandomFactory(GEOLOGY_RANDOM);
-			return strata.apply(factory.fromHashOf(k));
-		});
+		var cached = this.strata.get(name);
+		if (cached != null) {
+			return cached;
+		}
+		// Class loading can run another chunk task on this thread. Build outside
+		// the map so a nested request for the same name can finish safely.
+		PositionalRandomFactory factory = this.randomState.getOrCreateRandomFactory(GEOLOGY_RANDOM);
+		var layers = strata.apply(factory.fromHashOf(name));
+		var existing = this.strata.putIfAbsent(name, layers);
+		return existing != null ? existing : layers;
 	}
 }
