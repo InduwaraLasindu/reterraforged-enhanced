@@ -19,18 +19,27 @@ WORLD_SHOTS = (
 )
 CLIENT_FAILURE = re.compile(r"\[RTF clienttest\] (?:FAIL\b|failed\b|preset save FAIL|could not open world)")
 SEEDGEN_OUTPUT = {
-    "distant-horizons-seedgen": re.compile(r"Seed Renderer drew [1-9][0-9]* sections of .* from the seed"),
+    "distant-horizons-seedgen": re.compile(r"Seed Renderer drew [1-9][0-9]* sections of minecraft:overworld from the seed"),
     "voxy-seedgen": re.compile(r"Voxy SeedGen filled [1-9][0-9]* tiles"),
 }
 SEEDGEN_FALLBACK = re.compile(
     r"test columns match what SeedGen reads|falling back to vanilla.s worldgen definitions|"
     r"the world.s ground is not where its coordinates say|SeedGen is drawing terrain that does not match|"
-    r"leaving this world.s Overworld to Distant Horizons", re.IGNORECASE
+    r"leaving this world.s Overworld to Distant Horizons|could not become Distant Horizons. generator|"
+    r"Seed Renderer could not answer a section request|SeedGen is off for this server|"
+    r"Voxy will generate the terrain as you travel instead", re.IGNORECASE
+)
+BLOCKERS = (
+    (r"InvalidAccessorException: .*worldGeneratorByLevelWrapper", "SeedGen could not access the Distant Horizons generator registry."),
+    (r"GLSL 4\.60 is not supported", "The graphics driver rejected Voxy's GLSL 4.60 shader."),
+    (r"Mixin apply for mod (?:voxyseedgen|seedrenderer) failed", "The SeedGen mixin failed to load."),
+    (r"Incompatible mods found", "Fabric rejected the installed mods."),
 )
 SIGNALS = re.compile(
     r"\[RTF (?:selftest|heights|weather|clienttest)\].*(?:PASS|FAIL|height samples|chunks fully generated"
     r"|highest point|\bat -?\d|screenshots|no .+ found)|"
-    r"Mixin apply.*failed|Failed to create backend|No Vulkan capable devices|"
+    r"Mixin apply.*failed|Failed to create backend|No Vulkan capable devices|GLSL 4.60 is not supported|"
+    r"Client shutdown from post-main|non-zero exit value|columns agree with the chunks|"
     r"Received status code (?:429|502|503)|Caused by:|Error: Could not find|^HUNG:|^FAILURE:|^\* What went wrong:"
 )
 
@@ -64,6 +73,38 @@ def inspect_png(path, root):
     }
 
 
+def seedgen_result(profile, log, problems):
+    output = SEEDGEN_OUTPUT[profile]
+    for pattern, description in BLOCKERS:
+        if re.search(pattern, log):
+            problems.append(description)
+            return "blocked"
+    if SEEDGEN_FALLBACK.search(log):
+        problems.append("SeedGen reported a terrain mismatch or a fallback. Review the distant and near captures separately.")
+        return "fallback"
+    if output.search(log):
+        return "generated"
+    problems.append("The client log did not confirm generated SeedGen tiles or Overworld sections.")
+    return "unconfirmed"
+
+
+def client_exit(log):
+    done = "[RTF clienttest] done"
+    if done not in log:
+        return "incomplete"
+    tail = log.split(done, 1)[1]
+    code = re.search(r"non-zero exit value (\d+)", tail)
+    if "Client shutdown from post-main" in tail or "Client shutdown watchdog" in tail:
+        reason = "shutdown watchdog"
+    elif "client did not exit after the test, stopped" in tail:
+        reason = "client stopped by test harness"
+    elif code or "BUILD FAILED" in tail:
+        reason = "launch task failed after captures"
+    else:
+        return "clean" if "BUILD SUCCESSFUL" in tail else "unknown"
+    return f"{reason} (exit {code[1]})" if code else reason
+
+
 def make_report(source, root):
     values = dict(line.split("=", 1) for line in read(source / "gradle.properties").splitlines()
                   if "=" in line and not line.lstrip().startswith("#"))
@@ -80,6 +121,11 @@ def make_report(source, root):
     }
 
     problems = []
+    warnings = []
+    exits = {}
+    renderer_env = read(root / "logs/voxy-renderer.txt").splitlines()
+    if any("GLSL_VERSION_OVERRIDE" in item for item in renderer_env):
+        warnings.append("Experimental software test with a Mesa version override. Native GLSL 4.60 support is unverified.")
     required_stages = ["build", "server", "world"]
     if profile in SEEDGEN_OUTPUT:
         required_stages.append("lod-setup")
@@ -91,6 +137,8 @@ def make_report(source, root):
         elif stages[name]["exit_code"] != 0:
             problems.append(f"{name} exited with code {stages[name]['exit_code']}.")
 
+    if stages.get("build", {}).get("exit_code") and "status code 429" in read(root / "logs/build.log"):
+        problems.append("Dependency downloads were rate-limited. Minecraft could not start.")
     server = read(root / "logs/server-console.log")
     counts = re.findall(r"\[RTF selftest\] PASS all (\d+)", server)
     terrain = root / "terrain" / f"heights-{loader}.txt"
@@ -114,6 +162,9 @@ def make_report(source, root):
         if mode not in required_stages or mode not in stages:
             continue
         log = read(root / f"logs/{mode}-client.log")
+        exits[mode] = client_exit(log)
+        if exits[mode] not in ("clean", "incomplete"):
+            warnings.append(f"{mode} client after captures: {exits[mode]}.")
         if not log:
             problems.append(f"Missing Minecraft {mode} client log.")
             continue
@@ -126,7 +177,7 @@ def make_report(source, root):
         if mode == "world":
             expected = WORLD_SHOTS
             if profile in SEEDGEN_OUTPUT:
-                expected = (*WORLD_SHOTS[:-2], "spot_3472_896", "spot_3472_897")
+                expected = (*WORLD_SHOTS[:-2], "spot_1664_1920", "spot_1664_1921")
             missing = sorted(set(expected) - seen)
             if missing:
                 problems.append(f"Required terrain screenshots missing: {', '.join(missing)}.")
@@ -142,14 +193,7 @@ def make_report(source, root):
         log = read(root / "logs/world-client.log")
         messages = list(dict.fromkeys(line.strip() for line in log.splitlines()
                                       if SEEDGEN_OUTPUT[profile].search(line) or SEEDGEN_FALLBACK.search(line)))
-        state = "unconfirmed"
-        if SEEDGEN_FALLBACK.search(log):
-            state = "fallback"
-            problems.append("SeedGen reported a terrain mismatch or a fallback. Review the distant and near captures separately.")
-        elif SEEDGEN_OUTPUT[profile].search(log):
-            state = "generated"
-        else:
-            problems.append("The client log did not confirm generated SeedGen tiles or sections.")
+        state = seedgen_result(profile, log, problems) if log else "not started"
         installed = read(root / "logs/lod-mods.json")
         seedgen = {"state": state, "mods": json.loads(installed) if installed else [], "messages": messages[:12]}
 
@@ -160,8 +204,11 @@ def make_report(source, root):
             highlights[log.name] = lines[:30]
 
     return {
-        "schema": 1,
-        "result": "fail" if problems else "pass",
+        "schema": 2,
+        "result": "fail" if problems else "limited" if warnings else "pass",
+        "warnings": warnings,
+        "client_exit": exits,
+        "renderer_env": renderer_env,
         "minecraft": values.get("minecraft_version", "").strip() or "unknown",
         "loader": loader,
         "loader_version": values.get("neoforge_version" if loader == "neoforge" else "fabric_loader_version"),
@@ -204,6 +251,9 @@ def write_report(root, report):
         lines += ["", f"SeedGen output: **{report['seedgen']['state']}**"]
         for mod in report["seedgen"]["mods"]:
             lines.append(f"- {html.escape(mod['file'])} ([Modrinth release](https://modrinth.com/version/{mod['id']}))")
+    if report["warnings"]:
+        lines += ["", "### Test limits", ""]
+        lines += [f"- {html.escape(item)}" for item in report["warnings"]]
     if report["problems"]:
         lines += ["", "### Findings", ""]
         # Treat game output as text rather than allowing it to add Markdown or HTML to the summary.
@@ -238,4 +288,6 @@ if __name__ == "__main__":
     evidence_dir.mkdir(parents=True, exist_ok=True)
     result = make_report(source_dir, evidence_dir)
     write_report(evidence_dir, result)
-    sys.exit(result["result"] != "pass")
+    for warning in result["warnings"]:
+        print(f"::warning::{warning}")
+    sys.exit(result["result"] == "fail")

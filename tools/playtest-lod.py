@@ -9,13 +9,16 @@ import sys
 from urllib.request import Request, urlopen
 
 
-# Publisher version IDs. Voxy's Sodium pins are the required IDs in its release manifests.
+# SeedGen 0.9.1 accesses a HashMap in WorldGeneratorInjector. DH 3.4.1 changed
+# the field to ConcurrentHashMap, so the add-on cannot attach its generator.
+# Pin only the SeedGen clients to DH 3.3.x. Standalone DH is independent.
 DH = {
-    "1.21.11": ("nJU5El3j", "Fvs32diL", "5UKovuQE"),
-    "26.1.2": ("1ezNA5K5", "7wsfarMU", "IpQ6jrfG"),
-    "26.2": ("P7LAZZ88", "v75Xb7I2", "5yPiyAGA"),
-    "26.3": ("IhoXrCRh", "7hGTqcL4", "Jt85EL7Y"),
+    "1.21.11": ("oNqCUHFk", "Fvs32diL", "5UKovuQE"),
+    "26.1.2": ("QHxoccsN", "7wsfarMU", "IpQ6jrfG"),
+    "26.2": ("aAow4a9f", "v75Xb7I2", "5yPiyAGA"),
+    "26.3": ("TGgEbP9A", "7hGTqcL4", "Jt85EL7Y"),
 }
+# Voxy's Sodium pins are the required IDs in its release manifests.
 VOXY = {
     "1.21.11": ("H3w2nVdU", "EMpmtpsM", "NFkjnzWE"),
     "26.1.2": ("Zt3LPI0b", "InhlRUuR", "vf7UgZpC"),
@@ -24,7 +27,7 @@ VOXY = {
 
 
 def release_ids(profile, game, loader):
-    if profile == "distant-horizons-seedgen" and game in DH:
+    if profile == "distant-horizons-seedgen" and game in DH and loader in ("fabric", "neoforge"):
         renderer, fabric, neoforge = DH[game]
         return renderer, fabric if loader == "fabric" else neoforge
     if profile == "voxy-seedgen" and game in VOXY and loader == "fabric":
@@ -70,7 +73,8 @@ def install(profile, game, loader, mods, evidence):
         config = mods.parent / "config"
         config.mkdir(exist_ok=True)
         (config / "voxyseedgen.json").write_text(
-            json.dumps({"fillRadius": 64, "threads": 2, "extendedDistance": False, "realChunks": False}) + "\n",
+            json.dumps({"fillRadius": 64, "threads": 2, "extendedDistance": False, "realChunks": False,
+                        "debug": True}) + "\n",
             encoding="utf-8",
         )
 

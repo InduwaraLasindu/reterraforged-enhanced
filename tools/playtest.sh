@@ -98,6 +98,23 @@ fi
 "${xvfb[@]}" glxinfo -B > "$evidence/logs/opengl.log" 2>&1 || true
 "${xvfb[@]}" vulkaninfo --summary > "$evidence/logs/vulkan.log" 2>&1 || true
 
+# Test the unmodified Voxy shaders. Prefer a driver that actually exposes GLSL 4.60.
+# Keep the baseline probe and label the experimental llvmpipe fallback in every report.
+voxy_env=()
+if [ "$profile" = voxy-seedgen ] && [ "$LIBGL_ALWAYS_SOFTWARE" = 1 ] &&
+        grep -q 'OpenGL core profile shading language version string: 4.50' "$evidence/logs/opengl.log" &&
+        grep -q 'OpenGL renderer string: llvmpipe' "$evidence/logs/opengl.log"; then
+    probe="$evidence/logs/opengl-zink.log"
+    voxy_env=(MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink)
+    if ! "${xvfb[@]}" env "${voxy_env[@]}" glxinfo -B > "$probe" 2>&1 ||
+            ! grep -q 'OpenGL core profile shading language version string: 4.60' "$probe"; then
+        voxy_env=(MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460)
+        echo "Experimental Mesa override on software graphics. This cannot verify GPU support."
+        "${xvfb[@]}" env "${voxy_env[@]}" glxinfo -B > "$evidence/logs/opengl-experimental.log" 2>&1 || true
+    fi
+    printf '%s\n' "${voxy_env[@]}" > "$evidence/logs/voxy-renderer.txt"
+fi
+
 client_mods="$loader/run/mods"
 lod_manifest="$client_mods/.playtest-lod-mods"
 if [ -f "$lod_manifest" ]; then
@@ -116,6 +133,7 @@ esac
 
 chmod +x gradlew
 build_ok=0
+central_init=
 for delay in 0 25 55; do
     if [ "$delay" -ne 0 ]; then
         echo "Retrying a transient dependency download error after ${delay}s."
@@ -129,14 +147,20 @@ for delay in 0 25 55; do
     if ! grep -Eiq 'status code (429|502|503)|connection reset|read timed out|remote host terminated' "$evidence/logs/build.log"; then
         break
     fi
-    if [ "${GITHUB_ACTIONS:-}" = true ] && [ -n "${GRADLE_USER_HOME:-}" ] &&
-            grep -Fq 'repo.maven.apache.org/maven2' "$evidence/logs/build.log" &&
+    if [ "$delay" -ne 55 ] && [ "${GITHUB_ACTIONS:-}" = true ] && [ -n "${GRADLE_USER_HOME:-}" ] &&
+            grep -Eq '(repo\.maven\.apache\.org|repo1\.maven\.org)/maven2/' "$evidence/logs/build.log" &&
             grep -Fq 'status code 429' "$evidence/logs/build.log"; then
-        mkdir -p "$GRADLE_USER_HOME/init.d"
-        central_init="$GRADLE_USER_HOME/init.d/rtf-playtest-central.init.gradle"
-        cp "$automation_dir/playtest-central.init.gradle" "$central_init"
-        trap 'rm -f "$central_init"' EXIT
-        echo "Maven Central rate-limited the runner. The next attempt will use its other official address."
+        if [ -z "$central_init" ]; then
+            mkdir -p "$GRADLE_USER_HOME/init.d"
+            central_init=$(mktemp "$GRADLE_USER_HOME/init.d/rtf-playtest-XXXXXX.gradle")
+            trap 'rm -f "$central_init"' EXIT
+            cp "$automation_dir/playtest-central.init.gradle" "$central_init"
+        fi
+        export RTF_PLAYTEST_CENTRAL=repo1
+        if grep -Fq 'repo1.maven.org/maven2/' "$evidence/logs/build.log"; then
+            export RTF_PLAYTEST_CENTRAL=google
+        fi
+        echo "Maven Central rate limit. Retrying with $RTF_PLAYTEST_CENTRAL."
     fi
 done
 [ "$build_ok" = 1 ] || exit 1
@@ -153,11 +177,11 @@ if [ -s "run/server-$loader/world/level.dat" ]; then
     export SPOTS='0,0,150,25;1024,0,150,25'
     case "$profile" in
         distant-horizons-seedgen|voxy-seedgen)
-            # Same bend from outside the vanilla view (480 blocks), then from inside it (120 blocks).
-            SPOTS='3472,896,480,12;3472,897,120,20'
+            # A river away from all earlier shots. The one-block offset keeps the filenames distinct.
+            SPOTS='1664,1920,480,12;1664,1921,120,20'
             ;;
     esac
-    if ! stage world 13m "${xvfb[@]}" bash tools/clienttest.sh "$loader" world; then
+    if ! stage world 16m "${xvfb[@]}" env "${voxy_env[@]}" bash tools/clienttest.sh "$loader" world; then
         result=1
     fi
     collect_client world
@@ -167,7 +191,7 @@ else
 fi
 
 if [ "$suite" = full ]; then
-    if ! stage gui 12m "${xvfb[@]}" bash tools/clienttest.sh "$loader" gui; then
+    if ! stage gui 12m "${xvfb[@]}" env "${voxy_env[@]}" bash tools/clienttest.sh "$loader" gui; then
         result=1
     fi
     collect_client gui
