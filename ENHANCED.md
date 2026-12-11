@@ -40,3 +40,12 @@ See [two-loader CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/ac
 
 Chunks already saved by the affected 26.4 preview keep their blocks. A fresh world with the same preset and seed
 generates corrected terrain. New chunks in a copied preview save can meet previously generated chunks at a seam.
+
+### Screenshot timing
+
+In the [post-merge run](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48708052726)
+the Fabric camera caught a partially visible summit despite matching height samples. The automated client now
+checks the foreground after the original delay and waits for three consecutive checks with loaded chunks and
+an empty render queue. If the view stays incomplete for another 30 seconds of game ticks, the test keeps the
+diagnostic image and reports a failure. This check runs only during the client test. It does not load extra
+chunks, change player settings or modify saves.
