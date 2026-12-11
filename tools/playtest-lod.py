@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import sqlite3
 import sys
 from urllib.request import Request, urlopen
 
@@ -20,6 +21,11 @@ def install(profile, game, loader, mods, evidence):
     mods.mkdir(parents=True, exist_ok=True)
     if any(mods.glob("*.jar")):
         raise ValueError("The client mods folder must be empty before an isolated SeedGen run.")
+    config = mods.parent / "config"
+    config.mkdir(exist_ok=True)
+    settings = config / ("voxyseedgen.json" if profile == "voxy-seedgen" else "DistantHorizons.toml")
+    if settings.exists():
+        raise ValueError(f"Use a fresh checkout without an existing {settings.name}.")
     manifest = mods / ".playtest-lod-mods"
     records = []
     for version_id in selected:
@@ -48,16 +54,42 @@ def install(profile, game, loader, mods, evidence):
 
     if profile == "voxy-seedgen":
         # Fill beyond the 16-chunk vanilla view without competing with the renderer for all CI cores.
-        config = mods.parent / "config"
-        config.mkdir(exist_ok=True)
-        (config / "voxyseedgen.json").write_text(
+        settings.write_text(
             json.dumps({"fillRadius": 64, "threads": 2, "extendedDistance": False, "realChunks": False,
                         "debug": True}) + "\n",
             encoding="utf-8",
         )
+    else:
+        # A fresh fixture only. Bound the LOD radius to the Voxy test radius.
+        # Keep the normal server health limit, even on CPU-only runners.
+        settings.write_text(
+            "[client.advanced.graphics.quality]\nlodChunkRenderDistanceRadius = 64\n",
+            encoding="utf-8",
+        )
+
+
+def dh_storage(world):
+    # Count persisted Overworld data without publishing anyone's world database.
+    # Normal chunk uploads can also populate this table. This is diagnostic only.
+    database = world / "data" / "DistantHorizons.sqlite"
+    if not database.is_file():
+        return {"status": "no Overworld database"}
+    try:
+        db = sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True, timeout=2)
+        try:
+            rows = db.execute("SELECT DetailLevel, COUNT(*) FROM FullData WHERE length(Data) > 0 "
+                              "GROUP BY DetailLevel ORDER BY DetailLevel").fetchall()
+            return {"status": "read", "rows_by_detail": dict(rows)}
+        finally:
+            db.close()
+    except sqlite3.Error as exc:
+        return {"status": "unavailable", "reason": str(exc)}
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "dh-storage":
+        print(json.dumps(dh_storage(Path(sys.argv[2])), indent=2))
+        sys.exit(0)
     profile, game, loader, target, report = sys.argv[1:]
     try:
         install(profile, game, loader, Path(target), Path(report))

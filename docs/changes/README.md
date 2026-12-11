@@ -23,7 +23,9 @@ crashed when a second chunk tried to initialize rock layers on the same thread. 
 [cache change](https://github.com/InduwaraLasindu/reterraforged-enhanced/commit/4d3a02f6069f0d64a041af1addf8bbece0e24b9e)
 creates missing layers outside the map and shares the first completed result. The old method reproduced the
 exception in isolation. The new method passed the nested request and 800 concurrent requests in a standalone
-Java check. No random inputs, saved blocks or preset formats changed. The server self-test exercises the nested case.
+Java check. No random inputs, saved blocks or preset formats changed. The [26.3 build](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48709610339)
+passed both loaders, existing worlds, fingerprints, parity and preset exchange. The [NeoForge client](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48710033062/job/149730761304)
+completed the nested test and opened the world. The distant render still needs independent verification.
 
 **LOD testing on 1.21.11 and 26.1.2 through 26.3** — Earlier tests could show ordinary chunks even when
 SeedGen failed. The [separate profiles](../PLAYTEST.md#compare-seedgen-with-real-terrain) verify the installed

@@ -4,6 +4,7 @@ import base64
 import json
 from pathlib import Path
 import runpy
+import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -12,10 +13,12 @@ from playtest_profiles import DH_PROFILE, VOXY_PROFILE, plan, release_ids
 
 
 REPORT = runpy.run_path(str(Path(__file__).with_name("playtest-report.py")))
-INSTALL = runpy.run_path(str(Path(__file__).with_name("playtest-lod.py")))["install"]
+INSTALLER = runpy.run_path(str(Path(__file__).with_name("playtest-lod.py")))
 DH_OUTPUT = "Seed Renderer drew 17 sections of minecraft:overworld from the seed"
-VOXY_OUTPUT = "Voxy SeedGen filled 24 tiles in 480 ms"
-DONE = "[RTF clienttest] done, 8 screenshots\n"
+VOXY_OUTPUT = "Voxy SeedGen filled 24 tiles in 480 ms [L0:23@<=60ch nothing-built:1]"
+DH_STATS = "(SeedRenderer) [dhstats] 250 sections, 10 us/col"
+OVERWORLD = "Set world gen queue for level [minecraft:overworld].\n"
+DONE = "[RTF clienttest] done, 14 screenshots\n"
 
 
 def jobs(**overrides):
@@ -65,19 +68,40 @@ class SelectionTests(unittest.TestCase):
             root = Path(folder)
             (root / "voxy.jar").touch()
             with self.assertRaisesRegex(ValueError, "must be empty"):
-                INSTALL(DH_PROFILE, "1.21.11", "fabric", root, root / "mods.json")
+                INSTALLER["install"](DH_PROFILE, "1.21.11", "fabric", root, root / "mods.json")
 
 
 class ReportTests(unittest.TestCase):
+    def test_storage_counts_do_not_establish_generation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            world = Path(folder)
+            self.assertEqual(INSTALLER["dh_storage"](world)["status"], "no Overworld database")
+            (world / "data").mkdir()
+            path = world / "data/DistantHorizons.sqlite"
+            db = sqlite3.connect(path)
+            db.execute("CREATE TABLE FullData (DetailLevel INTEGER, Data BLOB)")
+            db.executemany("INSERT INTO FullData VALUES (?, ?)", [(0, b"data"), (1, b""), (2, None)])
+            db.commit()
+            db.close()
+            before = path.read_bytes()
+            summary = INSTALLER["dh_storage"](world)
+            self.assertEqual(summary["rows_by_detail"], {0: 1})
+            self.assertEqual(before, path.read_bytes())
+            self.assertEqual(REPORT["seedgen_result"](DH_PROFILE, str(summary), []), "unconfirmed")
+
     def test_generation_requires_real_output(self):
         for profile, log, expected in (
             (DH_PROFILE, DH_OUTPUT, "generated"),
             (DH_PROFILE, DH_OUTPUT.replace("overworld", "the_end"), "unconfirmed"),
+            (DH_PROFILE, DH_STATS, "unconfirmed"),
+            (DH_PROFILE, OVERWORLD + DH_STATS, "generated"),
+            (DH_PROFILE, OVERWORLD + OVERWORLD.replace("overworld", "the_end") + DH_STATS, "unconfirmed"),
             (DH_PROFILE, "64 of 64 columns agree with the chunks", "unconfirmed"),
             (DH_PROFILE, DH_OUTPUT + "\nInvalidAccessorException: missing worldGeneratorByLevelWrapper", "blocked"),
             (DH_PROFILE, DH_OUTPUT + "\nSeed Renderer could not become Distant Horizons' generator", "fallback"),
             (VOXY_PROFILE, VOXY_OUTPUT, "generated"),
             (VOXY_PROFILE, VOXY_OUTPUT.replace("24", "0"), "unconfirmed"),
+            (VOXY_PROFILE, "Voxy SeedGen filled 24 tiles [nothing-built:24]", "unconfirmed"),
             (VOXY_PROFILE, "GLSL 4.60 is not supported", "blocked"),
             (DH_PROFILE, "IllegalStateException: Recursive update\nMaterialSystem.getOrCreateStrata", "blocked"),
             (VOXY_PROFILE, "ClassCastException: cannot cast to AnnotationNode\nFactoryRedirectWrapperMixinTransformer", "blocked"),
@@ -119,7 +143,7 @@ class ReportTests(unittest.TestCase):
             log = "with Fabric Loader 0.19.5\n[RTF clienttest] preset save PASS\n" + VOXY_OUTPUT + "\n" + DONE
             (logs / "world-client.log").write_text(log + "BUILD SUCCESSFUL")
             png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/w8AAgMBAp/B5CcAAAAASUVORK5CYII=")
-            for name in (*REPORT["WORLD_SHOTS"][:-2], "spot_1664_1920", "spot_1664_1921"):
+            for name in (*REPORT["WORLD_SHOTS"][:-2], *REPORT["LOD_SHOTS"]):
                 (shots / f"rtf-{name}.png").write_bytes(png)
             report = REPORT["make_report"](root, root)
             self.assertEqual(report["result"], "pass", report["problems"])

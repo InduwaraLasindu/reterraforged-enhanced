@@ -51,11 +51,18 @@ samples. Each client opens its own copy. The standard profile also runs the long
 
 1. Check `logs/lod-mods.json`, `logs/world-client-mods.txt` and `logs/server-mods.txt` for isolation.
 2. Read `seedgen.state` in `report.json`. **generated** requires a positive count of Overworld sections from
-   Distant Horizons SeedGen or filled tiles from Voxy SeedGen. Starting a generator, agreeing on nearby columns
+   Distant Horizons SeedGen or a populated detail level from Voxy SeedGen. The integrated DH server may report
+   cumulative `[dhstats]` every 250 sections. This count is accepted only if the Overworld is the sole generation
+   queue in the log. The optional `logs/dh-storage.json` counts nonempty rows by detail level in the Overworld
+   database. Ordinary chunks can produce those rows too, so the report never uses them as proof of SeedGen.
+   Starting a generator, agreeing on nearby columns
    or taking screenshots is insufficient. A failed mixin or shader, an explicit fallback or absent output fails the test.
-3. Compare `rtf-spot_1664_1920.png` (480 blocks away) with `rtf-spot_1664_1921.png` (120 blocks away).
-   This river on seed `20261013` is away from the earlier camera route. The one-block target shift keeps the
-   filenames distinct. The first view is outside the normal 16-chunk distance. Look for missing water, steps at
+3. Review the six distant captures in order from `rtf-spot_1664_1915.png` through `rtf-spot_1664_1920.png`.
+   Both tests use a 64-chunk LOD radius and hold the same horizontal camera position for about 150 seconds of
+   game time. The slightly offset target names show whether gaps fill as the test progresses. The last far image
+   looks 480 blocks ahead. Compare it with `rtf-spot_1664_1921.png` (120 blocks away, taken after the first near
+   shot ending in `1922`). This river on seed `20261013` is away from the earlier camera route.
+   The first view is outside the normal 16-chunk distance. Look for missing water, steps at
    the boundary, floating trees or a change of course when real chunks arrive. A positive output count alone
    cannot establish a visual match. Allow for different camera scale and pitch.
 

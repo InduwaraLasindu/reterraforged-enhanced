@@ -22,8 +22,12 @@ WORLD_SHOTS = (
 CLIENT_FAILURE = re.compile(r"\[RTF clienttest\] (?:FAIL\b|failed\b|preset save FAIL|could not open world)")
 SEEDGEN_OUTPUT = {
     "distant-horizons-seedgen": re.compile(r"Seed Renderer drew [1-9][0-9]* sections of minecraft:overworld from the seed"),
-    "voxy-seedgen": re.compile(r"Voxy SeedGen filled [1-9][0-9]* tiles"),
+    # Voxy includes attempts marked "nothing-built" in the batch total. Require a populated detail level.
+    "voxy-seedgen": re.compile(r"Voxy SeedGen filled [1-9][0-9]* tiles\b.*\bL\d+:[1-9][0-9]*@"),
 }
+DH_STATS = re.compile(r"SeedRenderer.*\[dhstats\] [1-9][0-9]* sections,")
+DH_QUEUES = re.compile(r"Set world gen queue for level \[([^\]]+)\]")
+LOD_SHOTS = tuple(f"spot_1664_{z}" for z in range(1915, 1923))
 SEEDGEN_FALLBACK = re.compile(
     r"test columns match what SeedGen reads|falling back to vanilla.s worldgen definitions|"
     r"the world.s ground is not where its coordinates say|SeedGen is drawing terrain that does not match|"
@@ -39,6 +43,7 @@ BLOCKERS = (
     (r"ClassCastException: [^\n]*AnnotationNode[\s\S]{0,700}FactoryRedirectWrapperMixinTransformer",
      "The client's MixinExtras could not read the SeedGen redirect targets. Check the Fabric Loader version."),
     (r"Mixin apply for mod (?:voxyseedgen|seedrenderer) failed", "The SeedGen mixin failed to load."),
+    (r"Seed Renderer failed (?:generating LOD|to install its world generator)", "Distant Horizons SeedGen reported a generator error."),
     (r"Incompatible mods found", "Fabric rejected the installed mods."),
 )
 SIGNALS = re.compile(
@@ -89,6 +94,11 @@ def seedgen_result(profile, log, problems):
         problems.append("SeedGen reported a terrain mismatch or a fallback. Review the distant and near captures separately.")
         return "fallback"
     if output.search(log):
+        return "generated"
+    # Singleplayer uses the server queue. The add-on logs cumulative successful
+    # section counts every 250 completions, without a dimension in that line.
+    if (profile == "distant-horizons-seedgen" and DH_STATS.search(log)
+            and set(DH_QUEUES.findall(log)) == {"minecraft:overworld"}):
         return "generated"
     problems.append("The client log did not confirm generated SeedGen tiles or Overworld sections.")
     return "unconfirmed"
@@ -219,7 +229,7 @@ def make_report(source, root):
         if mode == "world":
             expected = WORLD_SHOTS
             if profile in SEEDGEN_OUTPUT:
-                expected = (*WORLD_SHOTS[:-2], "spot_1664_1920", "spot_1664_1921")
+                expected = (*WORLD_SHOTS[:-2], *LOD_SHOTS)
             missing = sorted(set(expected) - seen)
             if missing:
                 problems.append(f"Required terrain screenshots missing: {', '.join(missing)}.")
@@ -233,10 +243,14 @@ def make_report(source, root):
 
     if profile in SEEDGEN_OUTPUT:
         state = seedgen_result(profile, world_log, problems) if world_log else "not started"
+        if "Seed Renderer could not paint" in world_log:
+            warnings.append("SeedGen omitted at least one surface feature. Check the ground and river banks.")
+        if "unable to serialize: net.minecraft.world.level.biome.Biome" in world_log:
+            warnings.append("Distant Horizons reported a biome serialization problem. Check distant colors and biome boundaries.")
         messages = []
         if state not in ("blocked", "not started"):
             for line in world_log.splitlines():
-                if SEEDGEN_OUTPUT[profile].search(line) or SEEDGEN_FALLBACK.search(line):
+                if SEEDGEN_OUTPUT[profile].search(line) or DH_STATS.search(line) or SEEDGEN_FALLBACK.search(line):
                     messages.append(line.strip()[:700])
                     if len(messages) == 12:
                         break

@@ -65,6 +65,13 @@ collect_client() {
     done
     [ ! -f "$output/client.log" ] || cp "$output/client.log" "$evidence/logs/$mode-client.log"
     [ ! -f "$loader/run/logs/latest.log" ] || cp "$loader/run/logs/latest.log" "$evidence/logs/$mode-latest.log"
+    case "$profile" in
+        distant-horizons-seedgen|voxy-seedgen)
+            for file in DistantHorizons.toml seedgen.json voxyseedgen.json; do
+                [ ! -f "$loader/run/config/$file" ] || cp "$loader/run/config/$file" "$evidence/logs/$mode-$file"
+            done
+            ;;
+    esac
     if [ -d "$loader/run/mods" ]; then
         find "$loader/run/mods" -maxdepth 1 -type f -name '*.jar' -exec sha256sum {} + > "$evidence/logs/$mode-client-mods.txt"
     fi
@@ -188,14 +195,21 @@ if [ -s "run/server-$loader/world/level.dat" ]; then
     export SPOTS='0,0,150,25;1024,0,150,25'
     case "$profile" in
         distant-horizons-seedgen|voxy-seedgen)
-            # A river away from all earlier shots. The one-block offset keeps the filenames distinct.
-            SPOTS='1664,1920,480,12;1664,1921,120,20'
+            # Hold camera X/Z at 1664/2400 across six 500-tick work intervals.
+            # The target names differ so an early gap and its eventual fill can be compared.
+            SPOTS='1664,1915,485,12;1664,1916,484,12;1664,1917,483,12;1664,1918,482,12;1664,1919,481,12;1664,1920,480,12'
+            SPOTS+=';1664,1922,119,20;1664,1921,120,20'
             ;;
     esac
-    if ! stage world 16m "${xvfb[@]}" env "${voxy_env[@]}" bash tools/clienttest.sh "$loader" world; then
+    world_limit=13m
+    case "$profile" in distant-horizons-seedgen|voxy-seedgen) world_limit=22m ;; esac
+    if ! stage world "$world_limit" "${xvfb[@]}" env "${voxy_env[@]}" bash tools/clienttest.sh "$loader" world; then
         result=1
     fi
     collect_client world
+    if [ "$profile" = distant-horizons-seedgen ]; then
+        python3 -B "$automation_dir/playtest-lod.py" dh-storage "$loader/run/saves/rtf-test" > "$evidence/logs/dh-storage.json"
+    fi
 else
     printf 'world\t125\t0\n' >> "$stages"
     result=1
