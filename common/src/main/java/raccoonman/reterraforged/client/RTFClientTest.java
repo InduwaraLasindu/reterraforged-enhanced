@@ -31,6 +31,7 @@ import net.minecraft.tags.StructureTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.client.gui.screen.createworld.RTFCreateWorld;
@@ -60,6 +61,8 @@ public final class RTFClientTest {
 	private static int step;
 	private static int wait;
 	private static int shot;
+	private static int captureProbes;
+	private static int settledProbes;
 	private static float[][] spots;
 	private static CompletableFuture<float[][]> search;
 
@@ -154,9 +157,11 @@ public final class RTFClientTest {
 				if (i < spots.length * 2) {
 					float[] spot = spots[i / 2];
 					if (i % 2 == 0) {
+						captureProbes = settledProbes = 0;
 						command(mc, String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f %.1f %.1f", spot[0], spot[1], spot[2], spot[3], spot[4]));
 						next(Integer.getInteger("rtf.showcase.wait", 500)); // chunks around the new place are generated and rendered (far ones too, with Distant Horizons)
 					} else {
+						if (!SHOWCASE && !readyToCapture(mc, spot, names[i / 2])) return;
 						shoot(mc, names[i / 2]);
 						next(20);
 					}
@@ -169,6 +174,37 @@ public final class RTFClientTest {
 	}
 
 	private static String[] names = { "mountains", "desert", "river", "overview", "village" };
+
+	// The standard cameras face north. Check the foreground without asking the
+	// server to generate anything or requiring chunks beyond vanilla view distance.
+	private static boolean readyToCapture(Minecraft mc, float[] spot, String name) {
+		int cx = Mth.floor(spot[0]) >> 4;
+		int cz = Mth.floor(spot[2]) >> 4;
+		int depth = Math.clamp(mc.options.getEffectiveRenderDistance() - 2, 1, 12);
+		int width = Math.min(4, depth / 2);
+		int missing = 0;
+		for (int z = cz - depth; z <= cz; z++) {
+			for (int x = cx - width; x <= cx + width; x++) {
+				// ClientLevel.hasChunk always returns true in 26.3. Disable the empty chunk fallback.
+				if (mc.level == null || mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) == null) {
+					missing++;
+				}
+			}
+		}
+		boolean settled = mc.levelRenderer.hasRenderedAllSections();
+		settledProbes = missing == 0 && settled ? settledProbes + 1 : 0;
+		if (settledProbes >= 3) {
+			RTFCommon.LOGGER.info("[RTF clienttest] {} ready after {} terrain probes", name, captureProbes + 1);
+			return true;
+		}
+		if (++captureProbes >= 60) {
+			// Keep a diagnostic image, but do not certify a partial view.
+			RTFCommon.LOGGER.error("[RTF clienttest] FAIL {} did not settle ({} missing chunks, render queue empty: {})", name, missing, settled);
+			return true;
+		}
+		wait = 9;
+		return false;
+	}
 
 	private static void next(int ticks) {
 		step++;

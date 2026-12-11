@@ -18,3 +18,16 @@ The cache now checks for existing layers, builds missing layers outside the map 
 result. Two simultaneous first requests may each do the initial calculation. Both use the same world and layer
 seed. The normal cached path only reads the map. No preset or save format changes are required.
 The server self-test now reproduces the nested request and checks that both callers see the same completed list.
+
+The [two-loader build](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48709610339)
+passed the existing-world and preset exchange tests. Both [standard clients](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48709610269)
+completed all 51 checks and captured 43 images each. The 1,413 height samples matched across loaders and
+matched the [26.4 samples](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48710454228)
+on Default seed `20261013`. The development clients needed help exiting after capture.
+
+## Screenshot timing
+
+The NeoForge mountain capture showed a partially loaded summit after the original fixed delay.
+The standard test camera now checks the foreground chunks and render queue three times in succession
+before taking a screenshot, as on 26.4. After an additional 30 seconds of game ticks it keeps the diagnostic
+image and fails the check if the view is still incomplete. This does not change terrain or load extra chunks.
