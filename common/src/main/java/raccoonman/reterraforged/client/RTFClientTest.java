@@ -266,10 +266,20 @@ public final class RTFClientTest {
 		}
 	}
 
-	private static void command(Minecraft mc, String command) {
+	static void command(Minecraft mc, String command) {
 		MinecraftServer server = mc.getSingleplayerServer();
+		var clientPlayer = mc.player;
+		if (server == null || clientPlayer == null) {
+			RTFCommon.LOGGER.error("[RTF clienttest] FAIL no integrated server player for {}", command);
+			return;
+		}
+		var playerId = clientPlayer.getUUID();
 		server.execute(() -> {
-			ServerPlayer player = server.getPlayerList().getPlayer(mc.player.getUUID());
+			ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+			if (player == null) {
+				RTFCommon.LOGGER.error("[RTF clienttest] FAIL player left before {}", command);
+				return;
+			}
 			server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.OWNER), command);
 		});
 	}

@@ -36,34 +36,39 @@ public final class PresetExport {
 	}
 
 	public static void toZip(Preset preset, String presetName, RegistryAccess registryAccess, Path outputPath) throws IOException {
-		Path datagenPath = Files.createTempDirectory(DATAGEN_PREFIX);
-		Path datagenOutputPath = datagenPath.resolve("output");
-		// a new archive replaces the old one: zip file systems open an existing archive and only add to it, so a preset
-		// exported again kept the files its new settings no longer make (erosion switched off stayed in the pack, #5)
-		Path tempPath = outputPath.resolveSibling(outputPath.getFileName() + ".tmp");
+		Path target = outputPath.toAbsolutePath();
+		Files.createDirectories(target.getParent());
+		// Zip file systems add to existing archives. Give each export a private directory on the
+		// destination filesystem and publish the finished archive in one move.
+		Path publishDirectory = Files.createTempDirectory(target.getParent(), ".rtf-export-");
 		try {
-			DataGenerator dataGenerator = Datapacks.makePreset(preset, registryAccess, datagenPath, datagenOutputPath, presetName);
-			dataGenerator.run();
-			mirrorBiomeModifiers(datagenOutputPath);
-			// the codec writes the noise settings with Alex's Caves Continued's wrapper around their rules: such a pack did
-			// not load without the mod
-			CitadelRules.unwrapPack(datagenOutputPath);
-			Files.deleteIfExists(tempPath);
-			copyToZip(datagenOutputPath, tempPath);
-			Files.move(tempPath, outputPath, StandardCopyOption.REPLACE_EXISTING);
-		} finally {
-			// also when the export failed: every failure left a folder in the system's temporary files. A cleanup that
-			// fails (Windows: an antivirus still holds a file) is only logged: it hid the export that worked, and the
-			// world was made without the preset
+			Path datagenPath = Files.createTempDirectory(DATAGEN_PREFIX);
 			try {
-				Files.deleteIfExists(tempPath);
-				PathUtils.deleteDirectory(datagenPath);
-			} catch (IOException | UncheckedIOException e) {
-				RTFCommon.LOGGER.warn("Could not delete the temporary files of the export in {}", datagenPath, e);
+				Path datagenOutputPath = datagenPath.resolve("output");
+				DataGenerator dataGenerator = Datapacks.makePreset(preset, registryAccess, datagenPath, datagenOutputPath, presetName);
+				dataGenerator.run();
+				mirrorBiomeModifiers(datagenOutputPath);
+				// A pack with Alex's Caves Continued's surface rules wrapper did not load without the mod.
+				CitadelRules.unwrapPack(datagenOutputPath);
+				Path archive = publishDirectory.resolve("preset.zip");
+				copyToZip(datagenOutputPath, archive);
+				Files.move(archive, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+			} finally {
+				deleteTempDirectory(datagenPath);
 			}
+		} finally {
+			deleteTempDirectory(publishDirectory);
 		}
 
 		RTFCommon.LOGGER.info("Exported datapack to {}", outputPath);
+	}
+
+	private static void deleteTempDirectory(Path directory) {
+		try {
+			PathUtils.deleteDirectory(directory);
+		} catch (IOException | UncheckedIOException e) {
+			RTFCommon.LOGGER.warn("Could not delete the temporary files of the export in {}", directory, e);
+		}
 	}
 
 	// Once a game: the data generation folders of exports that never reached their finally (the game was closed or
