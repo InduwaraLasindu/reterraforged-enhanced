@@ -77,7 +77,15 @@ jobs:
           fi
           if grep -Fq 'repo.maven.apache.org/maven2' "$log" && grep -Fq 'status code 429' "$log"; then
             echo 'Maven Central rate limited the runner. Retrying at its other official endpoint.'
-            ./gradlew build --console=plain --init-script tools/playtest-central.init.gradle
+            if ./gradlew build --console=plain --init-script tools/playtest-central.init.gradle 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if grep -Fq 'repo1.maven.org/maven2' "$log" && grep -Fq 'status code 429' "$log"; then
+              echo 'Both Maven Central endpoints rate limited the runner. Retrying at the Google Cloud mirror.'
+              ./gradlew build --console=plain --init-script tools/playtest-central.init.gradle -Drtf.googleMavenCentral=true
+            else
+              exit 1
+            fi
           elif grep -Eiq 'status code (429|502|503)|connection reset|read timed out|remote host terminated|got socket exception during request' "$log"; then
             sleep 30
             ./gradlew build --console=plain
