@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -145,5 +147,24 @@ class StampedLongMapTest {
 		assertEquals(second, map.get(7L));
 		assertTrue(map.remove(7L, second));
 		assertNull(map.get(7L));
+	}
+
+	@Test
+	void rejectsCallbackReentryAndKeepsExistingEntries() throws Exception {
+		StampedLongMap<String> map = StampedLongMap.bounded(1);
+		map.computeIfAbsent(1L, Long::toString);
+		ExecutorService workers = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().factory());
+		try {
+			Future<?> probe = workers.submit(() -> {
+				assertThrows(IllegalStateException.class,
+					() -> map.computeIfAbsent(2L, key -> map.computeIfAbsent(3L, Long::toString)));
+				assertThrows(IllegalStateException.class, () -> map.removeIf(value -> map.size() != 0));
+				assertEquals("1", map.get(1L));
+				assertEquals("2", map.computeIfAbsent(2L, Long::toString));
+			});
+			probe.get(2, TimeUnit.SECONDS);
+		} finally {
+			workers.shutdownNow();
+		}
 	}
 }

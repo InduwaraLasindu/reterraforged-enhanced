@@ -1,6 +1,5 @@
 package raccoonman.reterraforged.client;
 
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14,7 +13,6 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.MouseHandler;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.CycleButton;
@@ -31,10 +29,10 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import raccoonman.reterraforged.RTFCommon;
+import raccoonman.reterraforged.mixin.MousePositionAccessor;
 import raccoonman.reterraforged.client.data.RTFTranslationKeys;
 import raccoonman.reterraforged.client.gui.screen.createworld.RTFCreateWorld;
 import raccoonman.reterraforged.client.gui.screen.page.LinkedPageScreen;
@@ -120,15 +118,9 @@ public final class RTFGuiTest {
 
 	// the mouse to a point of the window (in pixels): the screens read its position from MouseHandler for hovering
 	private static void moveMouse(Minecraft mc, double x, double y) {
-		try {
-			Field xpos = MouseHandler.class.getDeclaredField("xpos"), ypos = MouseHandler.class.getDeclaredField("ypos");
-			xpos.setAccessible(true);
-			ypos.setAccessible(true);
-			xpos.setDouble(mc.mouseHandler, x);
-			ypos.setDouble(mc.mouseHandler, y);
-		} catch (ReflectiveOperationException e) {
-			fail("cannot move the mouse: " + e);
-		}
+		MousePositionAccessor mouse = (MousePositionAccessor) (Object) mc.mouseHandler;
+		mouse.reterraforged$setXpos(x);
+		mouse.reterraforged$setYpos(y);
 	}
 
 	public static void tick(Minecraft mc) {
@@ -423,7 +415,16 @@ public final class RTFGuiTest {
 					return;
 				}
 				MinecraftServer server = mc.getSingleplayerServer();
-				server.submit(() -> checkWorld(server)).join();
+				server.submit(() -> {
+					if (Boolean.getBoolean("rtf.clientrainvanilla")) {
+						if ((Object) server.overworld().getChunkSource().randomState() instanceof RTFRandomState state
+								&& state.generatorContext() != null) {
+							fail("the rain reference world still uses the ReTerraForged generator");
+						}
+					} else {
+						checkWorld(server);
+					}
+				}).join();
 				if (RTFRainProbe.ENABLED) {
 					step = 14;
 					return;
@@ -619,10 +620,6 @@ public final class RTFGuiTest {
 	}
 
 	static void command(Minecraft mc, String command) {
-		MinecraftServer server = mc.getSingleplayerServer();
-		server.execute(() -> {
-			ServerPlayer player = server.getPlayerList().getPlayer(mc.player.getUUID());
-			server.getCommands().performPrefixedCommand(player.createCommandSourceStack().withPermission(4), command);
-		});
+		RTFClientTest.command(mc, command);
 	}
 }

@@ -41,6 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test terrain evidence validation
+        run: python3 -m unittest discover -s tools/tests -p test_terrain_evidence.py
+
       # java_version from gradle.properties (21 for 1.21.x, 25 for 26.x); org.gradle.java.home points at a JDK on
       # the dev Mac and does not exist here
       - name: Prepare gradle.properties
@@ -226,11 +229,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           [ -f fingerprints/release.txt ] && [ -f fingerprints/build.txt ] || { echo "a fingerprint is missing"; exit 1; }
-          r=$(python3 tools/comparefingerprint.py fingerprints/release.txt fingerprints/build.txt)
+          status=0
+          r=$(python3 tools/comparefingerprint.py fingerprints/release.txt fingerprints/build.txt) || status=$?
           echo "$r"
           { echo "### $BASELINE_REPOSITORY $BASELINE_VERSION against this build (NeoForge, $MC)"; echo; echo '```'; echo "$r"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$r" == *" differ where features cross chunk borders"* ]]; then echo "::notice::full chunks that differ: ${r##*: }"; fi
-          [[ "$r" == PASS* ]]
+          exit "$status"
 
       - name: Upload the fingerprints
         if: ${{ !cancelled() }}

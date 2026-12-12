@@ -32,6 +32,11 @@ on:
         type: choice
         options: [full, world]
         default: full
+      scope:
+        description: Smoke checks, or include the dedicated-server structure scan
+        type: choice
+        options: [smoke, release]
+        default: smoke
       profile:
         description: Optional mod set
         type: choice
@@ -48,7 +53,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: minecraft-playtest-${{ (github.ref_name == 'enhanced/playtest' && github.sha) || github.ref }}-${{ inputs.source_ref || inputs.target || 'current' }}-${{ inputs.loader || 'both' }}-${{ inputs.suite || 'full' }}-${{ inputs.profile || 'standard' }}
+  group: minecraft-playtest-${{ (github.ref_name == 'enhanced/playtest' && github.sha) || github.ref }}-${{ inputs.source_ref || inputs.target || 'current' }}-${{ inputs.loader || 'both' }}-${{ inputs.suite || 'full' }}-${{ inputs.profile || 'standard' }}-${{ inputs.scope || 'smoke' }}
   cancel-in-progress: true
 
 jobs:
@@ -112,6 +117,7 @@ jobs:
     env:
       PLAYTEST_LOADER: ${{ matrix.loader }}
       PLAYTEST_SUITE: ${{ inputs.suite || 'full' }}
+      PLAYTEST_SCOPE: ${{ inputs.scope || 'smoke' }}
       PLAYTEST_PROFILE: ${{ inputs.profile || 'standard' }}
       PLAYTEST_SEED: '20261013'
       LIBGL_ALWAYS_SOFTWARE: '1'
@@ -167,8 +173,11 @@ jobs:
           set -o pipefail
           {
             sudo apt-get update &&
-            sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils mesa-vulkan-drivers vulkan-tools libgl1-mesa-dri libglx-mesa0 libopenal1
+            sudo apt-get install -y --no-install-recommends xvfb xauth mesa-utils mesa-vulkan-drivers vulkan-tools libgl1-mesa-dri libglx-mesa0 libopenal1 python3-pil
           } 2>&1 | tee evidence/logs/render-setup.log
+
+      - name: Test evidence validation
+        run: /usr/bin/python3 -m unittest discover -s automation/tools/tests -v
 
       - name: Playtest Minecraft
         run: bash automation/tools/playtest.sh source evidence
@@ -177,7 +186,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           if [ -f automation/tools/playtest-report.py ]; then
-            python3 automation/tools/playtest-report.py source evidence
+            /usr/bin/python3 automation/tools/playtest-report.py source evidence
           else
             printf '\nThe playtest scripts could not be checked out. Open the failed step for details.\n' >> "$GITHUB_STEP_SUMMARY"
             exit 1

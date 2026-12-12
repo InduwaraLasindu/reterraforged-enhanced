@@ -147,7 +147,9 @@ public final class RTFWidgetTest {
 				}
 				Map<String, String> world = flatten(applied.get());
 				List<String> lost = new ArrayList<>();
-				for (String path : edited.keySet()) {
+				Set<String> paths = new LinkedHashSet<>(edited.keySet());
+				paths.addAll(world.keySet());
+				for (String path : paths) {
 					if (!Objects.equals(edited.get(path), world.get(path))) lost.add(path + " " + edited.get(path) + " -> " + world.get(path));
 				}
 				RTFGuiTest.log("applied preset: {} settings, {} differ from the screen", edited.size(), lost.size());

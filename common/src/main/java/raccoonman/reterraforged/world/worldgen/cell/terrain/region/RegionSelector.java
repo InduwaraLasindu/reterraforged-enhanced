@@ -1,6 +1,6 @@
 package raccoonman.reterraforged.world.worldgen.cell.terrain.region;
 
-import java.util.LinkedList;
+import java.util.Arrays;
 import java.util.List;
 
 import raccoonman.reterraforged.world.worldgen.cell.Cell;
@@ -11,10 +11,45 @@ import raccoonman.reterraforged.world.worldgen.noise.NoiseUtil;
 public class RegionSelector implements CellPopulator {
 	private final int maxIndex;
 	private final CellPopulator[] nodes;
+	private final int[] ends;
+	private final int activeNodes;
 
 	public RegionSelector(List<CellPopulator> populators) {
-		this.nodes = getWeightedArray(populators);
-		this.maxIndex = this.nodes.length - 1;
+		if (populators.isEmpty()) {
+			throw new IllegalArgumentException("A terrain region needs at least one populator");
+		}
+
+		float smallest = Float.POSITIVE_INFINITY;
+		for (CellPopulator populator : populators) {
+			float weight = weight(populator);
+			if (!Float.isFinite(weight) || weight < 0.0F) {
+				throw new IllegalArgumentException("Terrain region weights must be finite and nonnegative");
+			}
+			if (weight > 0.0F) {
+				smallest = Math.min(smallest, weight);
+			}
+		}
+
+		this.nodes = new CellPopulator[populators.size()];
+		this.ends = new int[this.nodes.length];
+		long total = 0;
+		int active = 0;
+		for (CellPopulator populator : populators) {
+			// Keep the float ratio and rounding of the original expanded table. All-zero tables used
+			// one slot per populator, while zero weights in mixed tables had no slots.
+			int slots = smallest == Float.POSITIVE_INFINITY ? 1 : Math.round(weight(populator) / smallest);
+			if (slots == 0) {
+				continue;
+			}
+			total += slots;
+			if (total > Integer.MAX_VALUE) {
+				throw new IllegalArgumentException("Terrain region weight ratios exceed the supported legacy range");
+			}
+			this.nodes[active] = populator;
+			this.ends[active++] = (int) total;
+		}
+		this.activeNodes = active;
+		this.maxIndex = (int) total - 1;
 	}
 
 	@Override
@@ -23,43 +58,16 @@ public class RegionSelector implements CellPopulator {
 	}
 
 	public CellPopulator get(float identity) {
-		int index = NoiseUtil.round(identity * this.maxIndex);
-		return this.nodes[index];
+		if (!(identity >= 0.0F && identity <= 1.0F)) {
+			throw new IllegalArgumentException("Terrain region identity must be in [0, 1]");
+		}
+		// Large maxima can round up when converted to float, including at identity 1.
+		int index = Math.min(this.maxIndex, NoiseUtil.round(identity * this.maxIndex));
+		int match = Arrays.binarySearch(this.ends, 0, this.activeNodes, index + 1);
+		return this.nodes[match >= 0 ? match : -match - 1];
 	}
 
-	private static CellPopulator[] getWeightedArray(List<CellPopulator> modules) {
-		float smallest = Float.MAX_VALUE;
-		for (CellPopulator p : modules) {
-			if (p instanceof WeightedPopulator tp) {
-				if (tp.weight() == 0.0F) {
-					continue;
-				}
-				smallest = Math.min(smallest, tp.weight());
-			} else {
-				smallest = Math.min(smallest, 1.0F);
-			}
-		}
-		if (smallest == Float.MAX_VALUE) {
-			return modules.toArray(CellPopulator[]::new);
-		}
-		List<CellPopulator> result = new LinkedList<>();
-		for (CellPopulator p2 : modules) {
-			int count;
-			if (p2 instanceof WeightedPopulator tp2) {
-				if (tp2.weight() == 0.0F) {
-					continue;
-				}
-				count = Math.round(tp2.weight() / smallest);
-			} else {
-				count = Math.round(1.0F / smallest);
-			}
-			while (count-- > 0) {
-				result.add(p2);
-			}
-		}
-		if (result.isEmpty()) {
-			return modules.toArray(CellPopulator[]::new);
-		}
-		return result.toArray(CellPopulator[]::new);
+	private static float weight(CellPopulator populator) {
+		return populator instanceof WeightedPopulator weighted ? weighted.weight() : 1.0F;
 	}
 }

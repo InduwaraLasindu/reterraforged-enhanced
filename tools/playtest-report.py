@@ -8,15 +8,23 @@ import json
 import os
 from pathlib import Path
 import re
-import struct
 import subprocess
 import sys
+import warnings
+from zipfile import BadZipFile, ZipFile
+
+from PIL import Image
+
+from terrain_evidence import HEIGHTS, read_samples
 
 
 WORLD_SHOTS = (
     "preset-screen", "mountains", "desert", "river", "overview", "village",
     "spot_0_0", "spot_1024_0",
 )
+GUI_SHOTS = {"gui-game-tab", "gui-0-create-world", "gui-0-continent-scale", "gui-0-applied", "gui-world"}
+CAPTURE_SIZE = (1600, 900)
+SHA = re.compile(r"[0-9a-f]{40}")
 CLIENT_FAILURE = re.compile(r"\[RTF clienttest\] (?:FAIL\b|failed\b|preset save FAIL|could not open world)")
 SIGNALS = re.compile(
     r"\[RTF (?:selftest|heights|weather|clienttest)\].*(?:PASS|FAIL|height samples|chunks fully generated"
@@ -36,92 +44,205 @@ def sha256(path):
 
 
 def inspect_png(path, root):
-    with path.open("rb") as stream:
-        header = stream.read(24)
-        if len(header) != 24 or header[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR":
-            return None
-        # A screenshot captured while the renderer is shutting down may stop mid-write.
-        stream.seek(-12, os.SEEK_END)
-        if stream.read() != b"\x00\x00\x00\x00IEND\xaeB\x60\x82":
-            return None
-    width, height = struct.unpack(">II", header[16:])
-    if width == 0 or height == 0:
-        return None
+    if path.is_symlink():
+        raise ValueError("symbolic link")
+    if path.stat().st_size > 16 * 1024 * 1024:
+        raise ValueError("file exceeds 16 MiB")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", Image.DecompressionBombWarning)
+        # Pillow's verify checks the image chunks but stops before validating IEND's checksum.
+        with path.open("rb") as stream:
+            stream.seek(-12, os.SEEK_END)
+            if stream.read() != b"\x00\x00\x00\x00IEND\xaeB\x60\x82":
+                raise ValueError("missing PNG end marker")
+        with Image.open(path, formats=["PNG"]) as image:
+            if image.size != CAPTURE_SIZE:
+                raise ValueError(f"expected {CAPTURE_SIZE}, got {image.size}")
+            image.verify()
+        with Image.open(path, formats=["PNG"]) as image:
+            image.load()
+            color = image.convert("RGBA").getextrema()
+            if color[3] == (0, 0) or all(channel == (0, 0) for channel in color[:3]):
+                raise ValueError("blank screenshot")
     return {
         "path": path.relative_to(root).as_posix(),
-        "width": width,
-        "height": height,
+        "width": CAPTURE_SIZE[0],
+        "height": CAPTURE_SIZE[1],
         "sha256": sha256(path),
     }
+
+
+def check_fresh(path, run_start):
+    if path.is_symlink() or run_start is None or path.stat().st_mtime < run_start:
+        raise ValueError("the file predates the test run or is a symbolic link")
+
+
+def revision_at(directory):
+    result = subprocess.run(["git", "-C", str(directory), "rev-parse", "HEAD"],
+                            capture_output=True, text=True, check=False)
+    revision = result.stdout.strip()
+    return revision if result.returncode == 0 and SHA.fullmatch(revision) else None
+
+
+def read_stages(path, required, problems):
+    stages = {}
+    records = csv.reader(read(path).splitlines(), delimiter="\t")
+    if next(records, None) != ["stage", "status", "seconds"]:
+        problems.append("Missing or invalid stage results header.")
+        return stages
+    for row in records:
+        try:
+            name, status, seconds = row
+            if name not in required or name in stages or not status.isdecimal() or not seconds.isdecimal():
+                raise ValueError
+            code = int(status)
+            if code > 255:
+                raise ValueError
+            stages[name] = {"exit_code": code, "seconds": int(seconds)}
+        except ValueError:
+            problems.append(f"Invalid or duplicate stage record: {row!r}")
+    if list(stages) != required:
+        problems.append(f"Expected stages in order: {', '.join(required)}.")
+    for name, result in stages.items():
+        if result["exit_code"]:
+            problems.append(f"{name} exited with code {result['exit_code']}.")
+    return stages
+
+
+def records(log, kind):
+    marker = f"[RTF {kind}] "
+    return [line.split(marker, 1)[1] for line in log.splitlines() if marker in line]
 
 
 def make_report(source, root):
     values = dict(line.split("=", 1) for line in read(source / "gradle.properties").splitlines()
                   if "=" in line and not line.lstrip().startswith("#"))
-    revision = subprocess.run(
-        ["git", "-C", str(source), "rev-parse", "HEAD"], capture_output=True, text=True, check=False
-    ).stdout.strip()
+    revision = revision_at(source)
+    automation = revision_at(Path(__file__).resolve().parent)
     suite = os.environ.get("PLAYTEST_SUITE", "full")
     loader = os.environ.get("PLAYTEST_LOADER", "fabric")
     profile = os.environ.get("PLAYTEST_PROFILE", "standard")
-    stages = {
-        row["stage"]: {"exit_code": int(row["status"]), "seconds": int(row["seconds"])}
-        for row in csv.DictReader(read(root / "stages.tsv").splitlines(), delimiter="\t")
-    }
-
+    seed = os.environ.get("PLAYTEST_SEED", "20261013")
+    scope = os.environ.get("PLAYTEST_SCOPE", "smoke")
+    required_stages = ["build", "server", "world"] + (["gui"] if suite == "full" else [])
     problems = []
-    required_stages = ["build", "server", "world"]
-    if suite == "full":
-        required_stages.append("gui")
-    for name in required_stages:
-        if name not in stages:
-            problems.append(f"{name} did not reach completion. See the workflow steps.")
-        elif stages[name]["exit_code"] != 0:
-            problems.append(f"{name} exited with code {stages[name]['exit_code']}.")
+    if suite not in {"world", "full"} or loader not in {"fabric", "neoforge"} or profile not in {"standard", "distant-horizons"}:
+        problems.append("Invalid playtest suite, loader or profile.")
 
-    server = read(root / "logs/server-console.log")
-    counts = re.findall(r"\[RTF selftest\] PASS all (\d+)", server)
+    if scope not in {"smoke", "release"} or (scope == "release" and suite != "full"):
+        problems.append("The release scope requires the full client and structure suite.")
+
+    run_start = None
+    try:
+        started, source_sha, automation_sha, run_loader, run_suite, run_profile, run_seed, run_scope = read(root / "provenance.tsv").strip().split("\t")
+        run_start = int(started)
+        if run_start <= 0 or not revision or not automation or (source_sha, automation_sha) != (revision, automation):
+            raise ValueError
+        if (run_loader, run_suite, run_profile, run_seed, run_scope) != (loader, suite, profile, seed, scope):
+            raise ValueError
+    except ValueError:
+        problems.append("Missing or inconsistent checkout, seed or profile provenance.")
+
+    stages = read_stages(root / "stages.tsv", required_stages, problems)
+    server_log = read(root / "logs/server-console.log")
+    server = records(server_log, "selftest")
+    passes = [int(match[1]) for line in server if (match := re.fullmatch(r"PASS all ([1-9][0-9]*)", line))]
+    checks = [line.removeprefix("ok").strip() for line in server if re.match(r"ok\s+", line)]
+    # The Java logger and dedicated-server command feedback can both print the terminal record.
+    terminal = f"PASS all {len(checks)}"
+    server_valid = (1 <= len(passes) <= 2 and passes == [len(checks)] * len(passes)
+                    and server[-len(passes):] == [terminal] * len(passes)
+                    and len(checks) == len(set(checks))
+                    and any(line.startswith("overworld uses the ReTerraForged generator") for line in checks)
+                    and any(line.startswith("the end island is there") for line in checks)
+                    and not any(line.startswith(("FAIL", "exception")) for line in server))
+    if not server_valid:
+        problems.append("Dedicated-server checks are missing, incomplete or contradictory.")
+
+    if scope == "release":
+        structures = records(server_log, "structures")
+        if not any(re.fullmatch(r"PASS: [1-9][0-9]* of [1-9][0-9]* structures found in [0-9]+ s", line)
+                   for line in structures) or any(line.startswith("FAIL") for line in structures):
+            problems.append("The release structure check did not pass.")
+
     terrain = root / "terrain" / f"heights-{loader}.txt"
-    terrain_lines = read(terrain).splitlines()
-    terrain_samples = sum(line.startswith(("base ", "ground ")) for line in terrain_lines)
-    if "server" in stages and stages["server"]["exit_code"] == 0:
-        if not counts:
-            problems.append("The dedicated-server self-check did not report a pass.")
-        if not terrain_samples:
-            problems.append("The dedicated server did not save any terrain samples.")
+    terrain_samples = 0
+    try:
+        check_fresh(terrain, run_start)
+        observed_seed, rows = read_samples(terrain, HEIGHTS, {"base", "ground"})
+        if observed_seed != int(seed):
+            raise ValueError(f"expected seed {seed}, observed {observed_seed}")
+        terrain_samples = sum(map(len, rows.values()))
+    except (OSError, ValueError) as error:
+        problems.append(f"Invalid dedicated-server terrain data: {error}")
+
+    preset = root / "terrain" / "reterraforged-preset.zip"
+    preset_hash = None
+    try:
+        check_fresh(preset, run_start)
+        with ZipFile(preset) as archive:
+            names = archive.namelist()
+            if len(names) != len(set(names)) or not any(name.startswith("data/reterraforged/") for name in names):
+                raise ValueError("missing ReTerraForged data or duplicate entries")
+            if archive.getinfo("pack.mcmeta").file_size > 65_536:
+                raise ValueError("pack.mcmeta exceeds 64 KiB")
+            metadata = json.loads(archive.read("pack.mcmeta"))
+            if not isinstance(metadata, dict) or not isinstance(metadata.get("pack"), dict):
+                raise ValueError("invalid pack.mcmeta")
+        preset_hash = sha256(preset)
+    except (OSError, ValueError, KeyError, BadZipFile) as error:
+        problems.append(f"Invalid exported Default preset: {error}")
+    fabric_versions = read(root / "logs/server-fabric-versions.txt").split() if loader == "fabric" else []
+    if loader == "fabric" and len(fabric_versions) != 2:
+        problems.append("Missing installed Fabric Loader/API versions.")
 
     captures = []
+    capture_hashes = set()
     for path in sorted((root / "screenshots").glob("*/*.png")):
-        capture = inspect_png(path, root)
-        if capture:
+        try:
+            check_fresh(path, run_start)
+            if path.parent.name not in required_stages[2:] or not path.name.startswith("rtf-"):
+                raise ValueError("unexpected capture name or suite")
+            capture = inspect_png(path, root)
+            if capture["sha256"] in capture_hashes:
+                raise ValueError("duplicate capture contents")
+            capture_hashes.add(capture["sha256"])
             captures.append(capture)
-        else:
-            problems.append(f"Incomplete PNG capture: {path.relative_to(root)}.")
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
+            problems.append(f"Invalid PNG {path.relative_to(root)}: {error}")
 
-    for mode in ("world", "gui"):
-        if mode not in required_stages or mode not in stages:
-            continue
+    for mode in required_stages[2:]:
         log = read(root / f"logs/{mode}-client.log")
-        if not log:
-            problems.append(f"Missing Minecraft {mode} client log.")
-            continue
         for line in dict.fromkeys(line for line in log.splitlines() if CLIENT_FAILURE.search(line)):
             problems.append(f"{mode}: {line.split('[RTF clienttest]', 1)[-1].strip()}")
-        if "[RTF clienttest] done" not in log:
-            problems.append(f"The Minecraft {mode} test did not finish.")
+        client = records(log, "clienttest")
         seen = {Path(shot["path"]).stem.removeprefix("rtf-")
                 for shot in captures if Path(shot["path"]).parent.name == mode}
+        required_shots = set(WORLD_SHOTS) if mode == "world" else GUI_SHOTS
+        missing = sorted(required_shots - seen)
+        if missing:
+            problems.append(f"Required {mode} screenshots missing: {', '.join(missing)}.")
         if mode == "world":
-            missing = sorted(set(WORLD_SHOTS) - seen)
-            if missing:
-                problems.append(f"Required terrain screenshots missing: {', '.join(missing)}.")
-            if "[RTF clienttest] preset save PASS" not in log:
+            expected = f"done, {len(seen)} screenshots"
+            completions = {line for line in client if line.startswith("done")}
+            if completions != {expected} or client[-1] != expected:
+                problems.append("The world client completion record does not match the captures.")
+            if seen != required_shots:
+                problems.append("The fixed world capture manifest does not match.")
+            saves = {line for line in client if re.fullmatch(r"preset save PASS \([1-9][0-9]* bytes\)", line)}
+            if len(saves) != 1:
                 problems.append("The world client did not verify preset save and reload.")
+            for target in ("desert", "river", "village"):
+                pattern = rf"(?:minecraft:)?{target} at -?\d+ -?\d+ -?\d+"
+                if not any(re.fullmatch(pattern, line) for line in client):
+                    problems.append(f"Missing {target} scene coordinates. The client may have captured an overview instead.")
         else:
-            if not re.search(r"\[RTF clienttest\] \d+ screenshots, all checks passed", log):
-                problems.append("The preset editor did not report all checks passed.")
-            if not seen:
-                problems.append("No preset editor screenshots were captured.")
+            # Some Gradle client launches repeat the same log messages. Accept repetitions of the
+            # expected outcome only. Conflicting outcomes and trailing failure records still fail.
+            expected = f"{len(seen)} screenshots, all checks passed"
+            summaries = {line for line in client if re.match(r"\d+ screenshots,", line)}
+            if summaries != {expected} or client[-2:] != [expected, "done"]:
+                problems.append("The preset editor completion record does not match the captures.")
 
     highlights = {}
     for log in sorted((root / "logs").glob("*.log")):
@@ -130,21 +251,24 @@ def make_report(source, root):
             highlights[log.name] = lines[:30]
 
     return {
-        "schema": 1,
+        "schema": 2,
         "result": "fail" if problems else "pass",
         "minecraft": values.get("minecraft_version", "").strip() or "unknown",
         "loader": loader,
-        "loader_version": values.get("neoforge_version" if loader == "neoforge" else "fabric_loader_version"),
-        "fabric_api": values.get("fabric_api_version") if loader == "fabric" else None,
-        "seed": os.environ.get("PLAYTEST_SEED", "20261013"),
+        "loader_version": (fabric_versions or [None])[0] if loader == "fabric" else values.get("neoforge_version"),
+        "fabric_api": fabric_versions[1] if len(fabric_versions) == 2 else None,
+        "seed": seed,
         "preset": "Default",
         "suite": suite,
         "profile": profile,
         "source_commit": revision,
+        "automation_commit": automation,
+        "preset_sha256": preset_hash,
+        "scope": scope,
         "run": os.environ.get("GITHUB_RUN_ID"),
         "attempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
         "stages": stages,
-        "server_self_checks": int(counts[-1]) if counts else None,
+        "server_self_checks": len(checks) if server_valid else None,
         "terrain_samples": terrain_samples,
         "terrain_sha256": sha256(terrain) if terrain_samples else None,
         "screenshots": captures,

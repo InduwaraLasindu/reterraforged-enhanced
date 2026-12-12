@@ -8,6 +8,7 @@ evidence=$(realpath -m "$2")
 loader=${PLAYTEST_LOADER:-fabric}
 suite=${PLAYTEST_SUITE:-full}
 profile=${PLAYTEST_PROFILE:-standard}
+scope=${PLAYTEST_SCOPE:-smoke}
 export SEED=${PLAYTEST_SEED:-20261013}
 export JAVA=${JAVA:-"${JAVA_HOME:+$JAVA_HOME/bin/}java"}
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-$(mktemp -d)}
@@ -16,6 +17,11 @@ export LIBGL_ALWAYS_SOFTWARE=${LIBGL_ALWAYS_SOFTWARE:-1}
 export MODS=
 case "$loader" in fabric|neoforge) ;; *) exit 2 ;; esac
 case "$suite" in full|world) ;; *) exit 2 ;; esac
+case "$scope" in
+    smoke) export SKIP_STRUCTURES=1 ;;
+    release) [ "$suite" = full ] || exit 2; export SKIP_STRUCTURES= ;;
+    *) exit 2 ;;
+esac
 case "$profile" in
     standard) ;;
     distant-horizons) export MODS=distanthorizons ;;
@@ -25,6 +31,10 @@ esac
 
 cd "$source_dir"
 mkdir -p "$evidence"/{logs,terrain,screenshots}
+# Claim a new run directory. Keep workflow setup diagnostics already written under logs.
+source_sha=$(git rev-parse HEAD)
+automation_sha=$(git -C "$automation_dir" rev-parse HEAD)
+(set -o noclobber; printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$source_sha" "$automation_sha" "$loader" "$suite" "$profile" "$SEED" "$scope" > "$evidence/provenance.tsv")
 stages="$evidence/stages.tsv"
 printf 'stage\tstatus\tseconds\n' > "$stages"
 mc=$(sed -n 's/^minecraft_version=//p' gradle.properties | tr -d '[:space:]')
@@ -34,7 +44,11 @@ stage() {
     shift 2
     printf '\n--- %s ---\n' "$name"
     timeout --kill-after=30s "$limit" "$@" 2>&1 | tee "$evidence/logs/$name.log" || result=$?
-    printf '%s\t%s\t%s\n' "$name" "$result" "$((SECONDS - started))" >> "$stages"
+    if [ "$name" = build ]; then
+        printf '%s\t%s\t%s\n' "$name" "$result" "$((SECONDS - started))" >> "$evidence/build-attempts.tsv"
+    else
+        printf '%s\t%s\t%s\n' "$name" "$result" "$((SECONDS - started))" >> "$stages"
+    fi
     return "$result"
 }
 
@@ -44,9 +58,9 @@ collect_server() {
         [ ! -f "$server/$file" ] || cp "$server/$file" "$evidence/logs/server-$file"
     done
     for file in "heights-$loader.txt" "weather-$loader.txt"; do
-        [ ! -f "run/$file" ] || cp "run/$file" "$evidence/terrain/"
+        [ ! -f "run/$file" ] || cp -p "run/$file" "$evidence/terrain/"
     done
-    [ ! -f "$server/reterraforged-preset.zip" ] || cp "$server/reterraforged-preset.zip" "$evidence/terrain/"
+    [ ! -f "$server/reterraforged-preset.zip" ] || cp -p "$server/reterraforged-preset.zip" "$evidence/terrain/"
     if [ -d "$server/mods" ]; then
         find "$server/mods" -maxdepth 1 -type f -name '*.jar' -exec sha256sum {} + > "$evidence/logs/server-mods.txt"
     fi
@@ -59,8 +73,8 @@ collect_client() {
     local mode=$1 output="run/clienttest-$loader" file
     [ "$mode" != gui ] || output="run/guitest-$loader"
     mkdir -p "$evidence/screenshots/$mode"
-    for file in "$output"/*.png "$loader/run"/screenshots/rtf-*.png; do
-        [ ! -f "$file" ] || cp "$file" "$evidence/screenshots/$mode/"
+    for file in "$loader/run"/screenshots/rtf-*.png; do
+        [ ! -f "$file" ] || cp -p "$file" "$evidence/screenshots/$mode/"
     done
     [ ! -f "$output/client.log" ] || cp "$output/client.log" "$evidence/logs/$mode-client.log"
     [ ! -f "$loader/run/logs/latest.log" ] || cp "$loader/run/logs/latest.log" "$evidence/logs/$mode-latest.log"
@@ -94,7 +108,8 @@ xvfb=(xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX')
 "${xvfb[@]}" vulkaninfo --summary > "$evidence/logs/vulkan.log" 2>&1 || true
 
 chmod +x gradlew
-build_ok=0
+build_status=1
+build_started=$SECONDS
 for delay in 0 25 55; do
     if [ "$delay" -ne 0 ]; then
         echo "Retrying a transient dependency download error after ${delay}s."
@@ -102,8 +117,10 @@ for delay in 0 25 55; do
         sleep "$delay"
     fi
     if stage build 40m ./gradlew ":${loader}:assemble" --console=plain; then
-        build_ok=1
+        build_status=0
         break
+    else
+        build_status=$?
     fi
     if ! grep -Eiq 'status code (429|502|503)|connection reset|read timed out|remote host terminated' "$evidence/logs/build.log"; then
         break
@@ -118,9 +135,10 @@ for delay in 0 25 55; do
         echo "Maven Central rate-limited the runner. The next attempt will use its other official address."
     fi
 done
-[ "$build_ok" = 1 ] || exit 1
-# Keep the real dedicated-server self-checks and height sampling. The long structure scan has its own workflow.
-export SKIP_STRUCTURES=1 WEATHER=1
+printf 'build\t%s\t%s\n' "$build_status" "$((SECONDS - build_started))" >> "$stages"
+[ "$build_status" = 0 ] || exit "$build_status"
+# Keep the dedicated-server self-checks and height sampling for either scope.
+export SKIP_SELFTEST= WEATHER=1
 server_status=0
 stage server 18m bash tools/servertest.sh "$loader" || server_status=$?
 collect_server
