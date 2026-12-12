@@ -2,16 +2,20 @@ package raccoonman.reterraforged.config;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 
 import org.jetbrains.annotations.Nullable;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.storage.LevelResource;
@@ -68,53 +72,71 @@ public final class WorldTileSize {
 	}
 
 	private static int resolve(Path file, int configured) {
-		if (Files.exists(file)) {
-			Integer stored = read(file);
-			if (stored == null) {
-				// not overwritten: whoever broke it may still fix it
-				RTFCommon.LOGGER.warn("[RTF] could not read the tile size in {}: using performance.conf's {}", file, configured);
+		try {
+			int stored;
+			try (Reader reader = Files.newBufferedReader(file); JsonReader json = new JsonReader(reader)) {
+				stored = read(json);
+			} catch (NoSuchFileException e) {
+				// A dangling symlink is existing metadata with an unavailable target.
+				if (!Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) {
+					throw e;
+				}
+				write(file, configured);
 				return configured;
 			}
-			int size = clamp(stored);
-			if (size != configured) {
-				RTFCommon.LOGGER.info("[RTF] this world was made with tileSize {}: performance.conf's {} applies to new worlds only", size, configured);
+			if (stored != configured) {
+				RTFCommon.LOGGER.info("[RTF] this world was made with tileSize {}: performance.conf's {} applies to new worlds only", stored, configured);
 			}
-			return size;
+			return stored;
+		} catch (IOException | IllegalArgumentException | IllegalStateException e) {
+			throw new IllegalStateException("Could not read or store ReTerraForged generation metadata at " + file
+				+ ". Restore the original generation.json from a backup or make the world directory writable.", e);
 		}
-		write(file, configured);
-		return configured;
 	}
 
-	@Nullable
-	private static Integer read(Path file) {
-		try (Reader reader = Files.newBufferedReader(file)) {
-			JsonElement json = JsonParser.parseReader(reader);
-			JsonElement value = json.isJsonObject() ? json.getAsJsonObject().get(KEY) : null;
-			if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()) {
-				return value.getAsInt();
+	private static int read(JsonReader json) throws IOException {
+		int size = 0;
+		json.beginObject();
+		while (json.hasNext()) {
+			if (!KEY.equals(json.nextName())) {
+				json.skipValue();
+				continue;
 			}
-		} catch (IOException | RuntimeException e) {
-			// RuntimeException: Gson's JsonParseException on a broken file
-			RTFCommon.LOGGER.debug("[RTF] {} is unreadable", file, e);
+			if (size != 0 || json.peek() != JsonToken.NUMBER) {
+				throw new IOException("Expected one numeric " + KEY);
+			}
+			String value = json.nextString();
+			if (!value.matches("[1-9][0-9]*")) {
+				throw new IOException("Expected an integer " + KEY);
+			}
+			size = Integer.parseInt(value);
+			if (size > PerformanceConfig.MAX_TILE_SIZE) {
+				throw new IOException("Unsupported " + KEY + ": " + size);
+			}
 		}
-		return null;
+		json.endObject();
+		if (size == 0 || json.peek() != JsonToken.END_DOCUMENT) {
+			throw new IOException("Missing " + KEY + " or unexpected trailing metadata");
+		}
+		return size;
 	}
 
-	private static void write(Path file, int size) {
-		JsonObject json = new JsonObject();
-		json.addProperty(KEY, size);
+	private static void write(Path file, int size) throws IOException {
+		Files.createDirectories(file.getParent());
+		// World startup owns Minecraft's session lock. Publish only a complete file, with a
+		// temporary name unique to this write, before the first persistent chunk can be made.
+		Path temp = Files.createTempFile(file.getParent(), "generation-", ".tmp");
 		try {
-			Files.createDirectories(file.getParent());
-			// whole or not at all: a crash while writing must not leave a broken file
-			Path temp = file.resolveSibling(file.getFileName() + ".tmp");
-			try (Writer writer = Files.newBufferedWriter(temp)) {
-				writer.write(json.toString());
-				writer.write("\n");
+			try (FileChannel channel = FileChannel.open(temp, StandardOpenOption.WRITE)) {
+				ByteBuffer data = StandardCharsets.UTF_8.encode("{\"" + KEY + "\":" + size + "}\n");
+				while (data.hasRemaining()) {
+					channel.write(data);
+				}
+				channel.force(true);
 			}
-			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
-		} catch (IOException e) {
-			// the world still opens with the configured size; the next start tries again
-			RTFCommon.LOGGER.error("[RTF] could not store the world's tile size in {}", file, e);
+			Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
+		} finally {
+			Files.deleteIfExists(temp);
 		}
 	}
 
