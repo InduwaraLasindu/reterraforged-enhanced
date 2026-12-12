@@ -1,23 +1,28 @@
 package raccoonman.reterraforged.concurrent.cache;
 
 import java.lang.ref.WeakReference;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 import java.util.function.LongFunction;
 
+import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.concurrent.cache.map.LongMap;
 
 public class Cache<V extends ExpiringEntry> implements AutoCloseable {
-	public static final ScheduledExecutorService SCHEDULER = Executors.newSingleThreadScheduledExecutor((r) -> {
-		Thread thread = new Thread(r);
-		thread.setName("CacheScheduler");
-		// when a failed chunk stops the server before Util.shutdownExecutors, nothing else would end this thread
-		thread.setDaemon(true);
-		return thread;
-	});
+	public static final ScheduledExecutorService SCHEDULER = makeScheduler();
+
+	private static ScheduledExecutorService makeScheduler() {
+		ScheduledThreadPoolExecutor scheduler = new ScheduledThreadPoolExecutor(1, (r) -> {
+			Thread thread = new Thread(r, "CacheScheduler");
+			thread.setDaemon(true);
+			return thread;
+		});
+		scheduler.setRemoveOnCancelPolicy(true);
+		return scheduler;
+	}
 	
     private final LongMap<V> map;
     private final long lifetimeMS;
@@ -41,6 +46,7 @@ public class Cache<V extends ExpiringEntry> implements AutoCloseable {
     private static final class Poller implements Runnable {
         private final WeakReference<Cache<?>> cache;
         private volatile ScheduledFuture<?> future;
+        private boolean failing;
 
         Poller(Cache<?> cache) {
             this.cache = new WeakReference<>(cache);
@@ -50,7 +56,16 @@ public class Cache<V extends ExpiringEntry> implements AutoCloseable {
         public void run() {
             Cache<?> cache = this.cache.get();
             if (cache != null) {
-                cache.poll();
+                try {
+                    cache.poll();
+                    this.failing = false;
+                } catch (RuntimeException failure) {
+                    // Escaping a periodic task would cancel all later polls for this cache.
+                    if (!this.failing) {
+                        RTFCommon.LOGGER.warn("Cache expiry failed; polling will retry", failure);
+                        this.failing = true;
+                    }
+                }
             } else if (this.future != null) {
                 this.future.cancel(false);
             }

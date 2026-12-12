@@ -81,40 +81,43 @@ public class TileGenerator {
 				int chunkX = batchX * this.batchSize;
 				int chunkZ = batchZ * this.batchSize;
 				futures[batchX * this.batchCount + batchZ] = CompletableFuture.runAsync(() -> {
-					// the pool is all worlds': a stopped one's batches still queued would be ahead of the next world's first tile
-					if (cancelled.getAsBoolean()) {
-						throw new CancellationException(CANCELLED);
-					}
-					int maxX = Math.min(this.tileSizeChunks.total(), chunkX + this.batchSize);
-					int maxZ = Math.min(this.tileSizeChunks.total(), chunkZ + this.batchSize);
-					for (int cZ = chunkZ; cZ < maxZ; cZ++) {
-						for (int cX = chunkX; cX < maxX; cX++) {
-							Chunk chunk = tile.getChunkWriter(cX, cZ);
-							int blockX = chunk.getBlockX() + offsetX;
-							int blockZ = chunk.getBlockZ() + offsetZ;
-							if (blockColumns && (FarColumns.reaches(blockX, blockX + 15) || FarColumns.reaches(blockZ, blockZ + 15))) {
+					try {
+						// the pool is all worlds': a stopped one's batches still queued would be ahead of the next world's first tile
+						if (cancelled.getAsBoolean()) {
+							throw new CancellationException(CANCELLED);
+						}
+						int maxX = Math.min(this.tileSizeChunks.total(), chunkX + this.batchSize);
+						int maxZ = Math.min(this.tileSizeChunks.total(), chunkZ + this.batchSize);
+						for (int cZ = chunkZ; cZ < maxZ; cZ++) {
+							for (int cX = chunkX; cX < maxX; cX++) {
+								Chunk chunk = tile.getChunkWriter(cX, cZ);
+								int blockX = chunk.getBlockX() + offsetX;
+								int blockZ = chunk.getBlockZ() + offsetZ;
+								if (blockColumns && (FarColumns.reaches(blockX, blockX + 15) || FarColumns.reaches(blockZ, blockZ + 15))) {
+									for (int dz = 0; dz < 16; dz++) {
+										for (int dx = 0; dx < 16; dx++) {
+											this.heightmap.applyColumn(chunk.getCell(dx, dz), blockX + dx, blockZ + dz, true);
+										}
+									}
+									continue;
+								}
+								Rivermap rivers = null;
 								for (int dz = 0; dz < 16; dz++) {
 									for (int dx = 0; dx < 16; dx++) {
-										this.heightmap.applyColumn(chunk.getCell(dx, dz), blockX + dx, blockZ + dz, true);
+										float worldX = (chunk.getBlockX() + dx) * zoom + translateX;
+										float worldZ = (chunk.getBlockZ() + dz) * zoom + translateZ;
+										Cell cell = chunk.getCell(dx, dz);
+										this.heightmap.applyTerrain(cell, worldX, worldZ);
+										rivers = Rivermap.get(cell, rivers, this.heightmap);
+										this.heightmap.applyRivers(cell, worldX, worldZ, rivers);
+										this.heightmap.applyClimate(cell, worldX, worldZ, true);
 									}
-								}
-								continue;
-							}
-							Rivermap rivers = null;
-							for (int dz = 0; dz < 16; dz++) {
-								for (int dx = 0; dx < 16; dx++) {
-									float worldX = (chunk.getBlockX() + dx) * zoom + translateX;
-									float worldZ = (chunk.getBlockZ() + dz) * zoom + translateZ;
-									Cell cell = chunk.getCell(dx, dz);
-									this.heightmap.applyTerrain(cell, worldX, worldZ);
-									rivers = Rivermap.get(cell, rivers, this.heightmap);
-									this.heightmap.applyRivers(cell, worldX, worldZ, rivers);
-									this.heightmap.applyClimate(cell, worldX, worldZ, true);
 								}
 							}
 						}
+					} finally {
+						CellSampler.clearThreadLocalCache();
 					}
-					CellSampler.clearThreadLocalCache();
 				}, ThreadPools.WORLD_GEN);
 			}
 		}
