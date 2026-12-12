@@ -41,6 +41,7 @@
 		"c2me.MixinC2MEOpenCL"
   	],
   	"client": [
+		"MousePositionAccessor",
 		"ScreenInvoker",
 		"seedgen.MixinDhBiomeWrapper",
 		"MixinMinecraft",

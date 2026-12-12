@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -795,8 +796,9 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	            if (mx >= left && mx <= left + size && my >= top && my <= top + size) {
 	                float fx = (mx - left) / size;
 	                float fz = (my - top) / size;
-	                int ix = NoiseUtil.round(fx * this.tile.getBlockSize().size());
-	                int iz = NoiseUtil.round(fz * this.tile.getBlockSize().size());
+	                int samples = this.tile.getBlockSize().size();
+	                int ix = Math.min((int) (fx * samples), samples - 1);
+	                int iz = Math.min((int) (fz * samples), samples - 1);
 	                Cell cell = this.tile.lookup(ix, iz);
 	                this.legendValues[1] = getTerrainName(cell);
 	                int y = this.levels != null ? this.levels.scale(cell.height) : 0;
@@ -871,11 +873,11 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	        if (cell.terrain.isRiver()) {
 	            return "river";
 	        }
-	        return cell.terrain.getName().toLowerCase();
+	        return cell.terrain.getName().toLowerCase(Locale.ROOT);
 	    }
 	
 	    private static String getBiomeName(Cell cell) {
-	        String terrain = cell.terrain.getName().toLowerCase();
+	        String terrain = cell.terrain.getName().toLowerCase(Locale.ROOT);
 	        if (terrain.contains("ocean")) {
 	            if (cell.temperature < 0.3F) {
 	                return "cold_" + terrain;
@@ -888,7 +890,7 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	        if (terrain.contains("river")) {
 	            return "river";
 	        }
-	        return cell.biome.name().toLowerCase();
+	        return cell.biome.name().toLowerCase(Locale.ROOT);
 	    }
 	}
 }

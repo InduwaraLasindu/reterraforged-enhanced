@@ -19,6 +19,8 @@ public class StampedLongMap<T> implements LongMap<T> {
 	private final ToLongFunction<T> lastUse;
 	private final StampedLock lock;
 	private final Long2ObjectLinkedOpenHashMap<T> map;
+	// Callbacks run under the write lock. Detect reentry before attempting a non-reentrant lock.
+	private volatile Thread callbackThread;
 
 	private StampedLongMap(int size, int capacity, Predicate<T> evictable, ToLongFunction<T> lastUse) {
 		this.capacity = capacity;
@@ -57,7 +59,7 @@ public class StampedLongMap<T> implements LongMap<T> {
 
 	@Override
 	public int size() {
-		long stamp = this.lock.readLock();
+		long stamp = this.readLock();
 		try {
 			return this.map.size();
 		} finally {
@@ -67,7 +69,7 @@ public class StampedLongMap<T> implements LongMap<T> {
 
 	@Override
 	public void clear() {
-		long stamp = this.lock.writeLock();
+		long stamp = this.writeLock();
 		try {
 			this.map.clear();
 		} finally {
@@ -77,7 +79,7 @@ public class StampedLongMap<T> implements LongMap<T> {
 
 	@Override
 	public void remove(long key) {
-		long stamp = this.lock.writeLock();
+		long stamp = this.writeLock();
 		try {
 			this.map.remove(key);
 		} finally {
@@ -88,7 +90,7 @@ public class StampedLongMap<T> implements LongMap<T> {
 	// only this value: another thread may have put a new one under the key since this one was taken
 	@Override
 	public boolean remove(long key, T value) {
-		long stamp = this.lock.writeLock();
+		long stamp = this.writeLock();
 		try {
 			if (this.map.get(key) != value) {
 				return false;
@@ -102,8 +104,9 @@ public class StampedLongMap<T> implements LongMap<T> {
 
 	@Override
 	public int removeIf(Predicate<T> predicate) {
-		long stamp = this.lock.writeLock();
+		long stamp = this.writeLock();
 		try {
+			this.callbackThread = Thread.currentThread();
 			int startSize = this.map.size();
 			ObjectIterator<Long2ObjectMap.Entry<T>> iterator = this.map.long2ObjectEntrySet().fastIterator();
 			while (iterator.hasNext()) {
@@ -114,13 +117,14 @@ public class StampedLongMap<T> implements LongMap<T> {
 			}
 			return startSize - this.map.size();
 		} finally {
+			this.callbackThread = null;
 			this.lock.unlockWrite(stamp);
 		}
 	}
 
 	@Override
 	public T get(long key) {
-		long stamp = this.lock.readLock();
+		long stamp = this.readLock();
 		try {
 			return this.map.get(key);
 		} finally {
@@ -130,7 +134,7 @@ public class StampedLongMap<T> implements LongMap<T> {
 
 	@Override
 	public T computeIfAbsent(long key, LongFunction<T> func) {
-		long readStamp = this.lock.readLock();
+		long readStamp = this.readLock();
 		try {
 			T t = this.map.get(key);
 			if (t != null) {
@@ -139,23 +143,41 @@ public class StampedLongMap<T> implements LongMap<T> {
 		} finally {
 			this.lock.unlockRead(readStamp);
 		}
-		long writeStamp = this.lock.writeLock();
+		long writeStamp = this.writeLock();
 		try {
 			// another thread may have put it between the locks: then nothing is made, and nothing leaves for it
 			T t = this.map.get(key);
 			if (t != null) {
 				return t;
 			}
-			if (this.map.size() >= this.capacity) {
-				this.evict();
-			}
+			this.callbackThread = Thread.currentThread();
 			t = func.apply(key);
 			if (t != null) {
+				if (this.map.size() >= this.capacity) {
+					this.evict();
+				}
 				this.map.put(key, t);
 			}
 			return t;
 		} finally {
+			this.callbackThread = null;
 			this.lock.unlockWrite(writeStamp);
+		}
+	}
+
+	private long readLock() {
+		this.rejectCallbackReentry();
+		return this.lock.readLock();
+	}
+
+	private long writeLock() {
+		this.rejectCallbackReentry();
+		return this.lock.writeLock();
+	}
+
+	private void rejectCallbackReentry() {
+		if (this.callbackThread == Thread.currentThread()) {
+			throw new IllegalStateException("LongMap factories and predicates must not call back into the same map");
 		}
 	}
 
