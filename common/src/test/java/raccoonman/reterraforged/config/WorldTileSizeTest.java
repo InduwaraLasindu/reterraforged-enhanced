@@ -2,6 +2,7 @@ package raccoonman.reterraforged.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -49,22 +50,26 @@ class WorldTileSizeTest {
 		assertEquals(4, WorldTileSize.current(4));
 	}
 
-	// left as it is for whoever broke it, the config's size meanwhile
 	@Test
-	void aBrokenFileGivesTheConfiguredSize() throws IOException {
+	void invalidMetadataFailsWithoutChangingIt() throws IOException {
 		Path file = this.world.resolve(WorldTileSize.FILE);
 		Files.createDirectories(file.getParent());
-		Files.writeString(file, "{tileSize:");
-		assertEquals(3, WorldTileSize.of(this.world, 3));
-		assertEquals("{tileSize:", Files.readString(file));
+		for (String invalid : new String[] {"{tileSize:", "{tileSize:4}", "{\"tileSize\":9}",
+			"{\"tileSize\":1.5}", "{\"tileSize\":\"2\"}", "{\"tileSize\":2,\"tileSize\":3}", "{}"}) {
+			Files.writeString(file, invalid);
+			IllegalStateException failure = assertThrows(IllegalStateException.class, () -> WorldTileSize.of(this.world, 3));
+			assertTrue(failure.getMessage().contains(file.toString()));
+			assertEquals(invalid, Files.readString(file));
+		}
+		Files.writeString(file, "{\"tileSize\":2}");
+		assertEquals(2, WorldTileSize.of(this.world, 5));
 	}
 
-	// a hand edited size too large for the memory is cut like the config's
 	@Test
-	void aStoredSizeIsClamped() throws IOException {
-		Path file = this.world.resolve(WorldTileSize.FILE);
-		Files.createDirectories(file.getParent());
-		Files.writeString(file, "{\"tileSize\": 9}");
-		assertEquals(PerformanceConfig.MAX_TILE_SIZE, WorldTileSize.of(this.world, 3));
+	void firstStartFailsWhenMetadataCannotBeStored() throws IOException {
+		Path parent = this.world.resolve(WorldTileSize.FILE).getParent();
+		Files.writeString(parent, "file occupying the metadata directory");
+		assertThrows(IllegalStateException.class, () -> WorldTileSize.of(this.world, 3));
+		assertEquals("file occupying the metadata directory", Files.readString(parent));
 	}
 }

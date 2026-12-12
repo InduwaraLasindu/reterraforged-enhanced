@@ -41,6 +41,7 @@
 		"terrablender.MixinMultiNoiseBiomeSource"
   	],
   	"client": [
+		"MousePositionAccessor",
 		"ScreenInvoker",
 		"seedgen.MixinSeedGenPainter",
 		"MixinMinecraft",

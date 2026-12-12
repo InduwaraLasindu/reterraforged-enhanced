@@ -129,7 +129,7 @@ public class PresetListPage extends BisectedPage<PresetConfigScreen, PresetEntry
 		});
 		this.createPreset.active = this.isValidPresetName(this.input.getValue());
 		this.copyPreset = PresetWidgets.createThrowingButton(RTFTranslationKeys.GUI_BUTTON_COPY, () -> {
-			PresetEntry preset = this.screen.editable(this.left.getSelected().getWidget());
+			PresetEntry preset = this.left.getSelected().getWidget();
 			String name = fileName(preset.getName().getString());
 			int counter = 1;
 			String uniqueName;
@@ -137,7 +137,7 @@ public class PresetListPage extends BisectedPage<PresetConfigScreen, PresetEntry
 			while(Files.exists(inside(PRESET_PATH, (uniqueName = name + " (" + counter + ")") + ".json")) || this.hasPresetWithName(uniqueName)) {
 				counter++;
 			}
-			new PresetEntry(Component.literal(uniqueName), preset.getPreset().copy(), false, this).save();
+			new PresetEntry(Component.literal(uniqueName), this.screen.current(preset).copy(), false, this).save();
 			this.rebuildPresets();
 		});
 		this.deletePreset = PresetWidgets.createThrowingButton(RTFTranslationKeys.GUI_BUTTON_DELETE, () -> {
@@ -161,7 +161,7 @@ public class PresetListPage extends BisectedPage<PresetConfigScreen, PresetEntry
 			this.rebuildPresets();
 		});
 		this.exportAsDatapack = PresetWidgets.createThrowingButton(RTFTranslationKeys.GUI_BUTTON_EXPORT_AS_DATAPACK, () -> {
-			PresetEntry preset = this.screen.editable(this.left.getSelected().getWidget());
+			PresetEntry preset = this.left.getSelected().getWidget();
 			Path path = inside(EXPORT_PATH, fileName(preset.getName().getString()) + ".zip");
 			// in the background: the button waits for it, the rest of the screen does not
 			this.exportAsDatapack.active = false;
