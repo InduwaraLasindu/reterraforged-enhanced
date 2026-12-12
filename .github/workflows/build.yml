@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test terrain evidence validation
+        run: python3 -m unittest discover -s tools/tests -p test_terrain_evidence.py
+
       # java_version from gradle.properties (21 for 1.21.x, 25 for 26.x); org.gradle.java.home points at a JDK on
       # the dev Mac and does not exist here
       - name: Prepare gradle.properties

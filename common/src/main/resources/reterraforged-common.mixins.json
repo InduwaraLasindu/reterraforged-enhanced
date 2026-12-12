@@ -42,6 +42,7 @@
 		"terrablender.MixinMultiNoiseBiomeSource"
   	],
   	"client": [
+		"MousePositionAccessor",
 		"ScreenInvoker",
 		"MixinMinecraft",
 		"MixinCreateWorldScreen",
