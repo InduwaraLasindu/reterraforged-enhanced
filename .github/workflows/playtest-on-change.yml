@@ -29,4 +29,6 @@ permissions:
 
 jobs:
   playtest:
-    uses: InduwaraLasindu/reterraforged-enhanced/.github/workflows/playtest.yml@main
+    uses: InduwaraLasindu/reterraforged-enhanced/.github/workflows/playtest.yml@427bcceebec8afb48e1fdf2aa7dc0182ac32ac3e
+    with:
+      automation_ref: 427bcceebec8afb48e1fdf2aa7dc0182ac32ac3e
