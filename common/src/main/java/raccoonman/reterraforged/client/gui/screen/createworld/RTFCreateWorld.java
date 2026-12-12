@@ -1,15 +1,17 @@
 package raccoonman.reterraforged.client.gui.screen.createworld;
 
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -33,6 +35,7 @@ import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.repository.PackRepository;
+import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.client.data.RTFTranslationKeys;
 import raccoonman.reterraforged.client.gui.Toasts;
 import raccoonman.reterraforged.client.gui.screen.presetconfig.PresetConfigScreen;
@@ -53,12 +56,11 @@ public final class RTFCreateWorld {
 	// the files apply makes; a pack of the player's that only starts like them is theirs
 	// the id of a pack in the screen's datapack folder
 	private static final String PACK_PREFIX = "file/";
-	private static final Pattern OWN_PACK = Pattern.compile("^" + PACK_NAME + "-\\d+\\.zip$");
+	private static final Pattern OWN_PACK = Pattern.compile("^" + PACK_NAME + "-(?:\\d+|[0-9a-f-]{36})\\.zip$");
 	// what an export the game was closed in the middle of left next to them
-	private static final Pattern OWN_TEMP = Pattern.compile("^" + PACK_NAME + "-\\d+\\.zip\\.tmp$");
+	private static final Pattern OWN_TEMP = Pattern.compile("^" + PACK_NAME + "-(?:\\d+|[0-9a-f-]{36})\\.zip\\.tmp$");
 	// vanilla's message for the reload of the datapacks that follows the export: one message for both
 	private static final String PREPARING = "createWorld.preparing";
-	private static final AtomicInteger APPLIED = new AtomicInteger();
 	// the preset each create world screen has, to put it back when the switch goes from vanilla to ReTerraForged
 	private static final Map<CreateWorldScreen, Pair<Component, Preset>> APPLIED_PRESETS = new WeakHashMap<>();
 	private static final Set<CreateWorldScreen> INITIALIZED = Collections.newSetFromMap(new WeakHashMap<>());
@@ -67,6 +69,9 @@ public final class RTFCreateWorld {
 	private static final Map<CreateWorldScreen, LatestTask<Path>> EXPORTS = new WeakHashMap<>();
 	// the pack each screen has in it, to skip an export that would make it again (AppliedExport)
 	private static final Map<CreateWorldScreen, AppliedExport> APPLIED_EXPORTS = new WeakHashMap<>();
+	private static final Map<CreateWorldScreen, PendingApply> PENDING_APPLIES = new WeakHashMap<>();
+	private static final Map<CreateWorldScreen, Path> OWNED_PACKS = new WeakHashMap<>();
+	private static final Map<CreateWorldScreen, GameControls> GAME_CONTROLS = new WeakHashMap<>();
 	// the screens whose last apply was skipped as unchanged (the tests tell it from an apply that did not happen)
 	private static final Set<CreateWorldScreen> SKIPPED = Collections.newSetFromMap(new WeakHashMap<>());
 	private static boolean freshPending;
@@ -105,7 +110,7 @@ public final class RTFCreateWorld {
 	// an export for the screen is on its way (the tests wait for it)
 	public static boolean isExporting(CreateWorldScreen screen) {
 		LatestTask<Path> task = EXPORTS.get(screen);
-		return task != null && task.isBusy();
+		return PENDING_APPLIES.containsKey(screen) || (task != null && task.isBusy());
 	}
 
 	// the last apply on the screen found its pack up to date: no export, no reload, no waiting screen
@@ -144,33 +149,26 @@ public final class RTFCreateWorld {
 		Pair<Path, PackRepository> path = screen.getDataPackSelectionSettings(settings.dataConfiguration());
 		Path folder = path.getFirst();
 		PackRepository repository = path.getSecond();
-		// what the export reads, taken on the render thread: the name, and the screen's worldgen registries, which are
-		// frozen. The preset is not copied: nothing edits it any more (the preset screen is closed, the waiting screen
-		// is in front of everything until the export is over)
 		String presetName = name.getString();
 		RegistryAccess registries = settings.worldgenLoadContext();
 		List<String> enabledBefore = List.copyOf(settings.dataConfiguration().dataPacks().getEnabled());
-		String presetJson = encode(preset);
+		Preset snapshot = preset.copy();
+		JsonElement presetJson = encode(snapshot);
+		if (presetJson == null) {
+			throw new IOException("Could not encode the preset before applying it");
+		}
 		AppliedExport applied = appliedExport(screen);
-		// the same preset, packs and registries as the pack the screen has: Done without a change went through the
-		// export and the reload of the datapacks all the same
-		if (applied.isCurrent(presetJson, presetName, registries, enabledBefore, (id) -> Files.isRegularFile(folder.resolve(id.substring(PACK_PREFIX.length()))))) {
-			APPLIED_PRESETS.put(screen, Pair.of(name, preset));
+		if (applied.isCurrent(presetJson.toString(), presetName, registries, enabledBefore, (id) -> Files.isRegularFile(folder.resolve(id.substring(PACK_PREFIX.length()))))) {
 			SKIPPED.add(screen);
 			return;
 		}
 		SKIPPED.remove(screen);
-		applied.forget();
-		// the preset goes in under a new file name each time: the create world screen reloads the datapacks only when
-		// the list of them changes, so a preset edited and applied again (Customize, Done, Customize, Done) used to
-		// keep the first one, and the new world was made with the old settings
-		removePacks(folder, repository);
-		Path exportPath = folder.resolve(PACK_NAME + "-" + APPLIED.incrementAndGet() + ".zip");
+		Path exportPath = folder.resolve(PACK_NAME + "-" + UUID.randomUUID() + ".zip");
 		Screen waiting = new GenericMessageScreen(Component.translatable(PREPARING));
 		minecraft.setScreen(waiting);
 		exports(screen).submit(() -> {
 			removeLeftovers(folder);
-			PresetExport.toZip(preset, presetName, registries, exportPath);
+			PresetExport.toZip(snapshot, presetName, registries, exportPath);
 			return exportPath;
 		}, RTFCreateWorld::deleteQuietly, (file, error) -> {
 			if (minecraft.screen != waiting) {
@@ -178,37 +176,90 @@ public final class RTFCreateWorld {
 				deleteQuietly(exportPath);
 				return;
 			}
+			PendingApply candidate = new PendingApply(settings, repository, List.copyOf(repository.getSelectedIds()),
+				OWNED_PACKS.get(screen), exportPath, name, snapshot, presetJson);
+			PENDING_APPLIES.put(screen, candidate);
 			try {
 				if (error != null) {
 					throw error;
 				}
 				repository.reload();
-				String packId = PACK_PREFIX + exportPath.getFileName();
-				if (!repository.addPack(packId)) {
-					throw new IOException("the game did not find the pack " + exportPath);
+				List<String> selected = new ArrayList<>(candidate.selectedBefore());
+				int previous = candidate.previousPack() == null ? -1
+					: selected.indexOf(PACK_PREFIX + candidate.previousPack().getFileName());
+				if (previous == -1) {
+					selected.add(candidate.packId());
+				} else {
+					selected.set(previous, candidate.packId());
 				}
-				APPLIED_PRESETS.put(screen, Pair.of(name, preset));
-				// before the reload: its new registries are the ones a later apply compares with
-				applied.exported(presetJson, presetName, packId, registries, enabledBefore);
-				// brings the create world screen back when the reload is over, also when it fails
-				screen.tryApplyNewDataPacks(repository, false, (data) -> {
-				});
+				repository.setSelected(selected);
+				if (!List.copyOf(repository.getSelectedIds()).equals(selected)) {
+					throw new IOException("The game could not select the preset datapack " + exportPath);
+				}
+				// Vanilla calls this consumer if the asynchronous validation fails and the player leaves its
+				// failure screen. Successful reloads go through the WorldCreationUiState settings listener.
+				screen.tryApplyNewDataPacks(repository, false, (data) ->
+					rollback(screen, candidate, new IOException("Minecraft could not reload the new preset datapack"), true));
 			} catch (Exception e) {
-				Toasts.tryOrToast(RTFTranslationKeys.GUI_CREATE_WORLD_APPLY_FAILED, () -> {
-					throw e;
-				});
-				// never left on the waiting screen
-				if (minecraft.screen == waiting) {
-					minecraft.setScreen(screen);
-				}
+				rollback(screen, candidate, e, true);
 			}
 		});
 	}
 
+	private static void finishApply(CreateWorldScreen screen, AppliedExport applied, WorldCreationContext settings) {
+		PendingApply candidate = PENDING_APPLIES.get(screen);
+		if (candidate == null || settings.worldgenLoadContext() == candidate.before().worldgenLoadContext()) {
+			applied.settingsChanged(settings.worldgenLoadContext(), settings.dataConfiguration().dataPacks().getEnabled());
+			return;
+		}
+		List<String> loadedPacks = settings.dataConfiguration().dataPacks().getEnabled();
+		JsonElement loadedPreset = settings.worldgenLoadContext().lookup(RTFRegistries.PRESET)
+			.flatMap((registry) -> registry.get(Preset.KEY)).map((holder) -> encode(holder.value())).orElse(null);
+		if (!loadedPacks.equals(List.copyOf(candidate.repository().getSelectedIds()))
+				|| !loadedPacks.contains(candidate.packId()) || !candidate.presetJson().equals(loadedPreset)) {
+			rollback(screen, candidate, new IOException("The reloaded datapack did not contain the selected ReTerraForged preset"), false);
+			return;
+		}
+		PENDING_APPLIES.remove(screen);
+		APPLIED_PRESETS.put(screen, Pair.of(candidate.name(), candidate.preset()));
+		applied.exported(candidate.presetJson().toString(), candidate.name().getString(), candidate.packId(),
+			candidate.before().worldgenLoadContext(), candidate.before().dataConfiguration().dataPacks().getEnabled());
+		applied.settingsChanged(settings.worldgenLoadContext(), loadedPacks);
+		OWNED_PACKS.put(screen, candidate.file());
+		if (candidate.previousPack() != null) {
+			deleteQuietly(candidate.previousPack());
+		}
+	}
+
+	private static void rollback(CreateWorldScreen screen, PendingApply candidate, Exception failure, boolean returnToScreen) {
+		if (!PENDING_APPLIES.remove(screen, candidate)) {
+			return;
+		}
+		candidate.repository().setSelected(candidate.selectedBefore());
+		deleteQuietly(candidate.file());
+		if (screen.getUiState().getSettings() != candidate.before()) {
+			screen.getUiState().setSettings(candidate.before());
+		}
+		RTFCommon.LOGGER.warn("Could not apply the new preset datapack {}", candidate.file(), failure);
+		Toasts.tryOrToast(RTFTranslationKeys.GUI_CREATE_WORLD_APPLY_FAILED, () -> {
+			throw failure;
+		});
+		if (returnToScreen) {
+			Minecraft.getInstance().setScreen(screen);
+		}
+	}
+
+	private record PendingApply(WorldCreationContext before, PackRepository repository, List<String> selectedBefore,
+			@Nullable Path previousPack, Path file, Component name, Preset preset, JsonElement presetJson) {
+		String packId() {
+			return PACK_PREFIX + this.file.getFileName();
+		}
+	}
+
 	@Nullable
-	private static String encode(Preset preset) {
+	private static JsonElement encode(Preset preset) {
 		try {
-			return Preset.DIRECT_CODEC.encodeStart(JsonOps.INSTANCE, preset).result().map(JsonElement::toString).orElse(null);
+			return Preset.DIRECT_CODEC.encodeStart(JsonOps.INSTANCE, preset).result().orElse(null);
 		} catch (RuntimeException e) {
 			// not comparable: exported
 			return null;
@@ -222,7 +273,7 @@ public final class RTFCreateWorld {
 			applied = new AppliedExport((id) -> id.startsWith(PACK_PREFIX) && OWN_PACK.matcher(id.substring(PACK_PREFIX.length())).matches());
 			APPLIED_EXPORTS.put(screen, applied);
 			AppliedExport listener = applied;
-			screen.getUiState().addListener((state) -> listener.settingsChanged(state.getSettings().worldgenLoadContext(), state.getSettings().dataConfiguration().dataPacks().getEnabled()));
+			screen.getUiState().addListener((state) -> finishApply(screen, listener, state.getSettings()));
 		}
 		return applied;
 	}
@@ -236,6 +287,10 @@ public final class RTFCreateWorld {
 		// an export still on its way does not put the pack back in afterwards
 		LatestTask<Path> task = EXPORTS.get(screen);
 		boolean exporting = task != null && task.isBusy();
+		PendingApply candidate = PENDING_APPLIES.get(screen);
+		if (candidate != null) {
+			rollback(screen, candidate, new IOException("Preset application cancelled"), false);
+		}
 		if (task != null) {
 			task.cancel();
 		}
@@ -249,6 +304,7 @@ public final class RTFCreateWorld {
 		boolean[] reloading = { false };
 		Toasts.tryOrToast(RTFTranslationKeys.GUI_CREATE_WORLD_APPLY_FAILED, () -> {
 			if (removePacks(path.getFirst(), path.getSecond())) {
+				OWNED_PACKS.remove(screen);
 				path.getSecond().reload();
 				reloading[0] = true;
 				screen.tryApplyNewDataPacks(path.getSecond(), false, (data) -> {
@@ -316,12 +372,26 @@ public final class RTFCreateWorld {
 		layout.addChild(settings, rows[0] + 1, 0, layout.newCellSettings().alignHorizontallyCenter());
 		layout.addChild(status, rows[0] + 2, 0, layout.newCellSettings().alignHorizontallyCenter());
 		settings.active = enabled;
-		screen.getUiState().addListener((state) -> {
-			boolean on = isEnabled(screen);
-			generation.setValue(on);
-			settings.active = on;
-			status.setMessage(status(screen, on));
-		});
+		GameControls controls = new GameControls(new WeakReference<>(generation), new WeakReference<>(settings),
+			new WeakReference<>(status));
+		if (GAME_CONTROLS.put(screen, controls) == null) {
+			screen.getUiState().addListener((state) -> updateGameControls(screen));
+		}
+	}
+
+	private static void updateGameControls(CreateWorldScreen screen) {
+		GameControls controls = GAME_CONTROLS.get(screen);
+		CycleButton<Boolean> generation = controls.generation().get();
+		Button settings = controls.settings().get();
+		StringWidget status = controls.status().get();
+		boolean enabled = isEnabled(screen);
+		if (generation != null) generation.setValue(enabled);
+		if (settings != null) settings.active = enabled;
+		if (status != null) status.setMessage(status(screen, enabled));
+	}
+
+	private record GameControls(WeakReference<CycleButton<Boolean>> generation, WeakReference<Button> settings,
+			WeakReference<StringWidget> status) {
 	}
 
 	private static Component status(CreateWorldScreen screen, boolean enabled) {
