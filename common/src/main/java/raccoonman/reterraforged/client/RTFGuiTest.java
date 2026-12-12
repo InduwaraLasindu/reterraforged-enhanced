@@ -235,6 +235,10 @@ public final class RTFGuiTest {
 					shoot(mc, tooltipShot);
 					tooltipShot = null;
 					moveMouse(mc, 0, 0);
+					// The screenshots read the last rendered frame. Let the tooltip disappear
+					// before another capture, especially the final page in this same step.
+					wait = 2;
+					return;
 				}
 				for (TooltipShot tooltip : TOOLTIP_SHOTS) {
 					if (tooltip.page().equals(page(mc)) && TOOLTIPS_SHOT.add(tooltip.name())) {
