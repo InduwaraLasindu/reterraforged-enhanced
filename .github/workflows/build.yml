@@ -41,6 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test terrain evidence validation
+        run: python3 -m unittest discover -s tools/tests -p test_terrain_evidence.py
+
       # java_version from gradle.properties (21 for 1.21.x, 25 for 26.x); org.gradle.java.home points at a JDK on
       # the dev Mac and does not exist here
       - name: Prepare gradle.properties
@@ -226,11 +229,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           [ -f fingerprints/release.txt ] && [ -f fingerprints/build.txt ] || { echo "a fingerprint is missing"; exit 1; }
-          r=$(python3 tools/comparefingerprint.py fingerprints/release.txt fingerprints/build.txt)
+          status=0
+          r=$(python3 tools/comparefingerprint.py fingerprints/release.txt fingerprints/build.txt) || status=$?
           echo "$r"
           { echo "### $BASELINE_REPOSITORY $BASELINE_VERSION against this build (NeoForge, $MC)"; echo; echo '```'; echo "$r"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if [[ "$r" == *" differ where features cross chunk borders"* ]]; then echo "::notice::full chunks that differ: ${r##*: }"; fi
-          [[ "$r" == PASS* ]]
+          exit "$status"
 
       - name: Upload the fingerprints
         if: ${{ !cancelled() }}
@@ -294,9 +297,7 @@ jobs:
         run: |
           own=$(find shapes/server-${{ matrix.loader }}-new -name heights-${{ matrix.loader }}.txt | head -1)
           [ -n "$own" ] || { echo "server-test (${{ matrix.loader }}, new) uploaded no heights"; exit 1; }
-          r=$(python3 tools/compareheights.py "$own" run/heights-${{ matrix.loader }}.txt all)
-          echo "${{ matrix.from }} export against ${{ matrix.loader }}'s own: $r"
-          [[ "$r" == PASS* ]]
+          python3 tools/compareheights.py "$own" run/heights-${{ matrix.loader }}.txt all
 
       - name: Upload the world shape and logs
         if: ${{ !cancelled() }}
@@ -335,13 +336,9 @@ jobs:
       # the new worlds of both loaders: the same heights, ground and biomes
       - name: NeoForge and Fabric make the same world
         run: |
-          r=$(python3 tools/compareheights.py shapes/server-neoforge-new/heights-neoforge.txt shapes/server-fabric-new/heights-fabric.txt all)
-          echo "NeoForge and Fabric: $r"
-          [[ "$r" == PASS* ]]
+          python3 tools/compareheights.py shapes/server-neoforge-new/heights-neoforge.txt shapes/server-fabric-new/heights-fabric.txt all
 
       - name: Fabric makes the same world on its minimum versions
         if: ${{ !cancelled() }}
         run: |
-          r=$(python3 tools/compareheights.py shapes/server-fabric-new/heights-fabric.txt shapes/server-fabric-minimum/heights-fabric.txt all)
-          echo "Fabric newest and minimum: $r"
-          [[ "$r" == PASS* ]]
+          python3 tools/compareheights.py shapes/server-fabric-new/heights-fabric.txt shapes/server-fabric-minimum/heights-fabric.txt all
