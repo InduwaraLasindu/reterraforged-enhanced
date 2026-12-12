@@ -75,6 +75,22 @@ class RegionSelectorTest {
 	}
 
 	@Test
+	void directIndicesAndCompactLookupAgreeAtTheByteBoundary() {
+		List<CellPopulator> nodes = new ArrayList<>();
+		for (int i = 0; i < 256; i++) {
+			nodes.add(new Weighted(1));
+		}
+		RegionSelector first = new RegionSelector(nodes);
+		assertSame(nodes.get(0), first.get(0));
+		assertSame(nodes.get(128), first.get(0.5F));
+		assertSame(nodes.get(255), first.get(1));
+		nodes.add(new Weighted(1));
+		RegionSelector second = new RegionSelector(nodes);
+		assertSame(nodes.get(128), second.get(0.5F));
+		assertSame(nodes.get(256), second.get(1));
+	}
+
+	@Test
 	void rejectsInvalidWeightsAndIdentities() {
 		assertThrows(IllegalArgumentException.class, () -> new RegionSelector(List.of()));
 		for (float weight : new float[] {-1, Float.NaN, Float.POSITIVE_INFINITY}) {
