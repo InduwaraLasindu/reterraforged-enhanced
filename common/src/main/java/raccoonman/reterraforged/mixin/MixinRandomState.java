@@ -85,6 +85,9 @@ class MixinRandomState {
 	// that came while another one built the context got none, and its chunks were made with a height of 0 (a sea)
 	@Unique
 	private volatile boolean ready;
+	@Unique
+	@Nullable
+	private volatile Throwable initializationFailure;
 	
 	// a wrap, not a @Redirect: another mod's wrap of the same call still applies
 	@WrapOperation(
@@ -108,6 +111,7 @@ class MixinRandomState {
 			if(context == null && !this.ready) {
 				context = this.lazyContext();
 			}
+			context = this.checkedContext(context);
 			return context != null ? context.lookup : null;
 		};
 		this.densityFunctionWrapper = new DensityFunction.Visitor() {
@@ -144,6 +148,8 @@ class MixinRandomState {
 	public synchronized void reterraforged$RTFRandomState$initialize(ServerLevel level) {
 		RegistryAccess registries = level.registryAccess();
 		this.initialized = true;
+		this.ready = false;
+		this.initializationFailure = null;
 		try {
 			if(level.dimension().equals(Level.OVERWORLD)) {
 				OverworldRegistries.set(registries);
@@ -155,6 +161,10 @@ class MixinRandomState {
 			// are in its noise router, and without a context they gave a sea over a flat floor everywhere. Not in a world with a
 			// preset saved before: what was explored of such a dimension stays as it is
 			this.initialize(registries, level);
+		} catch (RuntimeException | Error failure) {
+			this.initializationFailure = failure;
+			this.clearGeneratorContext();
+			throw failure;
 		} finally {
 			this.ready = true;
 		}
@@ -188,6 +198,10 @@ class MixinRandomState {
 			RTFCommon.LOGGER.info("[RTF] a ReTerraForged random state made outside a ChunkMap (another mod's generator) takes the overworld's preset");
 			try {
 				this.initialize(registries, null);
+			} catch (RuntimeException | Error failure) {
+				this.initializationFailure = failure;
+				this.clearGeneratorContext();
+				throw failure;
 			} finally {
 				this.ready = true;
 			}
@@ -196,7 +210,6 @@ class MixinRandomState {
 	}
 
 	private void initialize(RegistryAccess registries, @Nullable ServerLevel level) {
-		// 只在主世界应用RTF地形
 		RegistryLookup<Preset> presets = registries.lookupOrThrow(RTFRegistries.PRESET);
 		RegistryLookup<Noise> noises = registries.lookupOrThrow(RTFRegistries.NOISE);
 		RegistryLookup<DensityFunction> functions = registries.lookupOrThrow(Registries.DENSITY_FUNCTION);
@@ -253,6 +266,16 @@ class MixinRandomState {
 		// without it the chunk had no ReTerraForged terrain at all
 		if(context == null && !this.ready && this.hasContext) {
 			context = this.lazyContext();
+		}
+		return this.checkedContext(context);
+	}
+
+	@Unique
+	@Nullable
+	private GeneratorContext checkedContext(@Nullable GeneratorContext context) {
+		Throwable failure = this.initializationFailure;
+		if (failure != null) {
+			throw new IllegalStateException("ReTerraForged could not initialize this world's terrain generator", failure);
 		}
 		return context;
 	}

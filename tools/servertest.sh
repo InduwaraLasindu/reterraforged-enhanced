@@ -322,7 +322,11 @@ for loader in $LOADERS; do
         echo "rtf fingerprint" >> "$dir/console.in"
         wait_for "$dir/console.log" 'RTF fingerprint\]' 1200 && cp "$dir/rtf-fingerprint.txt" "run/fingerprint-$loader.txt" 2>/dev/null
         grep -o 'RTF fingerprint\].*' "$dir/console.log" | tail -1 | sed 's/^/  /'
-        [ -z "$FINGERPRINT_REF" ] || fingerprint=$($PY tools/comparefingerprint.py "$FINGERPRINT_REF" "run/fingerprint-$loader.txt")
+        fingerprint_file="run/fingerprint-$loader.txt"
+        if ! fingerprint=$("$PY" tools/comparefingerprint.py "${FINGERPRINT_REF:-$fingerprint_file}" "$fingerprint_file"); then
+            FAILS=$((FAILS+1))
+            printf '%s\n' "$fingerprint"
+        fi
     fi
     # SURFACEMAPS="<biome> ...": "rtf surfacemap <biome> 12" for each (the ground and the trees seen from above where the
     # biome is), the maps and their block counts copied to run/surfacemap-<loader>/
@@ -429,6 +433,9 @@ for loader in $LOADERS; do
     rm -f "$dir/rtf-heights.txt" "run/heights-$loader.txt"
     echo "rtf heights" >> "$dir/console.in"
     wait_for "$dir/console.log" 'RTF heights\]' 300 && cp "$dir/rtf-heights.txt" "run/heights-$loader.txt" 2>/dev/null
+    if ! "$PY" tools/compareheights.py "run/heights-$loader.txt" "run/heights-$loader.txt" all; then
+        FAILS=$((FAILS+1))
+    fi
     # WEATHER=1: how much of the land snows instead of raining because of its height (RTFWorldChecks.weather)
     if [ -n "$WEATHER" ]; then
         echo "rtf weather" >> "$dir/console.in"
@@ -494,14 +501,19 @@ for loader in $LOADERS; do
     [ -n "$EXTREMES" ] && echo "  ${extremes:-RTF extremes] no result}"
     # HEIGHTS_REF=<file> [HEIGHTS_MODE=heights|ground|all]: the same shape as another run (a world without other mods,
     # another version of the mod)
+    legacy_setup=$legacy
     if [ -n "$LEGACY" ] && [[ "$legacy" == PASS ]]; then
-        legacy=$($PY tools/compareheights.py "run/heights-legacy-$loader.txt" "run/heights-$loader.txt" ground)
+        if ! legacy=$("$PY" tools/compareheights.py "run/heights-legacy-$loader.txt" "run/heights-$loader.txt" ground); then
+            FAILS=$((FAILS+1))
+        fi
         echo "  a world of $LEGACY opened with this build, against a new one: $legacy"
     fi
     [ -z "$FINGERPRINT_REF" ] || echo "  generation against $FINGERPRINT_REF: $fingerprint"
     shape=PASS
     if [ -n "$HEIGHTS_REF" ]; then
-        shape=$($PY tools/compareheights.py "$HEIGHTS_REF" "run/heights-$loader.txt" "${HEIGHTS_MODE:-heights}")
+        if ! shape=$("$PY" tools/compareheights.py "$HEIGHTS_REF" "run/heights-$loader.txt" "${HEIGHTS_MODE:-heights}"); then
+            FAILS=$((FAILS+1))
+        fi
         echo "  world shape against $HEIGHTS_REF: $shape"
     fi
     grep -E '/ERROR\]|Exception' "$dir/console.log" | grep -vE "$noise" | sed 's/^\[[0-9:]*\] //' | cut -c1-160 | sort | uniq -c | sort -rn | head -8
@@ -531,13 +543,14 @@ print("PASS" if not bad else "FAIL " + ", ".join(bad))' "$ref" "$got")
         echo "  biomes of other mods: $biomemods (tables: $dir/rtf-biomemods-*.txt)"
     fi
     # LEGACY: the self test judges the old preset (no bee nest tree before 0.0.12, forge: biome modifiers before 0.0.10), only the ground is compared
-    [[ ( -n "$LEGACY" || -n "$SKIP_SELFTEST" || "$line" == *"PASS all"* ) && "$errors" == 0 && "$structures" == *"PASS"* && "$biomemods" == PASS && "$extremes" == *PASS* && "$shape" == PASS* && "$legacy" == PASS* && "$fingerprint" == PASS* ]] || FAILS=$((FAILS+1))
+    [[ ( -n "$LEGACY" || -n "$SKIP_SELFTEST" || "$line" == *"PASS all"* ) && "$errors" == 0 && "$structures" == *"PASS"* && "$biomemods" == PASS && "$extremes" == *PASS* && "$legacy_setup" == PASS ]] || FAILS=$((FAILS+1))
 done
 # both loaders on the same seed and preset: the same world (heights, ground and biomes)
-if [[ " $LOADERS " == *" neoforge "* && " $LOADERS " == *" fabric "* && -f run/heights-neoforge.txt && -f run/heights-fabric.txt ]]; then
-    parity=$($PY tools/compareheights.py run/heights-neoforge.txt run/heights-fabric.txt all)
+if [[ " $LOADERS " == *" neoforge "* && " $LOADERS " == *" fabric "* ]]; then
+    if ! parity=$("$PY" tools/compareheights.py run/heights-neoforge.txt run/heights-fabric.txt all); then
+        FAILS=$((FAILS+1))
+    fi
     echo "NeoForge and Fabric: $parity"
-    [[ "$parity" == PASS* ]] || FAILS=$((FAILS+1))
 fi
 echo; [ $FAILS = 0 ] && echo "ALL PASS" || { echo "$FAILS FAILED"; exit 1; }
 exit 0
