@@ -80,6 +80,9 @@ class MixinRandomState {
 	// that came while another one built the context got none, and its chunks were made with a height of 0 (a sea)
 	@Unique
 	private volatile boolean ready;
+	@Unique
+	@Nullable
+	private volatile Throwable initializationFailure;
 
 	// 26.3: density functions are compiled with this context; the mod's functions reach this RandomState through it
 	@ModifyArg(
@@ -97,6 +100,8 @@ class MixinRandomState {
 	public synchronized void reterraforged$RTFRandomState$initialize(ServerLevel level) {
 		RegistryAccess registries = level.registryAccess();
 		this.initialized = true;
+		this.ready = false;
+		this.initializationFailure = null;
 		try {
 			boolean cells;
 			if(level.dimension().equals(Level.OVERWORLD)) {
@@ -117,6 +122,10 @@ class MixinRandomState {
 			// are in its noise router, and without a context they gave a sea over a flat floor everywhere. Not in a world with a
 			// preset saved before: what was explored of such a dimension stays as it is
 			this.initialize(registries, level, cells);
+		} catch (RuntimeException | Error failure) {
+			this.initializationFailure = failure;
+			this.clearGeneratorContext();
+			throw failure;
 		} finally {
 			this.ready = true;
 		}
@@ -151,6 +160,10 @@ class MixinRandomState {
 			try {
 				// by its own router too: a random state of another dimension's noise settings has nothing of the preset
 				this.initialize(registries, null, this.usesCellSamplers(registries, false));
+			} catch (RuntimeException | Error failure) {
+				this.initializationFailure = failure;
+				this.clearGeneratorContext();
+				throw failure;
 			} finally {
 				this.ready = true;
 			}
@@ -163,7 +176,6 @@ class MixinRandomState {
 
 	@Unique
 	private void initialize(RegistryAccess registries, @Nullable ServerLevel level, boolean cells) {
-		// 只在主世界应用RTF地形
 		RegistryLookup<Preset> presets = registries.lookupOrThrow(RTFRegistries.PRESET);
 		RegistryLookup<Noise> noises = registries.lookupOrThrow(RTFRegistries.NOISE);
 
@@ -244,11 +256,14 @@ class MixinRandomState {
 
 	@Nullable
 	public GeneratorContext reterraforged$RTFRandomState$generatorContext() {
-		GeneratorContext context = this.generatorContext;
-		if(context == null && !this.ready) {
-			context = this.lazyContext();
+		if (!this.ready) {
+			this.lazyContext();
 		}
-		return context;
+		Throwable failure = this.initializationFailure;
+		if (failure != null) {
+			throw new IllegalStateException("ReTerraForged could not initialize this world's terrain generator", failure);
+		}
+		return this.generatorContext;
 	}
 
 	@Nullable
