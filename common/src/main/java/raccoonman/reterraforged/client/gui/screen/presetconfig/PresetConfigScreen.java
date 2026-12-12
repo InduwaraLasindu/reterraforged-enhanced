@@ -163,7 +163,7 @@ public class PresetConfigScreen extends LinkedPageScreen {
 	// off the render thread (it froze the screen): what it reads is taken here, a copy of the preset that stays as it was
 	// while the player edits on. done gets the error, or null, on the render thread
 	public void exportAsDatapack(Path outputPath, PresetEntry presetEntry, Consumer<Exception> done) {
-		Preset preset = presetEntry.getPreset().copy();
+		Preset preset = this.current(presetEntry).copy();
 		String name = presetEntry.getName().getString();
 		RegistryAccess registries = this.getSettings().worldgenLoadContext();
 		this.exports.submit(() -> {

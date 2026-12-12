@@ -41,6 +41,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Test terrain evidence validation
+        run: python3 -m unittest discover -s tools/tests -p test_terrain_evidence.py
+
       # java_version from gradle.properties (21 for 1.21.x, 25 for 26.x); org.gradle.java.home points at a JDK on
       # the dev Mac and does not exist here
       - name: Prepare gradle.properties
@@ -63,10 +66,32 @@ jobs:
       # v5, not v6: v6's caching is a proprietary component under Gradle's own terms of use
       - uses: gradle/actions/setup-gradle@v5
 
-      # a second try when the first fails: a download from a Maven repository dropped now and then ("Got socket
-      # exception during request", maven.fabricmc.net, 2026-10-23)
       - name: Build
-        run: chmod +x gradlew && { ./gradlew build --console=plain || { echo "build failed, trying again"; sleep 30; ./gradlew build --console=plain; }; }
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          if ./gradlew build --console=plain 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          if grep -Fq 'repo.maven.apache.org/maven2' "$log" && grep -Fq 'status code 429' "$log"; then
+            echo 'Maven Central rate limited the runner. Retrying at its other official endpoint.'
+            if ./gradlew build --console=plain --init-script tools/playtest-central.init.gradle 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if grep -Fq 'repo1.maven.org/maven2' "$log" && grep -Fq 'status code 429' "$log"; then
+              echo 'Both Maven Central endpoints rate limited the runner. Retrying at the Google Cloud mirror.'
+              ./gradlew build --console=plain --init-script tools/playtest-central.init.gradle -Drtf.googleMavenCentral=true
+            else
+              exit 1
+            fi
+          elif grep -Eiq 'status code (429|502|503)|connection reset|read timed out|remote host terminated|got socket exception during request' "$log"; then
+            sleep 30
+            ./gradlew build --console=plain
+          else
+            exit 1
+          fi
 
       # the preset screen's tables are generated: a slider changed without running the script is a limit nobody applies
       - name: Generated tables are up to date
@@ -294,9 +319,7 @@ jobs:
         run: |
           own=$(find shapes/server-${{ matrix.loader }}-new -name heights-${{ matrix.loader }}.txt | head -1)
           [ -n "$own" ] || { echo "server-test (${{ matrix.loader }}, new) uploaded no heights"; exit 1; }
-          r=$(python3 tools/compareheights.py "$own" run/heights-${{ matrix.loader }}.txt all)
-          echo "${{ matrix.from }} export against ${{ matrix.loader }}'s own: $r"
-          [[ "$r" == PASS* ]]
+          python3 tools/compareheights.py "$own" run/heights-${{ matrix.loader }}.txt all
 
       - name: Upload the world shape and logs
         if: ${{ !cancelled() }}
@@ -335,13 +358,9 @@ jobs:
       # the new worlds of both loaders: the same heights, ground and biomes
       - name: NeoForge and Fabric make the same world
         run: |
-          r=$(python3 tools/compareheights.py shapes/server-neoforge-new/heights-neoforge.txt shapes/server-fabric-new/heights-fabric.txt all)
-          echo "NeoForge and Fabric: $r"
-          [[ "$r" == PASS* ]]
+          python3 tools/compareheights.py shapes/server-neoforge-new/heights-neoforge.txt shapes/server-fabric-new/heights-fabric.txt all
 
       - name: Fabric makes the same world on its minimum versions
         if: ${{ !cancelled() }}
         run: |
-          r=$(python3 tools/compareheights.py shapes/server-fabric-new/heights-fabric.txt shapes/server-fabric-minimum/heights-fabric.txt all)
-          echo "Fabric newest and minimum: $r"
-          [[ "$r" == PASS* ]]
+          python3 tools/compareheights.py shapes/server-fabric-new/heights-fabric.txt shapes/server-fabric-minimum/heights-fabric.txt all
