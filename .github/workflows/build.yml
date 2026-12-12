@@ -66,10 +66,24 @@ jobs:
       # v5, not v6: v6's caching is a proprietary component under Gradle's own terms of use
       - uses: gradle/actions/setup-gradle@v5
 
-      # a second try when the first fails: a download from a Maven repository dropped now and then ("Got socket
-      # exception during request", maven.fabricmc.net, 2026-10-23)
       - name: Build
-        run: chmod +x gradlew && { ./gradlew build --console=plain || { echo "build failed, trying again"; sleep 30; ./gradlew build --console=plain; }; }
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          log=$(mktemp)
+          trap 'rm -f "$log"' EXIT
+          if ./gradlew build --console=plain 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          if grep -Fq 'repo.maven.apache.org/maven2' "$log" && grep -Fq 'status code 429' "$log"; then
+            echo 'Maven Central rate limited the runner. Retrying at its other official endpoint.'
+            ./gradlew build --console=plain --init-script tools/playtest-central.init.gradle
+          elif grep -Eiq 'status code (429|502|503)|connection reset|read timed out|remote host terminated|got socket exception during request' "$log"; then
+            sleep 30
+            ./gradlew build --console=plain
+          else
+            exit 1
+          fi
 
       # the preset screen's tables are generated: a slider changed without running the script is a limit nobody applies
       - name: Generated tables are up to date
