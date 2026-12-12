@@ -38,6 +38,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.nbt.*;
 import net.minecraft.world.level.LevelAccessor;
@@ -61,6 +62,9 @@ public class FeatureTemplate {
     public static final PasteType CHECKED = FeatureTemplate::getCheckedPaste;
     public static final PasteType UNCHECKED = FeatureTemplate::getUnCheckedPaste;
 
+    // The largest shipped template is about 25 KiB uncompressed. Budget for large custom templates and NBT's
+    // in-memory representation while putting a finite bound on resource-pack input.
+    private static final long TEMPLATE_NBT_BUDGET = 16L * 1024 * 1024;
     private static final int PASTE_FLAG = 3 | 16;
     private static final Direction[] directions = Direction.values();
     private static final ThreadLocal<PasteBuffer> PASTE_BUFFER = ThreadLocal.withInitial(PasteBuffer::new);
@@ -333,15 +337,15 @@ public class FeatureTemplate {
 
     public static Optional<FeatureTemplate> load(InputStream data) {
         try {
-            CompoundTag root = NbtIo.readCompressed(data, NbtAccounter.unlimitedHeap());
-            if (!root.contains("palette") || !root.contains("blocks")) {
-                return Optional.empty();
+            CompoundTag root = NbtIo.readCompressed(data, NbtAccounter.create(TEMPLATE_NBT_BUDGET));
+            if (!(root.get("palette") instanceof ListTag paletteTag) || !(root.get("blocks") instanceof ListTag blocksTag)) {
+                throw new IOException("Expected palette and blocks lists in a feature template");
             }
-            BlockState[] palette = readPalette(root.getListOrEmpty("palette"));
-            BlockInfo[] blockInfos = readBlocks(root.getListOrEmpty("blocks"), palette);
+            BlockState[] palette = readPalette(paletteTag);
+            BlockInfo[] blockInfos = readBlocks(blocksTag, palette);
             List<BlockInfo> blocks = relativize(blockInfos);
             return Optional.of(new FeatureTemplate(blocks));
-        } catch (IOException e) {
+        } catch (IOException | NbtAccounterException e) {
             RTFCommon.LOGGER.error("Could not read a feature template", e);
             return Optional.empty();
         }
@@ -361,24 +365,40 @@ public class FeatureTemplate {
         return renamed;
     }
 
-    private static BlockState[] readPalette(ListTag list) {
+    private static BlockState[] readPalette(ListTag list) throws IOException {
         BlockState[] palette = new BlockState[list.size()];
         for (int i = 0; i < list.size(); i++) {
-            try {
-                palette[i] = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, renamedKeys(list.getCompoundOrEmpty(i)));
-            } catch (Throwable t) {
-                palette[i] = Blocks.AIR.defaultBlockState();
+            if (!(list.get(i) instanceof CompoundTag compound)) {
+                throw new IOException("Expected a block state compound at palette index " + i);
             }
+            CompoundTag state = renamedKeys(compound);
+            String name = state.getStringOr("id", "");
+            if (name.isEmpty() || Identifier.tryParse(name) == null) {
+                throw new IOException("Invalid block identifier at palette index " + i);
+            }
+            // Minecraft's existing fallback for valid identifiers belonging to absent mods is preserved.
+            palette[i] = NbtUtils.readBlockState(BuiltInRegistries.BLOCK, state);
         }
         return palette;
     }
 
-    private static BlockInfo[] readBlocks(ListTag list, BlockState[] palette) {
+    private static BlockInfo[] readBlocks(ListTag list, BlockState[] palette) throws IOException {
         BlockInfo[] blocks = new BlockInfo[list.size()];
         for (int i = 0; i < list.size(); i++) {
-            CompoundTag compound = list.getCompoundOrEmpty(i);
-            BlockState state = palette[compound.getIntOr("state", 0)];
-            BlockPos pos = readPos(compound.getListOrEmpty("pos"));
+            if (!(list.get(i) instanceof CompoundTag compound)) {
+                throw new IOException("Expected a block compound at index " + i);
+            }
+            int stateIndex = compound.getIntOr("state", -1);
+            if (stateIndex < 0 || stateIndex >= palette.length) {
+                throw new IOException("Invalid palette index " + stateIndex + " for block " + i);
+            }
+            ListTag position = compound.getListOrEmpty("pos");
+            if (position.size() != 3 || !(position.get(0) instanceof NumericTag)
+                    || !(position.get(1) instanceof NumericTag) || !(position.get(2) instanceof NumericTag)) {
+                throw new IOException("Invalid position for block " + i);
+            }
+            BlockState state = palette[stateIndex];
+            BlockPos pos = readPos(position);
             blocks[i] = new BlockInfo(pos, state);
         }
         return blocks;

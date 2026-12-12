@@ -44,7 +44,11 @@ public class NoiseUtil {
     }
     
     public static double map(double value, double from, double to, double min, double max) {
-    	double alpha = (value - min) / (max - min);
+        double range = max - min;
+        if (range == 0.0D) {
+            return value >= max ? to : from;
+        }
+        double alpha = (value - min) / range;
         return from + alpha * (to - from);
     }
     
