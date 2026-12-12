@@ -296,9 +296,7 @@ jobs:
         run: |
           own=$(find shapes/server-${{ matrix.loader }}-new -name heights-${{ matrix.loader }}.txt | head -1)
           [ -n "$own" ] || { echo "server-test (${{ matrix.loader }}, new) uploaded no heights"; exit 1; }
-          r=$(python3 tools/compareheights.py "$own" run/heights-${{ matrix.loader }}.txt all)
-          echo "${{ matrix.from }} export against ${{ matrix.loader }}'s own: $r"
-          [[ "$r" == PASS* ]]
+          python3 tools/compareheights.py "$own" run/heights-${{ matrix.loader }}.txt all
 
       - name: Upload the world shape and logs
         if: ${{ !cancelled() }}
@@ -337,13 +335,9 @@ jobs:
       # the new worlds of both loaders: the same heights, ground and biomes
       - name: NeoForge and Fabric make the same world
         run: |
-          r=$(python3 tools/compareheights.py shapes/server-neoforge-new/heights-neoforge.txt shapes/server-fabric-new/heights-fabric.txt all)
-          echo "NeoForge and Fabric: $r"
-          [[ "$r" == PASS* ]]
+          python3 tools/compareheights.py shapes/server-neoforge-new/heights-neoforge.txt shapes/server-fabric-new/heights-fabric.txt all
 
       - name: Fabric makes the same world on its minimum versions
         if: ${{ !cancelled() }}
         run: |
-          r=$(python3 tools/compareheights.py shapes/server-fabric-new/heights-fabric.txt shapes/server-fabric-minimum/heights-fabric.txt all)
-          echo "Fabric newest and minimum: $r"
-          [[ "$r" == PASS* ]]
+          python3 tools/compareheights.py shapes/server-fabric-new/heights-fabric.txt shapes/server-fabric-minimum/heights-fabric.txt all
