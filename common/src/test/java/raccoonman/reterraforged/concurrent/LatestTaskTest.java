@@ -15,6 +15,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.RejectedExecutionException;
 
 import org.junit.jupiter.api.Test;
 
@@ -93,9 +94,9 @@ class LatestTaskTest {
 		}
 		runAll(this.worker);
 		runAll(this.render);
-		// r0 had run (its result is thrown away), the others were superseded before they started
+		// r0 and r2 ran before the latest request, but their callbacks had not begun.
 		assertEquals(List.of("r4"), this.done);
-		assertEquals(List.of("r0"), this.discarded);
+		assertEquals(List.of("r0", "r2"), this.discarded);
 		assertFalse(this.task.isBusy());
 	}
 
@@ -144,6 +145,53 @@ class LatestTaskTest {
 		runAll(this.worker);
 		runAll(this.render);
 		assertEquals(List.of("b"), this.done);
+	}
+
+	@Test
+	void pendingRequestsCoalesce() {
+		for (int i = 0; i < 1000; i++) {
+			this.submit("r" + i);
+		}
+		assertEquals(1, this.worker.size());
+		runAll(this.worker);
+		runAll(this.render);
+		assertEquals(List.of("r999"), this.done);
+		assertTrue(this.discarded.isEmpty());
+	}
+
+	@Test
+	void stackOverflowSettlesWithAnError() {
+		this.task.submit(() -> {
+			throw new StackOverflowError("mod recursion");
+		}, this.discarded::add, (value, error) -> this.errors.add(error));
+		runAll(this.worker);
+		runAll(this.render);
+		assertEquals(1, this.errors.size());
+		assertInstanceOf(StackOverflowError.class, this.errors.getFirst().getCause());
+		assertFalse(this.task.isBusy());
+	}
+
+	@Test
+	void rejectedWorkerDeliversAnError() {
+		LatestTask<String> task = new LatestTask<>(command -> {
+			throw new RejectedExecutionException();
+		}, this.render::add);
+		task.submit(() -> "never", this.discarded::add, (value, error) -> this.errors.add(error));
+		runAll(this.render);
+		assertEquals(1, this.errors.size());
+		assertInstanceOf(RejectedExecutionException.class, this.errors.getFirst());
+		assertFalse(task.isBusy());
+	}
+
+	@Test
+	void rejectedCallbackDiscardsTheResult() {
+		LatestTask<String> task = new LatestTask<>(Runnable::run, command -> {
+			throw new RejectedExecutionException();
+		});
+		task.submit(() -> "unused", this.discarded::add, (value, error) -> this.done.add(value));
+		assertEquals(List.of("unused"), this.discarded);
+		assertEquals(List.of(), this.done);
+		assertFalse(task.isBusy());
 	}
 
 	// the shared worker thread: tasks of two screens one after another, never at once
