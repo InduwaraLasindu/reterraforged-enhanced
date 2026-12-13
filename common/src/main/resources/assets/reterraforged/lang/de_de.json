@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "Erstellen",
   "reterraforged.gui.button.create.tooltip.fail": "Preset konnte nicht erstellt werden",
   "reterraforged.gui.button.customBiomeFeatures": "Eigene Biom-Features",
+  "reterraforged.gui.button.enhancedTreeLibrary": "Erweiterte Baumbibliothek",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "Mehr Baumformen in unterstützten Oberweltbiomen. Gilt für neu erzeugte Chunks.",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "Eigene Biom-Features statt der Vanilla-Features verwenden (z. B. Bäume)",
   "reterraforged.gui.button.delete": "Löschen",
   "reterraforged.gui.button.delete.tooltip.fail": "Preset konnte nicht gelöscht werden",

@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "Créer",
   "reterraforged.gui.button.create.tooltip.fail": "Impossible de créer le preset",
   "reterraforged.gui.button.customBiomeFeatures": "Éléments de biome personnalisés",
+  "reterraforged.gui.button.enhancedTreeLibrary": "Bibliothèque d’arbres améliorée",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "Utilise davantage de formes d’arbres dans les biomes compatibles du monde principal. S’applique aux nouveaux tronçons.",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "Utiliser des éléments de biome personnalisés à la place de ceux du jeu de base (comme les arbres)",
   "reterraforged.gui.button.delete": "Supprimer",
   "reterraforged.gui.button.delete.tooltip.fail": "Impossible de supprimer le preset",
