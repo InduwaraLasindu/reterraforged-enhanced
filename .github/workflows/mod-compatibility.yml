@@ -2,7 +2,7 @@ name: Mod compatibility
 
 on:
   push:
-    branches: ['enhanced/compatibility-batch-*']
+    branches: ['enhanced/compatibility-batch-*', 'enhanced/compatibility-repairs-*']
   workflow_dispatch:
 
 permissions:
@@ -46,6 +46,8 @@ jobs:
           distribution: temurin
           java-version: ${{ needs.plan.outputs.java }}
       - uses: gradle/actions/setup-gradle@v5
+      - name: Check compatibility runner
+        run: python3 -m unittest discover -s tools/compatibility
       - name: Build and unit tests
         run: |
           sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
@@ -91,5 +93,6 @@ jobs:
             run/heights-*.txt
             run/server-*/compatibility-mods.json
             run/server-*/*.log
+            run/server-*/crash-reports/*.txt
             run/server-*/rtf-*.txt
           if-no-files-found: warn
