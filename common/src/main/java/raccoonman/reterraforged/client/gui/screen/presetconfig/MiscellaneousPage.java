@@ -30,6 +30,7 @@ public class MiscellaneousPage extends PresetEditorPage {
 	private Slider snowLinePeakDepth;
 	private Slider snowLineDepthRange;
 	private CycleButton<Boolean> customBiomeFeatures;
+	private CycleButton<Boolean> enhancedTreeLibrary;
 	private Slider grassDensity;
 	private Slider treeDensity;
 	private Slider plantDensity;
@@ -122,6 +123,9 @@ public class MiscellaneousPage extends PresetEditorPage {
 		this.customBiomeFeatures = PresetWidgets.createToggle(miscellaneous.customBiomeFeatures, RTFTranslationKeys.GUI_BUTTON_CUSTOM_BIOME_FEATURES, (button, value) -> {
 			miscellaneous.customBiomeFeatures = value;
 		});
+		this.enhancedTreeLibrary = PresetWidgets.createToggle(miscellaneous.enhancedTreeLibrary, RTFTranslationKeys.GUI_BUTTON_ENHANCED_TREE_LIBRARY, (button, value) -> {
+			miscellaneous.enhancedTreeLibrary = value;
+		});
 		this.grassDensity = PresetWidgets.createFloatSlider(miscellaneous.grassDensity, 0.0F, MiscellaneousSettings.MAX_GRASS_DENSITY, RTFTranslationKeys.GUI_SLIDER_GRASS_DENSITY, (slider, value) -> {
 			miscellaneous.grassDensity = (float) slider.scaleValue(value);
 			return value;
@@ -170,6 +174,7 @@ public class MiscellaneousPage extends PresetEditorPage {
 		this.left.addWidget(this.snowLinePeakDepth);
 		this.left.addWidget(this.snowLineDepthRange);
 		this.left.addWidget(this.customBiomeFeatures);
+		this.left.addWidget(this.enhancedTreeLibrary);
 		this.left.addWidget(this.grassDensity);
 		this.left.addWidget(this.treeDensity);
 		this.left.addWidget(this.plantDensity);
