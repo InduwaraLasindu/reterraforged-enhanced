@@ -334,6 +334,8 @@
   "reterraforged.gui.slider.lowlandSwamps.tooltip": "Wet, not cold, flat land up to this many blocks above the sea gets the climate of swamps, as vanilla's flat lowlands do, so swamps (and the biome mods' swamps) can be wide enough for big swamp structures. Off (as in ReTerraForged 0.0.6): only the wetlands along the rivers are swamps.",
   "reterraforged.gui.slider.swampMaxHeight": "Highest Swamps",
   "reterraforged.gui.slider.swampMaxHeight.tooltip": "A swamp biome more than this many blocks above the sea is replaced by the biome a rougher place there would have. Biome mods such as Terralith put their swamps on hills in ReTerraForged worlds. Off: no limit.",
+  "reterraforged.gui.slider.terraBlenderRegionWeight": "TerraBlender Region Weight",
+  "reterraforged.gui.slider.terraBlenderRegionWeight.tooltip": "Changes the relative weight of modded TerraBlender regions at the Overworld surface. 100% uses their normal weights. Per-region preset overrides take priority. Check the result in a new world.",
   "reterraforged.gui.slider.swampBasins": "Swamp Basins",
   "reterraforged.gui.slider.swampBasins.tooltip": "This percent of the terrain regions with a wet, not cold climate become flat land just above the sea, one big swamp each: room for big swamp structures. Changes the terrain. Off: no such regions.",
   "reterraforged.gui.slider.gorgeChance": "Gorge Chance",

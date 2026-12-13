@@ -6,11 +6,15 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.DataGenerator.PackGenerator;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.metadata.PackMetadataGenerator;
+import net.minecraft.data.tags.TagsProvider;
 import net.minecraft.network.chat.Component;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import raccoonman.reterraforged.client.data.RTFTranslationKeys;
 import raccoonman.reterraforged.data.worldgen.preset.settings.Preset;
 import raccoonman.reterraforged.data.worldgen.tags.RTFBlockTagsProvider;
@@ -33,6 +37,18 @@ public class Datapacks {
 		packGenerator.addProvider((output) -> {
 			return new RTFBlockTagsProvider(preset, output, lookup);
 		});
+		if(!preset.climate().biomeTagImports.isEmpty()) {
+			packGenerator.addProvider(output -> new TagsProvider<Biome>(output, Registries.BIOME, lookup) {
+				@Override
+				protected void addTags(HolderLookup.Provider registries) {
+					preset.climate().biomeTagImports.forEach((target, sources) -> {
+						var additions = this.tag(TagKey.create(Registries.BIOME, target));
+						sources.stream().distinct().filter(source -> !source.equals(target)).forEach(
+							source -> additions.addOptionalTag(TagKey.create(Registries.BIOME, source)));
+					});
+				}
+			});
+		}
 		packGenerator.addProvider((output) -> {
 			return PackMetadataGenerator.forFeaturePack(output, Component.translatable(RTFTranslationKeys.PRESET_METADATA_DESCRIPTION));
 		});

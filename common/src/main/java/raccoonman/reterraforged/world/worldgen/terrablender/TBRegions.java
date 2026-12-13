@@ -6,6 +6,9 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.biome.Biome;
+import raccoonman.reterraforged.data.worldgen.preset.settings.Preset;
+import raccoonman.reterraforged.data.worldgen.preset.settings.TerraBlenderSettings;
+import raccoonman.reterraforged.registries.RTFRegistries;
 import terrablender.api.Region;
 import terrablender.api.RegionType;
 import terrablender.api.Regions;
@@ -37,11 +40,16 @@ public final class TBRegions {
 		}
 		Registry<Biome> biomes = registryAccess.lookupOrThrow(Registries.BIOME);
 		List<Region> regions = Regions.get(regionType);
+		TerraBlenderSettings settings = regionType == RegionType.OVERWORLD
+			? registryAccess.lookup(RTFRegistries.PRESET).flatMap(registry -> registry.get(Preset.KEY))
+				.map(preset -> preset.value().climate().terraBlender).orElse(TerraBlenderSettings.DEFAULT)
+			: TerraBlenderSettings.DEFAULT;
 		float[] weights = new float[count];
 		for(Region region : regions) {
 			int index = Regions.getIndex(regionType, region.getName());
 			if(index >= 0 && index < count && region.getType() == regionType && (index == 0 || hasBiomes(region, biomes))) {
-				weights[index] = Math.max(0, region.getWeight());
+				int percent = index == 0 ? TerraBlenderSettings.DEFAULT_WEIGHT_PERCENT : settings.weightPercent(region.getName());
+				weights[index] = Math.max(0, region.getWeight()) * (percent / 100.0F);
 			}
 		}
 		float total = 0.0F;

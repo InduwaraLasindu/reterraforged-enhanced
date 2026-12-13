@@ -11,6 +11,8 @@ import raccoonman.reterraforged.client.gui.widget.Slider;
 import raccoonman.reterraforged.client.gui.widget.ValueButton;
 import raccoonman.reterraforged.data.worldgen.preset.settings.ClimateSettings;
 import raccoonman.reterraforged.data.worldgen.preset.settings.Preset;
+import raccoonman.reterraforged.data.worldgen.preset.settings.TerraBlenderSettings;
+import raccoonman.reterraforged.platform.ModLoaderUtil;
 
 class ClimateSettingsPage extends PresetEditorPage {
 	private ValueButton<Integer> temperatureSeedOffset;
@@ -213,6 +215,14 @@ class ClimateSettingsPage extends PresetEditorPage {
 			return value;
 		});
 		this.left.addWidget(this.swampBasins);
+
+		if(ModLoaderUtil.isLoaded("terrablender")) {
+			this.left.addWidget(PresetWidgets.createIntSlider(climate.terraBlender.moddedRegionWeightPercent(), 0,
+				TerraBlenderSettings.MAX_WEIGHT_PERCENT, RTFTranslationKeys.GUI_SLIDER_TERRABLENDER_REGION_WEIGHT, (slider, value) -> {
+					climate.setTerraBlenderRegionWeightPercent((int) slider.scaleValue(value));
+					return value;
+				}));
+		}
 
 		this.left.addWidget(PresetWidgets.createLabel(RTFTranslationKeys.GUI_LABEL_BIOME_SHAPE));
 		this.left.addWidget(this.biomeSize);

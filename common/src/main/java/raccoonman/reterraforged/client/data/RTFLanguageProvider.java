@@ -220,6 +220,8 @@ public final class RTFLanguageProvider {
 			this.add(RTFTranslationKeys.GUI_SLIDER_SWAMP_MAX_HEIGHT, "Highest Swamps");
 			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_SLIDER_SWAMP_MAX_HEIGHT), "A swamp biome more than this many blocks above the sea is replaced by the biome a rougher place there would have. Biome mods such as Terralith put their swamps on hills in ReTerraForged worlds. Off: no limit.");
 			this.add(RTFTranslationKeys.GUI_SLIDER_SWAMP_BASINS, "Swamp Basins");
+			this.add(RTFTranslationKeys.GUI_SLIDER_TERRABLENDER_REGION_WEIGHT, "TerraBlender Region Weight");
+			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_SLIDER_TERRABLENDER_REGION_WEIGHT), "Changes the relative weight of modded TerraBlender regions at the Overworld surface. 100% uses their normal weights. Per-region preset overrides take priority. Check the result in a new world.");
 			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_SLIDER_SWAMP_BASINS), "This percent of the terrain regions with a wet, not cold climate become flat land just above the sea, one big swamp each: room for big swamp structures. Changes the terrain. Off: no such regions.");
 			this.add(RTFTranslationKeys.GUI_BUTTON_BRANCH_SIZE_FROM_MAIN, "Branch Size From Main River");
 			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_BUTTON_BRANCH_SIZE_FROM_MAIN), "On: branch rivers take the size of the river they branch from where they meet it, as in TerraForged; the branch river sliders above (except Fade) are not used. Off: branch rivers have the bed and bank sizes of these sliders.");

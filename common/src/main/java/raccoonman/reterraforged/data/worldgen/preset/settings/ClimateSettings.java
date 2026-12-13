@@ -1,16 +1,28 @@
 package raccoonman.reterraforged.data.worldgen.preset.settings;
 
+import java.util.List;
+import java.util.Map;
 import java.util.function.BiFunction;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
 import raccoonman.reterraforged.world.worldgen.noise.NoiseUtil;
 import raccoonman.reterraforged.world.worldgen.noise.module.Noise;
 import raccoonman.reterraforged.world.worldgen.noise.module.Noises;
 
 public class ClimateSettings {
+	private static final Codec<Identifier> BIOME_TAG_PATH = Identifier.CODEC.validate(id -> {
+		for(String part : id.getPath().split("/", -1)) {
+			if(part.isEmpty() || part.equals(".") || part.equals("..")) {
+				return DataResult.error(() -> "Invalid biome tag path: " + id);
+			}
+		}
+		return DataResult.success(id);
+	});
 	public static final int MAX_LOWLAND_SWAMPS = 16, MAX_SWAMP_HEIGHT = 64;
 	public static final Codec<ClimateSettings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 		RangeValue.CODEC.fieldOf("temperature").forGetter((o) -> o.temperature),
@@ -23,13 +35,17 @@ public class ClimateSettings {
 		Codec.INT.optionalFieldOf("lowlandSwamps", 0).forGetter((o) -> o.lowlandSwamps),
 		Codec.INT.optionalFieldOf("swampMaxHeight", 0).forGetter((o) -> o.swampMaxHeight),
 		// 0 (off) for presets saved before: their worlds keep their terrain
-		Codec.FLOAT.optionalFieldOf("swampBasins", 0.0F).forGetter((o) -> o.swampBasins)
-	).apply(instance, (temperature, moisture, biomeShape, biomeEdgeShape, warmRainforestOceans, lowlandSwamps, swampMaxHeight, swampBasins) -> {
+		Codec.FLOAT.optionalFieldOf("swampBasins", 0.0F).forGetter((o) -> o.swampBasins),
+		TerraBlenderSettings.CODEC.optionalFieldOf("terraBlender", TerraBlenderSettings.DEFAULT).forGetter((o) -> o.terraBlender),
+		Codec.unboundedMap(BIOME_TAG_PATH, BIOME_TAG_PATH.listOf()).optionalFieldOf("biomeTagImports", Map.of()).forGetter((o) -> o.biomeTagImports)
+	).apply(instance, (temperature, moisture, biomeShape, biomeEdgeShape, warmRainforestOceans, lowlandSwamps, swampMaxHeight, swampBasins, terraBlender, biomeTagImports) -> {
 		ClimateSettings settings = new ClimateSettings(temperature, moisture, biomeShape, biomeEdgeShape);
 		settings.warmRainforestOceans = warmRainforestOceans;
 		settings.lowlandSwamps = lowlandSwamps;
 		settings.swampMaxHeight = swampMaxHeight;
 		settings.swampBasins = swampBasins;
+		settings.terraBlender = terraBlender;
+		settings.biomeTagImports = biomeTagImports;
 		return settings;
 	}));
 	
@@ -51,6 +67,8 @@ public class ClimateSettings {
     // Swamp Basins: this share of the terrain regions with a wet, not cold climate at their center are flat land just
     // above the sea, one swamp each (SwampBasins); 0: off, no such regions, the terrain as without the setting
     public float swampBasins = 0.0F;
+    public TerraBlenderSettings terraBlender = TerraBlenderSettings.DEFAULT;
+    public Map<Identifier, List<Identifier>> biomeTagImports = Map.of();
     
     public ClimateSettings(RangeValue temperature, RangeValue moisture, BiomeShape biomeShape, BiomeNoise biomeEdgeShape) {
     	this.temperature = temperature;
@@ -59,12 +77,18 @@ public class ClimateSettings {
     	this.biomeEdgeShape = biomeEdgeShape;
     }
     
+	public void setTerraBlenderRegionWeightPercent(int percent) {
+		this.terraBlender = new TerraBlenderSettings(percent, this.terraBlender.regionWeightPercent());
+	}
+
     public ClimateSettings copy() {
     	ClimateSettings copy = new ClimateSettings(this.temperature.copy(), this.moisture.copy(), this.biomeShape.copy(), this.biomeEdgeShape.copy());
     	copy.warmRainforestOceans = this.warmRainforestOceans;
     	copy.lowlandSwamps = this.lowlandSwamps;
     	copy.swampMaxHeight = this.swampMaxHeight;
     	copy.swampBasins = this.swampBasins;
+		copy.terraBlender = this.terraBlender;
+		copy.biomeTagImports = Map.copyOf(this.biomeTagImports);
     	return copy;
     }
     
