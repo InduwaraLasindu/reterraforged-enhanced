@@ -21,6 +21,7 @@ from terrain_evidence import HEIGHTS, read_pair
 GAME = re.search(r"^minecraft_version=(\S+)", (ROOT / "gradle.properties").read_text(), re.M)[1]
 LOADERS = ("fabric", "neoforge")
 FABRIC_API = "P7dR8mSH"
+PROVIDER_PROBE_BIOMES = ("minecraft:warped_forest", "minecraft:crimson_forest")
 ECOLOGICS_ENTITIES = ("ecologics:coconut_crab", "ecologics:penguin", "ecologics:squirrel")
 STRUCTURE_TARGETS = {
     "dungeons-and-taverns": "nova_structures:firewatch_tower_forest",
@@ -59,6 +60,7 @@ def plan(batch):
                 "generated_structures": [
                     STRUCTURE_TARGETS[slug] for slug in slugs if projects[slug]["check"] == "built_structure"
                 ],
+                "biome_fixture": case.get("biome_fixture"),
             })
     return {"include": matrix}
 
@@ -210,6 +212,13 @@ def verify(case, run):
         for point, value in expected.items():
             if value != after[kind][point]:
                 raise ValueError(f"{kind} at {point} changed after reopening: {value} -> {after[kind][point]}")
+    if case.get("biome_fixture") == "provider-rules":
+        biome_ids = [biome for _, biome in before["base"].values()]
+        for biome in PROVIDER_PROBE_BIOMES:
+            count = biome_ids.count(biome)
+            if not count:
+                raise ValueError(f"No generated Overworld samples of provider fixture biome {biome}")
+            print(f"{biome}: {count} Overworld samples")
     console = (server / "console.log").read_text()
     if case["biomes"]:
         sample = (server / "rtf-biomemods-rtf.txt").read_text()
@@ -244,6 +253,7 @@ def run_case(case, jar):
         "MOD_JAR": str(Path(jar).resolve()) if jar else "",
         "COMPATIBILITY_CASE": str(casefile),
         "COMPATIBILITY_BIOMES": "1" if case["biomes"] else "",
+        "COMPATIBILITY_BIOME_RULES": "1" if case.get("biome_fixture") == "provider-rules" else "",
         "COMPATIBILITY_ENTITIES": " ".join(entity_checks(case)),
         "LOCATE": " ".join(case["structures"]),
         "COMPATIBILITY_STRUCTURES": " ".join(case.get("generated_structures", ())),

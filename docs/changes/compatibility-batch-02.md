@@ -19,6 +19,8 @@ the cache during a class load. The cached path still takes one lookup. Competing
 calculation using the same seed. The preset format and world generation choices stay the same. The dedicated-server
 self-test exercises a nested request for the same entry.
 
-The library coexistence profile samples Biomes O’ Plenty through TerraBlender with Biolith and Lithostitched loaded.
-That profile checks natural biome placement, server generation and reopening. Functional tests for individual
-Biolith placements and Lithostitched modifiers require separate fixtures.
+The 26.4 Fabric library profile samples Biomes O’ Plenty through TerraBlender and uses a test-only datapack to
+verify Biolith and Lithostitched placement separately. Biolith replaces plains with warped forest. Lithostitched
+replaces sparse jungle with crimson forest. Both changes must appear in the Enhanced Overworld and persist
+across a clean reopen. The two biome IDs are test markers absent from an ordinary Overworld. The 1.21.11
+library profile checks coexistence and natural Biomes O’ Plenty placement.

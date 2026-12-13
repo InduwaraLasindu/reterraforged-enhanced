@@ -12,6 +12,10 @@
   "combinations": [
     {"id": "towns-and-towers-cristellib", "projects": ["towns-and-towers", "cristellib", "cloth-config"]},
     {"id": "dungeons-and-taverns-biomes", "projects": ["dungeons-and-taverns", "biomes-o-plenty", "terrablender"]},
-    {"id": "biome-libraries", "projects": ["biomes-o-plenty", "terrablender", "biolith", "lithostitched"]}
+    {
+      "id": "biome-libraries",
+      "projects": ["biomes-o-plenty", "terrablender", "biolith", "lithostitched"],
+      "biome_fixture": "provider-rules"
+    }
   ]
 }

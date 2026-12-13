@@ -310,6 +310,9 @@ for loader in $LOADERS; do
     mkdir -p "$dir/world/datapacks"
     # NOPRESET=1: the second world without the preset (vanilla generation), as a reference
     [ -n "$NOPRESET" ] || cp "$dir/reterraforged-preset.zip" "$dir/world/datapacks/"
+    if [ -n "$COMPATIBILITY_BIOME_RULES" ]; then
+        cp -R tools/compatibility/fixtures/provider-rules "$dir/world/datapacks/" || exit 1
+    fi
     printf "${props}level-name=world\n" > "$dir/server.properties"
     start_server "$dir" console.log
     if ! wait_for "$dir/console.log" 'Done (' 600; then

@@ -1,0 +1,6 @@
+{
+  "type": "lithostitched:replace_fully",
+  "dimension": "minecraft:overworld",
+  "targets": ["minecraft:sparse_jungle"],
+  "replacement": "minecraft:crimson_forest"
+}

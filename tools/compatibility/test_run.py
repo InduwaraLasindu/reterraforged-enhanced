@@ -87,6 +87,18 @@ class CompatibilityEvidenceTest(unittest.TestCase):
         console.write_text("[RTF structure probe] PASS test:fixture at 0, 64, 0 with 3 pieces\n")
         verify(self.case, self.run)
 
+    def test_provider_fixture_requires_both_biome_replacements(self):
+        self.case["biome_fixture"] = "provider-rules"
+        samples = self.samples.replace("minecraft:plains", "minecraft:warped_forest", 1)
+        self.initial.write_text(samples)
+        self.reopened.write_text(samples)
+        with self.assertRaisesRegex(ValueError, "provider fixture biome minecraft:crimson_forest"):
+            verify(self.case, self.run)
+        samples = samples.replace("minecraft:plains", "minecraft:crimson_forest", 1)
+        self.initial.write_text(samples)
+        self.reopened.write_text(samples)
+        verify(self.case, self.run)
+
     def test_reopen_requires_clean_save(self):
         self.restart.write_text("Done (1s)\n")
         with self.assertRaisesRegex(ValueError, "reopen and save cleanly"):
