@@ -334,6 +334,8 @@
   "reterraforged.gui.slider.lowlandSwamps.tooltip": "해수면에서 이 블록 수 이내의 습하고 춥지 않은 평지가 바닐라의 평평한 저지대처럼 늪의 기후를 얻어, 늪(바이옴 모드의 늪도)이 큰 늪 구조물이 들어갈 만큼 넓어집니다. 끔(ReTerraForged 0.0.6과 같음): 강가의 습지만 늪이 됩니다.",
   "reterraforged.gui.slider.swampMaxHeight": "가장 높은 늪",
   "reterraforged.gui.slider.swampMaxHeight.tooltip": "해수면보다 이 블록 수 넘게 높은 늪 바이옴은 그곳이 더 험한 지형일 때의 바이옴으로 바뀝니다. Terralith 같은 바이옴 모드는 ReTerraForged 세계에서 늪을 언덕 위에 놓습니다. 끔: 제한 없음.",
+  "reterraforged.gui.slider.terraBlenderRegionWeight": "TerraBlender 지역 가중치",
+  "reterraforged.gui.slider.terraBlenderRegionWeight.tooltip": "오버월드 지표에서 모드 지역의 상대 가중치를 조정합니다. 100%는 기존 가중치를 사용합니다. 개별 지역 설정이 우선합니다. 새 월드에서 결과를 확인하세요.",
   "reterraforged.gui.slider.swampBasins": "늪 분지",
   "reterraforged.gui.slider.swampBasins.tooltip": "습하고 춥지 않은 기후의 지형 지역 중 이 비율이 해수면 바로 위의 평지가 되어, 각각 하나의 큰 늪이 됩니다. 큰 늪 구조물이 들어갈 자리가 생깁니다. 지형이 바뀝니다. 끔: 그런 지역이 없습니다.",
   "reterraforged.gui.slider.gorgeChance": "협곡 비율",

@@ -334,6 +334,8 @@
   "reterraforged.gui.slider.lowlandSwamps.tooltip": "Les terres plates humides et pas froides jusqu'à ce nombre de blocs au-dessus de la mer reçoivent le climat des marais, comme les plaines basses de vanilla, pour que les marais (et ceux des mods de biomes) soient assez larges pour les grandes structures de marais. Désactivé (comme dans ReTerraForged 0.0.6) : seules les zones humides le long des rivières sont des marais.",
   "reterraforged.gui.slider.swampMaxHeight": "Marais les plus hauts",
   "reterraforged.gui.slider.swampMaxHeight.tooltip": "Un biome de marais à plus de ce nombre de blocs au-dessus de la mer est remplacé par le biome qu'aurait un terrain plus accidenté à cet endroit. Les mods de biomes comme Terralith placent leurs marais sur des collines dans les mondes ReTerraForged. Désactivé : pas de limite.",
+  "reterraforged.gui.slider.terraBlenderRegionWeight": "Poids des régions TerraBlender",
+  "reterraforged.gui.slider.terraBlenderRegionWeight.tooltip": "Modifie le poids relatif des régions de mods à la surface du monde normal. À 100%, les poids d’origine sont utilisés. Les réglages par région sont prioritaires. Vérifiez le résultat dans un nouveau monde.",
   "reterraforged.gui.slider.swampBasins": "Bassins marécageux",
   "reterraforged.gui.slider.swampBasins.tooltip": "Ce pourcentage des régions de terrain au climat humide et non froid devient une terre plate juste au-dessus de la mer, chacune un grand marais : de la place pour les grandes structures de marais. Modifie le terrain. Désactivé : aucune de ces régions.",
   "reterraforged.gui.slider.gorgeChance": "Part de gorges",

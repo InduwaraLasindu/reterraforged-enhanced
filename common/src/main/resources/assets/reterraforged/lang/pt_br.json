@@ -334,6 +334,8 @@
   "reterraforged.gui.slider.lowlandSwamps.tooltip": "Terra plana, úmida e não fria até este número de blocos acima do mar recebe o clima dos pântanos, como as terras baixas do vanilla, para que os pântanos (e os dos mods de biomas) sejam largos o bastante para grandes estruturas de pântano. Desligado (como no ReTerraForged 0.0.6): só as áreas alagadas ao longo dos rios são pântanos.",
   "reterraforged.gui.slider.swampMaxHeight": "Pântanos mais altos",
   "reterraforged.gui.slider.swampMaxHeight.tooltip": "Um bioma de pântano a mais deste número de blocos acima do mar é trocado pelo bioma que um terreno mais acidentado teria ali. Mods de biomas como Terralith colocam seus pântanos em colinas em mundos do ReTerraForged. Desligado: sem limite.",
+  "reterraforged.gui.slider.terraBlenderRegionWeight": "Peso das regiões do TerraBlender",
+  "reterraforged.gui.slider.terraBlenderRegionWeight.tooltip": "Muda o peso relativo das regiões de mods na superfície do mundo superior. Com 100%, são usados os pesos originais. Ajustes por região têm prioridade. Confira o resultado em um mundo novo.",
   "reterraforged.gui.slider.swampBasins": "Bacias pantanosas",
   "reterraforged.gui.slider.swampBasins.tooltip": "Esta porcentagem das regiões de terreno com clima úmido e não frio vira terra plana logo acima do mar, cada uma um grande pântano: há espaço para grandes estruturas de pântano. Muda o terreno. Desligado: nenhuma dessas regiões.",
   "reterraforged.gui.slider.gorgeChance": "Proporção de gargantas",
