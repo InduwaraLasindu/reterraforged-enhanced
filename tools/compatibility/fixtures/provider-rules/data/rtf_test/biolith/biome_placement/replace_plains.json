@@ -1,0 +1,5 @@
+{
+  "replacements": [
+    {"dimension": "minecraft:overworld", "target": "minecraft:plains", "biome": "minecraft:warped_forest"}
+  ]
+}

@@ -26,7 +26,9 @@ jobs:
         name: Select mod files for this branch's Minecraft version
         run: |
           set -euo pipefail
-          matrix=$(python3 tools/compatibility/run.py plan)
+          batch=batch-01
+          case "$GITHUB_REF_NAME" in enhanced/compatibility-batch-02-*) batch=batch-02 ;; esac
+          matrix=$(python3 tools/compatibility/run.py plan --batch "$batch")
           printf 'value=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
           case "$(sed -n 's/^minecraft_version=//p' gradle.properties)" in
             26.*) echo 'java=25' ;;

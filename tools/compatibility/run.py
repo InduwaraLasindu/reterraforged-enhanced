@@ -21,10 +21,13 @@ from terrain_evidence import HEIGHTS, read_pair
 GAME = re.search(r"^minecraft_version=(\S+)", (ROOT / "gradle.properties").read_text(), re.M)[1]
 LOADERS = ("fabric", "neoforge")
 FABRIC_API = "P7dR8mSH"
+PROVIDER_PROBE_BIOMES = ("minecraft:warped_forest", "minecraft:crimson_forest")
 ECOLOGICS_ENTITIES = ("ecologics:coconut_crab", "ecologics:penguin", "ecologics:squirrel")
 STRUCTURE_TARGETS = {
+    "dungeons-and-taverns": "nova_structures:firewatch_tower_forest",
     "moogs-voyager-structures": "mvs:windmill",
     "structory": "structory:ruin_grassy",
+    "towns-and-towers": "towns_and_towers:village_meadow",
     "trek": "trek:overworld/common/cooking_pork",
 }
 
@@ -37,7 +40,10 @@ def plan(batch):
     data = json_file(HERE / f"{batch}.json")
     pins = json_file(HERE / f"{batch}-versions.json")[GAME]
     projects = {project["id"]: project for project in data["projects"]}
-    cases = [{"id": slug, "projects": [slug]} for slug in projects] + data["combinations"]
+    cases = [
+        {"id": slug, "projects": [slug]}
+        for slug, project in projects.items() if project.get("standalone", True)
+    ] + data["combinations"]
     matrix = []
     for case in cases:
         for loader in LOADERS:
@@ -50,7 +56,11 @@ def plan(batch):
                 "name": case["id"], "loader": loader,
                 "versions": {slug: pins[loader][slug] for slug in slugs},
                 "biomes": [projects[slug]["namespace"] for slug in slugs if projects[slug]["check"] == "biomes"],
-                "structures": [STRUCTURE_TARGETS[slug] for slug in slugs if slug in STRUCTURE_TARGETS],
+                "structures": [STRUCTURE_TARGETS[slug] for slug in slugs if projects[slug]["check"] == "structures"],
+                "generated_structures": [
+                    STRUCTURE_TARGETS[slug] for slug in slugs if projects[slug]["check"] == "built_structure"
+                ],
+                "biome_fixture": case.get("biome_fixture"),
             })
     return {"include": matrix}
 
@@ -70,6 +80,13 @@ def require_matching(version, loader):
 def resolve(ids, loader):
     by_project = {}
     pending = []
+    unpinned = set()
+    versions = {}
+
+    def exact(version_id):
+        if version_id not in versions:
+            versions[version_id] = fetch(f"version/{version_id}")
+        return versions[version_id]
 
     def add(version):
         require_matching(version, loader)
@@ -82,37 +99,63 @@ def resolve(ids, loader):
         pending.append(version)
 
     for version_id in ids:
-        add(fetch(f"version/{version_id}"))
-    while pending:
-        version = pending.pop()
-        dependencies = version["dependencies"]
-        for dependency in dependencies:
-            if dependency["dependency_type"] != "required":
-                continue
-            project = dependency["project_id"]
-            version_id = dependency["version_id"]
-            if project == FABRIC_API:
-                continue
-            if version_id:
-                add(fetch(f"version/{version_id}"))
-            elif project and project not in by_project:
-                filters = urllib.parse.urlencode({
-                    "game_versions": json.dumps([GAME]), "loaders": json.dumps([loader]),
-                })
-                candidates = fetch(f"project/{project}/version?{filters}")
-                if not candidates:
-                    raise ValueError(f"No required dependency for {project} on {GAME} {loader}")
-                add(max(candidates, key=lambda v: (v["version_type"] == "release", v["date_published"])))
-            elif not project:
-                raise ValueError(f"Unresolved dependency in {version['id']}: {dependency}")
+        add(exact(version_id))
+    filters = urllib.parse.urlencode({"game_versions": json.dumps([GAME]), "loaders": json.dumps([loader])})
+    while pending or unpinned:
+        # Resolve all explicit dependencies before guessing an unpinned version.
+        # Multiple roots can require the same library through different paths.
+        while pending:
+            version = pending.pop()
+            for dependency in version["dependencies"]:
+                if dependency["dependency_type"] != "required":
+                    continue
+                project = dependency["project_id"]
+                version_id = dependency["version_id"]
+                if version_id:
+                    required = exact(version_id)
+                    if project and project != required["project_id"]:
+                        raise ValueError(f"{version['id']} has inconsistent dependency metadata for {version_id}")
+                    project = required["project_id"]
+                    if project == FABRIC_API and loader == "fabric":
+                        api = os.environ.get("FABRIC_API") or fabric_api_version()
+                        if required["version_number"] != api:
+                            raise ValueError(f"{version['id']} pins Fabric API {required['version_number']}; "
+                                             f"the server fixture uses {api}")
+                    else:
+                        add(required)
+                elif project == FABRIC_API and loader == "fabric":
+                    continue  # The server launcher installs its configured Fabric API.
+                elif project:
+                    unpinned.add(project)
+                else:
+                    raise ValueError(f"Unresolved dependency in {version['id']}: {dependency}")
+        unpinned.difference_update(by_project)
+        if unpinned:
+            project = min(unpinned)
+            unpinned.remove(project)
+            candidates = fetch(f"project/{project}/version?{filters}")
+            if not candidates:
+                raise ValueError(f"No required dependency for {project} on {GAME} {loader}")
+            add(max(candidates, key=lambda v: (v["version_type"] == "release", v["date_published"], v["id"])))
+    by_version = {version["id"]: version for version in by_project.values()}
     for version in by_project.values():
         for dependency in version["dependencies"]:
             if dependency["dependency_type"] != "incompatible":
                 continue
-            conflict = by_project.get(dependency["project_id"])
-            if conflict and (not dependency["version_id"] or dependency["version_id"] == conflict["id"]):
+            version_id = dependency["version_id"]
+            conflict = by_version.get(version_id) if version_id else by_project.get(dependency["project_id"])
+            if conflict:
                 raise ValueError(f"{version['id']} declares a conflict with {conflict['id']}")
-    return list(by_project.values())
+    return sorted(by_project.values(), key=lambda version: version["project_id"])
+
+
+def fabric_api_version():
+    properties = (ROOT / "gradle.properties").read_text(encoding="utf-8")
+    for key in ("fabric_api_test_version", "fabric_api_version"):
+        match = re.search(rf"^{key}=(\S+)", properties, re.M)
+        if match:
+            return match[1]
+    raise ValueError("The compatibility fixture has no configured Fabric API")
 
 
 def download(version, directory):
@@ -169,6 +212,13 @@ def verify(case, run):
         for point, value in expected.items():
             if value != after[kind][point]:
                 raise ValueError(f"{kind} at {point} changed after reopening: {value} -> {after[kind][point]}")
+    if case.get("biome_fixture") == "provider-rules":
+        biome_ids = [biome for _, biome in before["base"].values()]
+        for biome in PROVIDER_PROBE_BIOMES:
+            count = biome_ids.count(biome)
+            if not count:
+                raise ValueError(f"No generated Overworld samples of provider fixture biome {biome}")
+            print(f"{biome}: {count} Overworld samples")
     console = (server / "console.log").read_text()
     if case["biomes"]:
         sample = (server / "rtf-biomemods-rtf.txt").read_text()
@@ -181,6 +231,9 @@ def verify(case, run):
     for structure in case["structures"]:
         if not re.search(rf"The nearest {re.escape(structure)} is at \[", console):
             raise ValueError(f"No naturally located structure for {structure}")
+    for structure in case.get("generated_structures", ()):
+        if not re.search(rf"\[RTF structure probe\] PASS {re.escape(structure)} at .* with [1-9][0-9]* pieces", console):
+            raise ValueError(f"No generated structure pieces for {structure}")
     print(f"{GAME} {case['loader']} {case['name']}: terrain and reopen checks passed")
 
 
@@ -200,8 +253,10 @@ def run_case(case, jar):
         "MOD_JAR": str(Path(jar).resolve()) if jar else "",
         "COMPATIBILITY_CASE": str(casefile),
         "COMPATIBILITY_BIOMES": "1" if case["biomes"] else "",
+        "COMPATIBILITY_BIOME_RULES": "1" if case.get("biome_fixture") == "provider-rules" else "",
         "COMPATIBILITY_ENTITIES": " ".join(entity_checks(case)),
         "LOCATE": " ".join(case["structures"]),
+        "COMPATIBILITY_STRUCTURES": " ".join(case.get("generated_structures", ())),
         "SKIP_SELFTEST": "1",
         "SKIP_STRUCTURES": "1",
     }

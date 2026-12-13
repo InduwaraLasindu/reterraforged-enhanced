@@ -1,0 +1,38 @@
+{
+  "26.4": {
+    "fabric": {
+      "dungeons-and-taverns": "SeFWyzVX",
+      "biomes-o-plenty": "Gk4Mf9ak",
+      "terrablender": "H1lq3W61",
+      "biolith": "2R6GfjVq",
+      "lithostitched": "aoNPsgHK"
+    },
+    "neoforge": {
+      "dungeons-and-taverns": "xIZY0Uqm",
+      "biomes-o-plenty": "9KJfxt0u",
+      "terrablender": "lqMVBm2A"
+    }
+  },
+  "1.21.11": {
+    "fabric": {
+      "dungeons-and-taverns": "rJ0Y6xDT",
+      "towns-and-towers": "qb0cwwDT",
+      "cristellib": "1NM741mO",
+      "cloth-config": "H5PKdRcX",
+      "biomes-o-plenty": "wfaWqpie",
+      "terrablender": "chxo508B",
+      "biolith": "kJ9qkybI",
+      "lithostitched": "pLbQKCOo"
+    },
+    "neoforge": {
+      "dungeons-and-taverns": "n1tWEZyy",
+      "towns-and-towers": "qb0cwwDT",
+      "cristellib": "rhpKhWXb",
+      "cloth-config": "hw4iXujV",
+      "biomes-o-plenty": "yEcveGk8",
+      "terrablender": "xjrV1Uvq",
+      "biolith": "SpfY1ngG",
+      "lithostitched": "GXKf1eIb"
+    }
+  }
+}
