@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "Criar",
   "reterraforged.gui.button.create.tooltip.fail": "Falha ao criar o preset",
   "reterraforged.gui.button.customBiomeFeatures": "Elementos de bioma próprios",
+  "reterraforged.gui.button.enhancedTreeLibrary": "Biblioteca ampliada de árvores",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "Usa mais formas de árvores nos biomas compatíveis do Mundo Superior. Aplica-se a chunks recém-gerados.",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "Usar elementos de bioma próprios no lugar dos vanilla (como árvores)",
   "reterraforged.gui.button.delete": "Excluir",
   "reterraforged.gui.button.delete.tooltip.fail": "Falha ao excluir o preset",
