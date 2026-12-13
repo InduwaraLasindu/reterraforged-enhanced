@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "作成",
   "reterraforged.gui.button.create.tooltip.fail": "プリセットを作成できませんでした",
   "reterraforged.gui.button.customBiomeFeatures": "独自のバイオーム地物",
+  "reterraforged.gui.button.enhancedTreeLibrary": "拡張樹木ライブラリ",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "対応するオーバーワールドのバイオームで樹木の形を増やします。新規生成されるチャンクに適用されます。",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "バニラの代わりに独自のバイオーム地物（木など）を使う",
   "reterraforged.gui.button.delete": "削除",
   "reterraforged.gui.button.delete.tooltip.fail": "プリセットを削除できませんでした",

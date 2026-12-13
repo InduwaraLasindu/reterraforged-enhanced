@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "Створити",
   "reterraforged.gui.button.create.tooltip.fail": "Не вдалося створити шаблон",
   "reterraforged.gui.button.customBiomeFeatures": "Власні елементи біомів",
+  "reterraforged.gui.button.enhancedTreeLibrary": "Розширена бібліотека дерев",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "Додає більше форм дерев у підтримуваних біомах Верхнього світу. Діє для нових чанків.",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "Використовувати елементи біомів мода замість ванільних (наприклад, дерева)",
   "reterraforged.gui.button.delete": "Видалити",
   "reterraforged.gui.button.delete.tooltip.fail": "Не вдалося видалити шаблон",

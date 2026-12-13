@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "创建",
   "reterraforged.gui.button.create.tooltip.fail": "创建预设失败",
   "reterraforged.gui.button.customBiomeFeatures": "自定义生物群系特征",
+  "reterraforged.gui.button.enhancedTreeLibrary": "增强树木库",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "在支持的主世界生物群系中使用更多树木形态。仅影响新生成的区块。",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "使用自定义生物群系特征替代原版特征（例如树木）",
   "reterraforged.gui.button.delete": "删除",
   "reterraforged.gui.button.delete.tooltip.fail": "删除预设失败",
