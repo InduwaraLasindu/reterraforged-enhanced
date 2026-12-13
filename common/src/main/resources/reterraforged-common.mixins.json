@@ -35,6 +35,8 @@
 		"cooling.MixinNoiseBasedChunkGenerator",
 		"MixinTileFault",
 		"MixinTreeGrower",
+		"MixinFeaturePlacer",
+		"MixinTreeFeature",
 		"MixinSystemReport",
 		"terrablender.MixinParameterList",
 		"terrablender.MixinClimateSampler",

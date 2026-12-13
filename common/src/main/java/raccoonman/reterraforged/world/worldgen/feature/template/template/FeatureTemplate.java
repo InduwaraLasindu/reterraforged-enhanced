@@ -41,6 +41,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.nbt.*;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -236,6 +237,22 @@ public class FeatureTemplate {
             }
         }
         return null;
+    }
+
+    public boolean hasTreePalette(Block log, Block leaves) {
+        boolean hasLog = false;
+        boolean hasLeaves = false;
+        for (BlockInfo info : this.template.get(Mirror.NONE, Rotation.NONE)) {
+            BlockState state = info.state();
+            if (state.is(log)) {
+                hasLog = true;
+            } else if (state.is(leaves)) {
+                hasLeaves = true;
+            } else if (!state.isAir()) {
+                return false;
+            }
+        }
+        return hasLog && hasLeaves;
     }
 
     public Dimensions getDimensions(Mirror mirror, Rotation rotation) {
