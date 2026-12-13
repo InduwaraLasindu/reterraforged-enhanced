@@ -50,6 +50,7 @@ import raccoonman.reterraforged.data.worldgen.preset.settings.StructureSettings;
 import raccoonman.reterraforged.server.stress.RTFEffectTest;
 import raccoonman.reterraforged.server.stress.RTFStressTest;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
+import raccoonman.reterraforged.world.worldgen.surface.RTFSurfaceSystem;
 import raccoonman.reterraforged.world.worldgen.feature.template.SaplingTrees;
 import raccoonman.reterraforged.world.worldgen.feature.template.TemplateFeature;
 import raccoonman.reterraforged.world.worldgen.feature.template.decorator.TreeContext;
@@ -145,7 +146,11 @@ public final class RTFSelfTest {
 			String result = RTFStreamsFlowTest.start(ctx.getSource().getServer());
 			ctx.getSource().sendSuccess(() -> Component.literal(result), false);
 			return 1;
-		})).then(Commands.literal("structures").executes(ctx -> {
+		})).then(Commands.literal("structureprobe").then(Commands.argument("id", StringArgumentType.greedyString()).executes(ctx -> {
+			String result = RTFStructureTest.generate(ctx.getSource().getServer(), StringArgumentType.getString(ctx, "id"));
+			ctx.getSource().sendSuccess(() -> Component.literal(result), false);
+			return 1;
+		}))).then(Commands.literal("structures").executes(ctx -> {
 			String result = RTFStructureTest.run(ctx.getSource().getServer());
 			ctx.getSource().sendSuccess(() -> Component.literal(result), false);
 			return 1;
@@ -358,6 +363,16 @@ public final class RTFSelfTest {
 	private void overworld(ServerLevel level) {
 		boolean rtf = (Object) level.getChunkSource().randomState() instanceof RTFRandomState s && s.generatorContext() != null;
 		check("overworld uses the ReTerraForged generator", rtf);
+		if (rtf) {
+			var surface = (RTFSurfaceSystem) (Object) level.getChunkSource().randomState().surfaceSystem();
+			var key = RTFCommon.location("selftest/nested_strata");
+			var layers = surface.getOrCreateStrata(key, outer -> {
+				surface.getOrCreateStrata(key, inner -> List.of(List.of()));
+				return List.of();
+			});
+			var cached = surface.getOrCreateStrata(key, ignored -> List.of());
+			check("a nested strata request keeps the first completed layers", layers.size() == 1 && cached == layers);
+		}
 		check("the density sliders act in the overworld", raccoonman.reterraforged.world.worldgen.feature.placement.DensityFilter.scalesIn(level.getChunkSource().randomState(), level.registryAccess()));
 		// the preset's biome modifiers are applied: the forest has the mod's trees instead of vanilla's (on NeoForge
 		// they were left out of the preset datapack, and every tree was vanilla)
