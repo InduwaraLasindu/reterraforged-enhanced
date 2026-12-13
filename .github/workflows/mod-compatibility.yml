@@ -93,6 +93,7 @@ jobs:
             run/heights-*.txt
             run/server-*/compatibility-mods.json
             run/server-*/*.log
+            run/server-*/*.log.exit
             run/server-*/crash-reports/*.txt
             run/server-*/rtf-*.txt
           if-no-files-found: warn

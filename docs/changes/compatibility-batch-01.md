@@ -40,7 +40,8 @@ The offline server test recognizes the specific Minecraft services discovery err
 
 Before this change a startup message and any nonempty sample file could pass the reopen check. The server now reads
 the terrain again after reopening the generated save. The runner verifies clean shutdown, both full sample grids,
-the seed, biome IDs and heights. The new Python tests cover a changed seed or sample, truncated evidence and an
+the seed, biome IDs and heights. Clean shutdown checks the game process exit code and the save request, which
+works on loaders that omit the old shutdown banner. The new Python tests cover a changed seed or sample, truncated evidence and an
 incomplete shutdown.
 
 The catalog adds Biolith, Chunky, Serene Seasons and Streams Reflowing where Modrinth lists an exact game and loader
@@ -51,3 +52,7 @@ dedicated behavior checks.
 Preset encoding and decoding now reject cycles formed by the configured biome-tag imports. Existing presets without
 imports and acyclic imports keep their existing format and behavior. Repeated or direct self-references keep the
 exporter's existing handling. Tags defined by other packs still resolve through Minecraft's registry.
+
+Ecologics 2.8.0 on NeoForge reported missing attributes during startup for its coconut crab, penguin and squirrel
+in a control server without Enhanced. The compatibility profile now spawns all three mobs and checks for health data.
+It keeps the original warnings in the logs and requires a successful check for each affected mob.
