@@ -1,5 +1,7 @@
 package raccoonman.reterraforged.data.worldgen.preset.settings;
 
+import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -23,6 +25,9 @@ public class ClimateSettings {
 		}
 		return DataResult.success(id);
 	});
+    private static final Codec<Map<Identifier, List<Identifier>>> BIOME_TAG_IMPORTS =
+        Codec.unboundedMap(BIOME_TAG_PATH, BIOME_TAG_PATH.listOf()).validate(ClimateSettings::validateBiomeTagImports);
+
 	public static final int MAX_LOWLAND_SWAMPS = 16, MAX_SWAMP_HEIGHT = 64;
 	public static final Codec<ClimateSettings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
 		RangeValue.CODEC.fieldOf("temperature").forGetter((o) -> o.temperature),
@@ -37,7 +42,7 @@ public class ClimateSettings {
 		// 0 (off) for presets saved before: their worlds keep their terrain
 		Codec.FLOAT.optionalFieldOf("swampBasins", 0.0F).forGetter((o) -> o.swampBasins),
 		TerraBlenderSettings.CODEC.optionalFieldOf("terraBlender", TerraBlenderSettings.DEFAULT).forGetter((o) -> o.terraBlender),
-		Codec.unboundedMap(BIOME_TAG_PATH, BIOME_TAG_PATH.listOf()).optionalFieldOf("biomeTagImports", Map.of()).forGetter((o) -> o.biomeTagImports)
+		BIOME_TAG_IMPORTS.optionalFieldOf("biomeTagImports", Map.of()).forGetter((o) -> o.biomeTagImports)
 	).apply(instance, (temperature, moisture, biomeShape, biomeEdgeShape, warmRainforestOceans, lowlandSwamps, swampMaxHeight, swampBasins, terraBlender, biomeTagImports) -> {
 		ClimateSettings settings = new ClimateSettings(temperature, moisture, biomeShape, biomeEdgeShape);
 		settings.warmRainforestOceans = warmRainforestOceans;
@@ -49,6 +54,43 @@ public class ClimateSettings {
 		return settings;
 	}));
 	
+    private static DataResult<Map<Identifier, List<Identifier>>> validateBiomeTagImports(Map<Identifier, List<Identifier>> imports) {
+        // Count links between configured targets. External tags are resolved when Minecraft loads the datapack.
+        Map<Identifier, Integer> incoming = new HashMap<>();
+        imports.keySet().forEach(target -> incoming.put(target, 0));
+        imports.forEach((target, sources) -> {
+            for(Identifier source : sources) {
+                if(!target.equals(source)) {
+                    incoming.computeIfPresent(source, (id, count) -> count + 1);
+                }
+            }
+        });
+
+        ArrayDeque<Identifier> ready = new ArrayDeque<>();
+        incoming.forEach((id, count) -> {
+            if(count == 0) {
+                ready.add(id);
+            }
+        });
+
+        int resolved = 0;
+        while(!ready.isEmpty()) {
+            Identifier target = ready.remove();
+            resolved++;
+            for(Identifier source : imports.get(target)) {
+                if(!target.equals(source) && Integer.valueOf(0).equals(incoming.computeIfPresent(source, (id, count) -> count - 1))) {
+                    ready.add(source);
+                }
+            }
+        }
+        if(resolved != imports.size()) {
+            return DataResult.error(() -> "Circular references in biomeTagImports. Check these tags: "
+                + incoming.entrySet().stream().filter(entry -> entry.getValue() > 0)
+                    .map(entry -> entry.getKey().toString()).sorted().toList());
+        }
+        return DataResult.success(imports);
+    }
+
 	public final RangeValue temperature;
     public final RangeValue moisture;
     public final BiomeShape biomeShape;

@@ -9,6 +9,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 
@@ -53,12 +54,38 @@ class CompatibilityClimateCodecTest {
 	void tagImportsRejectInvalidPaths() {
 		JsonObject encoded = encode(climate());
 		JsonObject imports = new JsonObject();
-		var sources = new com.google.gson.JsonArray();
+		var sources = new JsonArray();
 		sources.add("c:is_plains");
 		imports.add("minecraft:../outside", sources);
 		encoded.add("biomeTagImports", imports);
 		assertTrue(ClimateSettings.CODEC.parse(JsonOps.INSTANCE, encoded).error().isPresent());
 	}
+
+    @Test
+    void tagImportsRejectIndirectCyclesOnReadAndWrite() {
+        ClimateSettings climate = climate();
+        climate.biomeTagImports = Map.of(TARGET, List.of(SOURCE), SOURCE, List.of(REGION), REGION, List.of(TARGET));
+        assertTrue(ClimateSettings.CODEC.encodeStart(JsonOps.INSTANCE, climate).error().isPresent());
+
+        JsonObject imports = new JsonObject();
+        climate.biomeTagImports.forEach((target, sources) -> {
+            JsonArray tags = new JsonArray();
+            sources.forEach(source -> tags.add(source.toString()));
+            imports.add(target.toString(), tags);
+        });
+        JsonObject encoded = encode(climate());
+        encoded.add("biomeTagImports", imports);
+        String error = ClimateSettings.CODEC.parse(JsonOps.INSTANCE, encoded).error().orElseThrow().message();
+        assertTrue(error.contains("Circular references in biomeTagImports"));
+    }
+
+    @Test
+    void tagImportsAllowChainsAndSharedOptionalSources() {
+        ClimateSettings climate = climate();
+        climate.biomeTagImports = Map.of(TARGET, List.of(SOURCE, REGION, REGION), SOURCE, List.of(REGION, SOURCE));
+        ClimateSettings decoded = ClimateSettings.CODEC.parse(JsonOps.INSTANCE, encode(climate)).getOrThrow();
+        assertEquals(climate.biomeTagImports, decoded.biomeTagImports);
+    }
 
 	private static JsonObject encode(ClimateSettings climate) {
 		return ClimateSettings.CODEC.encodeStart(JsonOps.INSTANCE, climate).getOrThrow().getAsJsonObject();
