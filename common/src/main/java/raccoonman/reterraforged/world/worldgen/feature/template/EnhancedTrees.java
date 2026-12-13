@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.TreeFeature;
 import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
+import net.minecraft.world.level.levelgen.feature.stateproviders.RuleBasedStateProvider;
 import net.minecraft.world.level.levelgen.feature.stateproviders.SimpleStateProvider;
 import net.minecraft.world.level.levelgen.feature.treedecorators.BeehiveDecorator;
 import raccoonman.reterraforged.data.worldgen.preset.PresetTemplatePaths;
@@ -25,7 +26,6 @@ import raccoonman.reterraforged.world.worldgen.feature.template.template.Feature
 
 public final class EnhancedTrees {
     private static final ThreadLocal<WorldGenRegion> DECORATION = new ThreadLocal<>();
-    private static final Identifier NATIVE_SOIL = Identifier.withDefaultNamespace("soil_beneath_tree");
     private static final long GEOMETRY_SALT = 0x7CBA00A5D573682BL;
 
     private EnhancedTrees() {
@@ -68,7 +68,7 @@ public final class EnhancedTrees {
         BlockState log = trunk.state();
         BlockState leaves = canopy.state();
         BlockStateProvider ground = config.belowTrunkProvider().value();
-        boolean nativeSoil = config.belowTrunkProvider().is(NATIVE_SOIL)
+        boolean nativeSoil = ground instanceof RuleBasedStateProvider
             || (ground instanceof SimpleStateProvider constant && constant.state().is(Blocks.DIRT));
         if (!nativeSoil || !TreeGeometry.supports(log, leaves)) {
             return false;
