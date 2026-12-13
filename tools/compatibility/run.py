@@ -15,9 +15,13 @@ import urllib.request
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from terrain_evidence import HEIGHTS, read_pair
+
 GAME = re.search(r"^minecraft_version=(\S+)", (ROOT / "gradle.properties").read_text(), re.M)[1]
 LOADERS = ("fabric", "neoforge")
 FABRIC_API = "P7dR8mSH"
+ECOLOGICS_ENTITIES = ("ecologics:coconut_crab", "ecologics:penguin", "ecologics:squirrel")
 STRUCTURE_TARGETS = {
     "moogs-voyager-structures": "mvs:windmill",
     "structory": "structory:ruin_grassy",
@@ -35,8 +39,8 @@ def plan(batch):
     projects = {project["id"]: project for project in data["projects"]}
     cases = [{"id": slug, "projects": [slug]} for slug in projects] + data["combinations"]
     matrix = []
-    for loader in LOADERS:
-        for case in cases:
+    for case in cases:
+        for loader in LOADERS:
             slugs = case["projects"]
             missing = [slug for slug in slugs if slug not in pins[loader]]
             if missing:
@@ -155,20 +159,35 @@ def install(case, directory):
 def verify(case, run):
     server = run / f"server-{case['loader']}"
     heights = run / f"heights-{case['loader']}.txt"
-    if not heights.is_file() or not heights.read_text().strip():
-        raise ValueError("Missing terrain samples")
-    if "Done (" not in (server / "compatibility-restart.log").read_text():
-        raise ValueError("The generated world did not reopen")
+    restart = (server / "compatibility-restart.log").read_text(encoding="utf-8")
+    exit_code = server / "compatibility-restart.log.exit"
+    if ("Done (" not in restart or "Saving worlds" not in restart or
+            not exit_code.is_file() or exit_code.read_text().strip() != "0"):
+        raise ValueError("The generated world did not reopen and save cleanly")
+    before, after = read_pair(heights, server / "rtf-heights-reopened.txt", HEIGHTS, set(HEIGHTS))
+    for kind, expected in before.items():
+        for point, value in expected.items():
+            if value != after[kind][point]:
+                raise ValueError(f"{kind} at {point} changed after reopening: {value} -> {after[kind][point]}")
     console = (server / "console.log").read_text()
     if case["biomes"]:
         sample = (server / "rtf-biomemods-rtf.txt").read_text()
         for namespace in case["biomes"]:
             if not re.search(rf"^{re.escape(namespace)}:\S+\s+[1-9]\d*\s", sample, re.M):
                 raise ValueError(f"No sampled surface biome from {namespace}")
+    for entity in entity_checks(case):
+        if f"[RTF entity] {entity} ready" not in console:
+            raise ValueError(f"Could not spawn {entity} with health attributes")
     for structure in case["structures"]:
         if not re.search(rf"The nearest {re.escape(structure)} is at \[", console):
             raise ValueError(f"No naturally located structure for {structure}")
     print(f"{GAME} {case['loader']} {case['name']}: terrain and reopen checks passed")
+
+
+def entity_checks(case):
+    if GAME == "26.4" and case["loader"] == "neoforge" and "ecologics" in case.get("versions", {}):
+        return ECOLOGICS_ENTITIES
+    return ()
 
 
 def run_case(case, jar):
@@ -181,6 +200,7 @@ def run_case(case, jar):
         "MOD_JAR": str(Path(jar).resolve()) if jar else "",
         "COMPATIBILITY_CASE": str(casefile),
         "COMPATIBILITY_BIOMES": "1" if case["biomes"] else "",
+        "COMPATIBILITY_ENTITIES": " ".join(entity_checks(case)),
         "LOCATE": " ".join(case["structures"]),
         "SKIP_SELFTEST": "1",
         "SKIP_STRUCTURES": "1",

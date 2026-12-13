@@ -7,14 +7,19 @@
       "ksyxis": "kzLBJQLn",
       "moogs-voyager-structures": "HR51fyq3",
       "snow-real-magic": "pcT787oL",
-      "ecologics": "PT62PeL1"
+      "ecologics": "PT62PeL1",
+      "biolith": "2R6GfjVq",
+      "chunky": "TixXfsPc",
+      "serene-seasons": "i1k80doX"
     },
     "neoforge": {
       "terrablender": "lqMVBm2A",
       "biomes-o-plenty": "9KJfxt0u",
       "ksyxis": "kzLBJQLn",
       "moogs-voyager-structures": "HR51fyq3",
-      "ecologics": "PT62PeL1"
+      "ecologics": "PT62PeL1",
+      "chunky": "clZl7fXX",
+      "serene-seasons": "KMIZM9uv"
     }
   },
   "1.21.11": {
@@ -30,7 +35,11 @@
       "moogs-voyager-structures": "HR51fyq3",
       "sparsestructures": "UmpdoyiZ",
       "oh-the-trees-youll-grow": "HCBmuNcP",
-      "ecologics": "LncskfQo"
+      "ecologics": "LncskfQo",
+      "biolith": "kJ9qkybI",
+      "chunky": "1CpEkmcD",
+      "serene-seasons": "6GpaVF7N",
+      "streams-reflowing": "6X9H20pC"
     },
     "neoforge": {
       "terrablender": "xjrV1Uvq",
@@ -43,7 +52,11 @@
       "moogs-voyager-structures": "HR51fyq3",
       "sparsestructures": "L72CaE7L",
       "oh-the-trees-youll-grow": "Qk2Wfk8c",
-      "ecologics": "mFzOTs8D"
+      "ecologics": "mFzOTs8D",
+      "biolith": "SpfY1ngG",
+      "chunky": "gF4bKpRK",
+      "serene-seasons": "eDxStG5h",
+      "streams-reflowing": "sCd5ozfE"
     }
   },
   "26.3": {
@@ -60,7 +73,11 @@
       "sparsestructures": "pDwhgAWy",
       "snow-real-magic": "jzHRzEKf",
       "oh-the-trees-youll-grow": "7e1TpOe9",
-      "ecologics": "sZHbQbgI"
+      "ecologics": "sZHbQbgI",
+      "biolith": "F5nTRwpV",
+      "chunky": "4TTPJJVn",
+      "serene-seasons": "ebrw0hDS",
+      "streams-reflowing": "NGBAwGh3"
     },
     "neoforge": {
       "terrablender": "Vmc9zVfq",
@@ -73,7 +90,11 @@
       "moogs-voyager-structures": "HR51fyq3",
       "sparsestructures": "ldvQuWyy",
       "oh-the-trees-youll-grow": "2rKGo76s",
-      "ecologics": "sZHbQbgI"
+      "ecologics": "sZHbQbgI",
+      "biolith": "pSWoVCVk",
+      "chunky": "6GAXXUsj",
+      "serene-seasons": "whXAI4O3",
+      "streams-reflowing": "cthBa6p6"
     }
   },
   "26.2": {
@@ -90,7 +111,11 @@
       "sparsestructures": "iPGkJT7H",
       "snow-real-magic": "hPfu0new",
       "oh-the-trees-youll-grow": "ubpN125L",
-      "ecologics": "2KWfjpJa"
+      "ecologics": "2KWfjpJa",
+      "biolith": "qSLRk6dS",
+      "chunky": "4TTPJJVn",
+      "serene-seasons": "q5mzi8wy",
+      "streams-reflowing": "WS4qxtCV"
     },
     "neoforge": {
       "terrablender": "TzDe72Nr",
@@ -104,7 +129,11 @@
       "moogs-voyager-structures": "HR51fyq3",
       "sparsestructures": "cMNNWIxM",
       "oh-the-trees-youll-grow": "sAEbhJ9s",
-      "ecologics": "2KWfjpJa"
+      "ecologics": "2KWfjpJa",
+      "biolith": "NRUCkqSp",
+      "chunky": "6GAXXUsj",
+      "serene-seasons": "MZd2wAtJ",
+      "streams-reflowing": "d8RN5Fwg"
     }
   },
   "26.1.2": {
@@ -123,7 +152,11 @@
       "sparsestructures": "nqu4TxJv",
       "snow-real-magic": "3CApJFQY",
       "oh-the-trees-youll-grow": "Rwy842S2",
-      "ecologics": "jhxPJeqI"
+      "ecologics": "jhxPJeqI",
+      "biolith": "xRtx6rPH",
+      "chunky": "4TTPJJVn",
+      "serene-seasons": "3QhXaElS",
+      "streams-reflowing": "BLoPusNv"
     },
     "neoforge": {
       "terrablender": "cWLGFrxw",
@@ -141,7 +174,11 @@
       "sparsestructures": "69IzuiQT",
       "snow-real-magic": "8Y8LUUsA",
       "oh-the-trees-youll-grow": "ks3JCGBv",
-      "ecologics": "jhxPJeqI"
+      "ecologics": "jhxPJeqI",
+      "biolith": "whieXuL5",
+      "chunky": "6GAXXUsj",
+      "serene-seasons": "2w3HOw6L",
+      "streams-reflowing": "yLxv381R"
     }
   },
   "1.21.1": {
@@ -165,7 +202,11 @@
       "snow-real-magic": "kdKoj3fS",
       "oh-the-trees-youll-grow": "LGd9aQfS",
       "grass-overhaul": "1b9JitHi",
-      "ecologics": "SeBj4pb2"
+      "ecologics": "SeBj4pb2",
+      "biolith": "aBinwigO",
+      "chunky": "RVFHfo1D",
+      "serene-seasons": "q34wStJM",
+      "streams-reflowing": "rF5gb89d"
     },
     "neoforge": {
       "terrablender": "6e8GCrLb",
@@ -186,7 +227,11 @@
       "sparsestructures": "MoJZpi20",
       "snow-real-magic": "zzSKIpOy",
       "oh-the-trees-youll-grow": "7zqZzoiq",
-      "ecologics": "2aCTaWD7"
+      "ecologics": "2aCTaWD7",
+      "biolith": "EAjbdreT",
+      "chunky": "LuFhm4eU",
+      "serene-seasons": "pHEgQQUE",
+      "streams-reflowing": "9Phpmmh2"
     }
   }
 }
