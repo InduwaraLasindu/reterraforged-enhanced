@@ -37,7 +37,8 @@ passed on both loaders. This follow-up strengthens its terrain and save checks a
 
 Before this change a startup message and any nonempty sample file could pass the reopen check. The server now reads
 the terrain again after reopening the generated save. The runner verifies clean shutdown, both full sample grids,
-the seed, biome IDs and heights. The new Python tests cover a changed seed or sample, truncated evidence and an
+the seed, biome IDs and heights. Clean shutdown checks the game process exit code and the save request, which
+works on loaders that omit the old shutdown banner. The new Python tests cover a changed seed or sample, truncated evidence and an
 incomplete shutdown.
 
 The catalog adds Biolith, Chunky, Serene Seasons and Streams Reflowing where Modrinth lists an exact game and loader
