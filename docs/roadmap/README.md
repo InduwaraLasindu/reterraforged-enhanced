@@ -35,9 +35,11 @@ Prioritize the latest 26.x release and 1.21.11. The 26.x matrix covers the lates
 subsequent game drop listed here. The other 1.21.x lines are historical references. On a build run, open **Artifacts**
 and download **jars**. Use the file ending in `-fabric-<minecraft>.jar` or `-neoforge-<minecraft>.jar` for the matching
 loader and game. Use the Fabric API version required for that game.
-The 26.4 port starts from 26.3 because From the Ashes has no 26.4 release. It targets Fabric Loader 0.20.1 with
-Fabric API 0.169.3 and NeoForge 26.4.0.2-beta. The existing 26.1.2, 26.2 and 26.3 branches each keep their own
-Minecraft and loader dependencies.
+The Enhanced 26.4 preview started from the 26.3 branch before From the Ashes published its first 26.4 release.
+The Enhanced preview targets Fabric Loader 0.20.1 with Fabric API 0.169.3 and NeoForge 26.4.0.2-beta.
+[From the Ashes 0.0.37 for 26.4](https://github.com/Vladeezyy/reterraforged/releases/tag/v0.0.37-26.4) is a
+separate release for Java 25, Fabric Loader 0.20.1 with Fabric API 0.169.3, and NeoForge 26.4.0.16-beta.
+The existing 26.1.2, 26.2 and 26.3 branches each keep their own Minecraft and loader dependencies.
 
 ## Feature plans
 

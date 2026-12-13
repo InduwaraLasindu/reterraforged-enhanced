@@ -31,6 +31,17 @@ can make a quicker picture from the seed before Minecraft generates those chunks
 - **Enhanced evidence.** The [version matrix](roadmap/README.md#minecraft-targets) links the build, dedicated-server,
   legacy and loader tests. Third-party pairings need a separate result below before they are advertised.
 
+## Upgrading 26.3 worlds to 26.4
+
+[From the Ashes 0.0.37 for Minecraft 26.4](https://github.com/Vladeezyy/reterraforged/releases/tag/v0.0.37-26.4)
+reports that 26.3 worlds with an embedded preset datapack that references `minecraft:interpolated` fail to load.
+Minecraft 26.4 removed that registry key, so the game reports `Unknown registry key ... minecraft:interpolated`.
+Keep playing the original world on 26.3, or start a new 26.4 world with a preset made for 26.4.
+Enhanced’s 26.3-to-26.4 save migration remains unverified. Keep a backup and use a copy for migration tests.
+
+From the Ashes also lists TerraBlender, Biomes O’ Plenty and Terralith as untested on its 26.4 release.
+Track those combinations separately on Enhanced using the checklist below.
+
 ## Published versions to test
 
 Project listings checked on 10 December 2026. **Listed** means the linked project publishes a matching Minecraft

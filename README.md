@@ -15,6 +15,10 @@ Primary development targets **Minecraft 26.x and 1.21.11**. The **1.21.1** branc
 The other 1.21.x branches are historical references. Each game and loader combination uses its own build.
 See the [version matrix and build artifacts](docs/roadmap/README.md#minecraft-targets) for current results.
 
+**Upgrading a 26.3 world?** Older ReTerraForged presets can prevent the world from loading in 26.4. Keep the
+original save on 26.3 and see the [save compatibility notes](docs/COMPATIBILITY.md#upgrading-263-worlds-to-264)
+before trying an upgrade.
+
 ## Project plans
 
 - [210 feature ideas in plain language](docs/roadmap/FEATURES.md) with a roadmap diagram and links to each detailed plan.
