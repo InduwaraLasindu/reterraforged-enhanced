@@ -38,8 +38,8 @@ def plan(batch):
     projects = {project["id"]: project for project in data["projects"]}
     cases = [{"id": slug, "projects": [slug]} for slug in projects] + data["combinations"]
     matrix = []
-    for loader in LOADERS:
-        for case in cases:
+    for case in cases:
+        for loader in LOADERS:
             slugs = case["projects"]
             missing = [slug for slug in slugs if slug not in pins[loader]]
             if missing:
@@ -159,7 +159,9 @@ def verify(case, run):
     server = run / f"server-{case['loader']}"
     heights = run / f"heights-{case['loader']}.txt"
     restart = (server / "compatibility-restart.log").read_text(encoding="utf-8")
-    if "Done (" not in restart or "All dimensions are saved" not in restart:
+    exit_code = server / "compatibility-restart.log.exit"
+    if ("Done (" not in restart or "Saving worlds" not in restart or
+            not exit_code.is_file() or exit_code.read_text().strip() != "0"):
         raise ValueError("The generated world did not reopen and save cleanly")
     before, after = read_pair(heights, server / "rtf-heights-reopened.txt", HEIGHTS, set(HEIGHTS))
     for kind, expected in before.items():

@@ -14,7 +14,9 @@ class CompatibilityEvidenceTest(unittest.TestCase):
         server.mkdir()
         (server / "console.log").touch()
         self.restart = server / "compatibility-restart.log"
-        self.restart.write_text("Done (1s)\nAll dimensions are saved\n")
+        self.restart.write_text("Done (1s)\nSaving worlds\n")
+        self.exit_code = server / "compatibility-restart.log.exit"
+        self.exit_code.write_text("0\n")
         self.initial = self.run / "heights-neoforge.txt"
         self.reopened = server / "rtf-heights-reopened.txt"
         self.samples = "# seed 123\n" + "".join(
@@ -33,6 +35,16 @@ class CompatibilityEvidenceTest(unittest.TestCase):
         self.restart.write_text("Done (1s)\n")
         with self.assertRaisesRegex(ValueError, "reopen and save cleanly"):
             verify(self.case, self.run)
+
+    def test_server_process_must_exit_successfully(self):
+        for status in (None, "137\n"):
+            with self.subTest(status=status):
+                if status is None:
+                    self.exit_code.unlink()
+                else:
+                    self.exit_code.write_text(status)
+                with self.assertRaisesRegex(ValueError, "reopen and save cleanly"):
+                    verify(self.case, self.run)
 
     def test_truncated_terrain_fails_even_when_both_files_match(self):
         truncated = self.samples.rsplit("\n", 2)[0] + "\n"
