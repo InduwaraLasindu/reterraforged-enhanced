@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.feature.TreeFeature;
 import net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration;
 import net.minecraft.world.level.levelgen.feature.stateproviders.SimpleStateProvider;
 import net.minecraft.world.level.levelgen.feature.treedecorators.BeehiveDecorator;
@@ -55,7 +56,7 @@ public final class EnhancedTrees {
 
     public static boolean placeNative(WorldGenLevel level, BlockPos origin, int nativeHeight, TreeConfiguration config,
             BiConsumer<BlockPos, BlockState> logs, BiConsumer<BlockPos, BlockState> foliage) {
-        if (config.rootPlacer.isPresent() || config.forceDirt
+        if (config.rootPlacer.isPresent()
                 || !(config.trunkProvider instanceof SimpleStateProvider trunk)
                 || !(config.foliageProvider instanceof SimpleStateProvider canopy)
                 || !(config.dirtProvider instanceof SimpleStateProvider ground)
@@ -85,8 +86,8 @@ public final class EnhancedTrees {
             if (pos.getY() == origin.getY()) {
                 BlockPos below = pos.below();
                 BlockState soil = level.getBlockState(below);
-                if (soil.is(Blocks.GRASS_BLOCK) || soil.is(Blocks.MYCELIUM)) {
-                    level.setBlock(below, dirt, 19);
+                if (config.forceDirt || !TreeFeature.isDirt(soil) || soil.is(Blocks.GRASS_BLOCK) || soil.is(Blocks.MYCELIUM)) {
+                    logs.accept(below, dirt);
                 }
             }
             logs.accept(pos, block);
