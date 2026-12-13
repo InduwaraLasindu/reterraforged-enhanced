@@ -11,7 +11,7 @@ import net.minecraft.data.DataGenerator;
 import net.minecraft.data.DataGenerator.PackGenerator;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.metadata.PackMetadataGenerator;
-import net.minecraft.data.tags.TagsProvider;
+import net.minecraft.data.tags.KeyTagProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
@@ -38,7 +38,7 @@ public class Datapacks {
 			return new RTFBlockTagsProvider(preset, output, lookup);
 		});
 		if(!preset.climate().biomeTagImports.isEmpty()) {
-			packGenerator.addProvider(output -> new TagsProvider<Biome>(output, Registries.BIOME, lookup) {
+			packGenerator.addProvider(output -> new KeyTagProvider<Biome>(output, Registries.BIOME, lookup) {
 				@Override
 				protected void addTags(HolderLookup.Provider registries) {
 					preset.climate().biomeTagImports.forEach((target, sources) -> {
