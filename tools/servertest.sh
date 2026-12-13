@@ -62,6 +62,9 @@ LOADERS=${*:-"neoforge fabric"}
 prop() { grep "^$1=" gradle.properties | cut -d= -f2- | tr -d '
 '; }
 MC=$(prop minecraft_version)
+if [ -n "$COMPATIBILITY_CASE" ] && [ -z "$NEOFORGE" ]; then
+    NEOFORGE=$(prop neoforge_compatibility_version)
+fi
 NEOFORGE=${NEOFORGE:-$(prop neoforge_version)}
 # the Fabric server runs the newest loader and Fabric API (fabric_*_test_version: current C2ME and Regions Unexplored
 # need them), not the ones the mod is built against and requires (fabric_*_version: the minimum, CI checks it apart);
@@ -113,7 +116,11 @@ FAILS=0
 # start_server <dir> <log>: starts "${start[@]}" in <dir>, console input from <dir>/console.in
 start_server() {
     : > "$1/console.in"; : > "$1/$2"
-    (cd "$1" && { tail -f console.in & echo $! > tail.pid; wait; } | "${start[@]}" > "$2" 2>&1) &
+    rm -f "$1/$2.exit"
+    (cd "$1" && { tail -f console.in & echo $! > tail.pid; wait; } | {
+        "${start[@]}" > "$2" 2>&1
+        printf '%s\n' "$?" > "$2.exit"
+    }) &
     pid=$!
 }
 
@@ -126,13 +133,18 @@ kill_servers() {
     fi
 }
 
-# stop_server <dir> <log>: "stop", waits until the worlds are saved, cleans up
+# stop_server <dir> <log>: request a save and wait for the server process to exit.
 stop_server() {
+    local status="$1/$2.exit"
     echo "stop" >> "$1/console.in"
-    wait_for "$1/$2" 'All dimensions are saved' 90 && sleep 3
+    for i in $(seq 1 90); do
+        [ ! -s "$status" ] || break
+        sleep 1
+    done
     kill "$(cat "$1/tail.pid")" 2>/dev/null
-    kill_servers
-    wait $pid 2>/dev/null
+    [ -s "$status" ] || kill_servers
+    wait "$pid" 2>/dev/null
+    [ -s "$status" ] && [ "$(cat "$status")" = 0 ]
 }
 
 # wait_for <file> <regex> <seconds>; hang watchdog (modding-kb testing/hang-watchdog.md): before the server is up
@@ -142,6 +154,7 @@ wait_for() {
     local last=-1 quiet=0 size
     for i in $(seq 1 "$3"); do
         grep -q "$2" "$1" && return 0
+        [ ! -s "$1.exit" ] || return 1
         grep -q 'Crash report\|Failed to start\|Exception in server tick loop\|Error executing task\|Mixin apply.*failed' "$1" && return 1
         if ! grep -q 'Done (' "$1"; then
             size=$(wc -c < "$1" 2>/dev/null || echo 0)
@@ -174,8 +187,14 @@ for loader in $LOADERS; do
     case $loader in
         neoforge)
             if [ ! -f "$dir/libraries/net/neoforged/neoforge/$NEOFORGE/$ARGS_FILE" ]; then
-                curl -fsSL -o run/neoforge-installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE/neoforge-$NEOFORGE-installer.jar"
-                (cd "$dir" && "$JAVA" -jar ../neoforge-installer.jar --installServer > installer.log 2>&1)
+                if ! curl -fsSL -o run/neoforge-installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE/neoforge-$NEOFORGE-installer.jar" ||
+                    ! (cd "$dir" && "$JAVA" -jar ../neoforge-installer.jar --installServer > installer.log 2>&1) ||
+                    [ ! -f "$dir/libraries/net/neoforged/neoforge/$NEOFORGE/$ARGS_FILE" ]; then
+                    echo "$loader: could not install NeoForge $NEOFORGE"
+                    tail -20 "$dir/installer.log" 2>/dev/null
+                    FAILS=$((FAILS+1))
+                    continue
+                fi
             fi
             jar=${MOD_JAR:-$(ls -t neoforge/build/libs/reterraforged-*-neoforge-*.jar | head -1)}
             start=("$JAVA" -Drtf.selftest=true "-Drtf.run=$TAG" -Xmx$HEAP $EXTRA_JVM @libraries/net/neoforged/neoforge/$NEOFORGE/$ARGS_FILE nogui) ;;
@@ -223,7 +242,12 @@ for loader in $LOADERS; do
     fi
     stop_server "$dir" export.log
     if [ ! -f "$dir/reterraforged-preset.zip" ]; then
-        echo "$loader: preset export failed"; grep -m8 -E "Exception|ERROR|RTF" "$dir/export.log"; FAILS=$((FAILS+1)); continue
+        echo "$loader: preset export failed"
+        if ! grep -E "Requested by:|Failure message:|Mod .* requires " "$dir/export.log"; then
+            grep -m8 -E "Exception|ERROR|RTF" "$dir/export.log"
+        fi
+        FAILS=$((FAILS+1))
+        continue
     fi
 
     # LEGACY=<old version> (e.g. 0.0.9): a world made by that release of the mod with its own preset datapack, then the
@@ -489,11 +513,21 @@ for loader in $LOADERS; do
             FAILS=$((FAILS+1))
         fi
     fi
-    stop_server "$dir" console.log
+    if ! stop_server "$dir" console.log && [ -n "$COMPATIBILITY_CASE" ]; then
+        echo "$loader: the compatibility world did not save and exit"
+        FAILS=$((FAILS+1))
+        continue
+    fi
     if [ -n "$COMPATIBILITY_CASE" ]; then
+        rm -f "$dir/rtf-heights-reopened.txt"
         start_server "$dir" compatibility-restart.log
-        wait_for "$dir/compatibility-restart.log" 'Done (' 300 || FAILS=$((FAILS+1))
-        stop_server "$dir" compatibility-restart.log
+        if wait_for "$dir/compatibility-restart.log" 'Done (' 300; then
+            echo "rtf heights reopened" >> "$dir/console.in"
+            wait_for "$dir/compatibility-restart.log" 'RTF heights\] [0-9]' 300 || FAILS=$((FAILS+1))
+        else
+            FAILS=$((FAILS+1))
+        fi
+        stop_server "$dir" compatibility-restart.log || FAILS=$((FAILS+1))
     fi
     # not the mod: NeoForge 21.11+ on Windows logs failed netty epoll/kqueue native probes when the network starts;
     # a class a mixin plugin of another mod looks for and does not need (mostly client classes, other mods; on a NeoForge

@@ -29,3 +29,21 @@ Use a fresh test world for changed eligibility or biome weights.
 Coverage is per game, loader, exact mod set and test type. An available file or passing startup check establishes
 only the behavior tested for that job. The fixture matrix spans maintained Minecraft releases. Initial workflow
 branches cover 26.4 and 1.21.11, with the 1.21.1 compatibility test branch covering older candidates.
+
+## Compatibility verification follow-up
+
+[Six NeoForge profiles](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/49078332698)
+failed before world creation on 21.1.201. The required minimums in their server logs were 21.1.219 for Snow! Real Magic!
+and its libraries, 21.1.233 for Fast Noise, 21.1.234 for Naturalist, and 21.1.264 for Ecologics. Pack fixtures now
+use 21.1.264 while the existing build and minimum-loader checks exercise their original version.
+
+Before this change a startup message and any nonempty sample file could pass the reopen check. The server now reads
+the terrain again after reopening the generated save. The runner verifies clean shutdown, both full sample grids,
+the seed, biome IDs and heights. Clean shutdown checks the game process exit code and the save request, which
+works on loaders that omit the old shutdown banner. The new Python tests cover a changed seed or sample, truncated evidence and an
+incomplete shutdown.
+
+The catalog adds Biolith, Chunky, Serene Seasons and Streams Reflowing where Modrinth lists an exact game and loader
+match. The Biolith and Lithostitched combination also checks for natural Biomes O’ Plenty biomes. The new standalone
+profiles check generation and reopen. Season effects, actual Chunky pre-generation and river movement need
+dedicated behavior checks.
