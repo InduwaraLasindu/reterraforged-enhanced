@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -87,6 +88,32 @@ public final class RTFStructureTest {
 	);
 
 	private RTFStructureTest() {
+	}
+
+	public static String generate(MinecraftServer server, String id) {
+		Identifier identifier = Identifier.tryParse(id);
+		if (identifier == null) {
+			return "[RTF structure probe] FAIL invalid structure ID";
+		}
+		ServerLevel level = server.overworld();
+		var structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+				.get(ResourceKey.create(Registries.STRUCTURE, identifier));
+		if (structure.isEmpty()) {
+			return "[RTF structure probe] FAIL " + id + " is absent from the structure registry";
+		}
+		var result = level.getChunkSource().getGenerator().findNearestMapStructure(
+				level, HolderSet.direct(structure.get()), level.getRespawnData().pos(), 100, false);
+		if (result == null) {
+			return "[RTF structure probe] FAIL " + id + " not found within 100 placement rings";
+		}
+		BlockPos pos = result.getFirst();
+		ChunkAccess chunk = level.getChunk(pos.getX() >> 4, pos.getZ() >> 4, ChunkStatus.FULL, true);
+		StructureStart start = chunk.getStartForStructure(structure.get().value());
+		if (start == null || start.getPieces().isEmpty()) {
+			return "[RTF structure probe] FAIL " + id + " has no generated pieces at " + pos.toShortString();
+		}
+		return "[RTF structure probe] PASS " + id + " at " + pos.toShortString()
+				+ " with " + start.getPieces().size() + " pieces";
 	}
 
 	public static String run(MinecraftServer server) {

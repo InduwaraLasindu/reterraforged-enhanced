@@ -1,0 +1,17 @@
+{
+  "projects": [
+    {"id": "dungeons-and-taverns", "check": "built_structure"},
+    {"id": "towns-and-towers", "check": "built_structure", "standalone": false},
+    {"id": "cristellib", "check": "boot", "standalone": false},
+    {"id": "cloth-config", "check": "boot", "standalone": false},
+    {"id": "biomes-o-plenty", "check": "biomes", "namespace": "biomesoplenty", "standalone": false},
+    {"id": "terrablender", "check": "boot", "standalone": false},
+    {"id": "biolith", "check": "boot", "standalone": false},
+    {"id": "lithostitched", "check": "boot", "standalone": false}
+  ],
+  "combinations": [
+    {"id": "towns-and-towers-cristellib", "projects": ["towns-and-towers", "cristellib", "cloth-config"]},
+    {"id": "dungeons-and-taverns-biomes", "projects": ["dungeons-and-taverns", "biomes-o-plenty", "terrablender"]},
+    {"id": "biome-libraries", "projects": ["biomes-o-plenty", "terrablender", "biolith", "lithostitched"]}
+  ]
+}

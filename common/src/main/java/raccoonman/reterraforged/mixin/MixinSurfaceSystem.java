@@ -60,10 +60,15 @@ class MixinSurfaceSystem {
 	}
 	
 	public List<List<StrataRule.Layer>> reterraforged$RTFSurfaceSystem$getOrCreateStrata(Identifier name, Function<RandomSource, List<List<StrataRule.Layer>>> strata) {
-		return this.strata.computeIfAbsent(name, (k) -> {
-			PositionalRandomFactory factory = this.randomState.getOrCreateRandomFactory(GEOLOGY_RANDOM);
-			return strata.apply(factory.fromHashOf(k));
-		});
+		var cached = this.strata.get(name);
+		if (cached != null) {
+			return cached;
+		}
+		// A worldgen worker can re-enter this cache while loading another mod's classes.
+		PositionalRandomFactory factory = this.randomState.getOrCreateRandomFactory(GEOLOGY_RANDOM);
+		var layers = strata.apply(factory.fromHashOf(name));
+		var existing = this.strata.putIfAbsent(name, layers);
+		return existing != null ? existing : layers;
 	}
 
 	// rules another mod appends to the noise settings' rules (Alex's Caves through Citadel) go before our strata, which
