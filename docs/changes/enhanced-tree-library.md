@@ -14,7 +14,7 @@ There are 185 common live variants in each of 11 shapes, shared across material 
 
 ## Coverage
 
-The integration covers the original Enhanced oak, birch, acacia, dark oak, willow, pine, spruce and redwood templates that contain only the expected logs and leaves. It also covers vanilla-format tree features from the active biome graph when their trunk and leaf providers resolve to a catalogued constant palette and their ground rules and decorators are supported. This applies to those feature types regardless of which biome pack supplied the biome.
+The integration covers the original Enhanced oak, birch, acacia, dark oak, willow, pine, spruce and redwood templates that contain only the expected logs and leaves. It also covers vanilla-format tree features from the active biome graph when their trunk and leaf providers resolve to a catalogued constant palette and their ground rules and decorators are supported. Standard dirt conversion in 1.21.x and the native rule-based soil providers in 26.x are applied by the original tree callback. This includes inline ground rules used by datapacks such as Terralith. This applies to those feature types regardless of which biome pack supplied the biome.
 
 Special roots, custom feature codecs, weighted foliage, vines and cocoa in existing templates, special decorators, standalone saplings, fallen trees, fungi and unavailable or unverified palettes continue through their source features. Full named-mod compatibility and all-species coverage require individual runtime checks. The change adds no optional mod dependency.
 
@@ -23,3 +23,5 @@ Special roots, custom feature codecs, weighted foliage, vines and cocoa in exist
 Original geometry from [RTF Tree Generation Enhanced](https://github.com/InduwaraLasindu/RTF-Tree-Generation-Enhanced/tree/6f8a819). `python tools/import_tree_library.py /path/to/RTF-Tree-Generation-Enhanced` rebuilds the shipped geometry and exact palette table. The generated data stores relative positions, log axes and leaf distances, so ports can use the same asset without an NBT conversion.
 
 For a fixed-seed server check, compare the default preset with `PRESET='set:miscellaneous().enhancedTreeLibrary=true'` on Fabric and NeoForge using `tools/servertest.sh`. Compare biome and surface fingerprints, tree counts, canopy size, special-tree behavior and cross-loader parity. Run each optional biome mod with a loader and version it actually supports.
+
+The **Enhanced trees** build jobs compare the same seed with the toggle off and on, once with the original RTF biome replacements and once with them disabled. They check for differences in tree blocks and exact agreement in sampled base and surface terrain.
