@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "Utwórz",
   "reterraforged.gui.button.create.tooltip.fail": "Nie udało się utworzyć presetu",
   "reterraforged.gui.button.customBiomeFeatures": "Własne elementy biomów",
+  "reterraforged.gui.button.enhancedTreeLibrary": "Rozszerzona biblioteka drzew",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "Dodaje więcej kształtów drzew w obsługiwanych biomach Nadświata. Dotyczy nowo generowanych chunków.",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "Używaj własnych elementów biomów zamiast podstawowych (np. drzew)",
   "reterraforged.gui.button.delete": "Usuń",
   "reterraforged.gui.button.delete.tooltip.fail": "Nie udało się usunąć presetu",

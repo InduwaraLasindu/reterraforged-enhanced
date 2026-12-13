@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "Создать",
   "reterraforged.gui.button.create.tooltip.fail": "Не удалось создать пресет",
   "reterraforged.gui.button.customBiomeFeatures": "Свои элементы биомов",
+  "reterraforged.gui.button.enhancedTreeLibrary": "Расширенная библиотека деревьев",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "Добавляет больше форм деревьев в поддерживаемых биомах Верхнего мира. Применяется к новым чанкам.",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "Использовать элементы биомов мода вместо ванильных (например, деревья)",
   "reterraforged.gui.button.delete": "Удалить",
   "reterraforged.gui.button.delete.tooltip.fail": "Не удалось удалить пресет",

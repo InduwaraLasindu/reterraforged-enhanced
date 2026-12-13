@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "만들기",
   "reterraforged.gui.button.create.tooltip.fail": "프리셋을 만들지 못했습니다",
   "reterraforged.gui.button.customBiomeFeatures": "자체 생물 군계 지형지물",
+  "reterraforged.gui.button.enhancedTreeLibrary": "확장 나무 라이브러리",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "지원되는 오버월드 생물 군계에서 더 다양한 나무 모양을 사용합니다. 새로 생성되는 청크에 적용됩니다.",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "바닐라 대신 자체 생물 군계 지형지물(나무 등)을 사용합니다",
   "reterraforged.gui.button.delete": "삭제",
   "reterraforged.gui.button.delete.tooltip.fail": "프리셋을 삭제하지 못했습니다",
