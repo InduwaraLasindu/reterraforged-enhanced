@@ -20,7 +20,11 @@
     {"id":"snow-real-magic","check":"boot"},
     {"id":"oh-the-trees-youll-grow","check":"boot"},
     {"id":"grass-overhaul","check":"boot"},
-    {"id":"ecologics","check":"boot"}
+    {"id":"ecologics","check":"boot"},
+    {"id":"biolith","check":"boot"},
+    {"id":"chunky","check":"boot"},
+    {"id":"serene-seasons","check":"boot"},
+    {"id":"streams-reflowing","check":"boot"}
   ],
   "combinations": [
     {"id":"mixed-biomes","projects":["biomes-o-plenty","oh-the-biomes-weve-gone"]},
@@ -29,6 +33,9 @@
     {"id":"structure-spacing","projects":["moogs-voyager-structures","sparsestructures"]},
     {"id":"cold-biomes","projects":["biomes-o-plenty","snow-real-magic","ecologics"]},
     {"id":"vegetation-in-biomes","projects":["biomes-o-plenty","oh-the-trees-youll-grow","grass-overhaul"]},
-    {"id":"optimization-stack","projects":["ksyxis","zfastnoise"]}
+    {"id":"optimization-stack","projects":["ksyxis","zfastnoise"]},
+    {"id":"biome-provider-stack","projects":["biomes-o-plenty","lithostitched","biolith"]},
+    {"id":"seasonal-biomes","projects":["biomes-o-plenty","serene-seasons"]},
+    {"id":"pregeneration-stack","projects":["chunky","ksyxis"]}
   ]
 }

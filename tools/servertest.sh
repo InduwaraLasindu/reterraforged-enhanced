@@ -62,7 +62,10 @@ LOADERS=${*:-"neoforge fabric"}
 prop() { grep "^$1=" gradle.properties | cut -d= -f2- | tr -d '
 '; }
 MC=$(prop minecraft_version)
-NEOFORGE=$(prop neoforge_version)
+if [ -n "$COMPATIBILITY_CASE" ]; then
+    NEOFORGE=$(prop neoforge_compatibility_version)
+fi
+NEOFORGE=${NEOFORGE:-$(prop neoforge_version)}
 # the Fabric server runs the newest loader and Fabric API (fabric_*_test_version: current C2ME and Regions Unexplored
 # need them), not the ones the mod is built against and requires (fabric_*_version: the minimum, CI checks it apart);
 # FABRIC_LOADER= / FABRIC_API= override both
@@ -174,8 +177,14 @@ for loader in $LOADERS; do
     case $loader in
         neoforge)
             if [ ! -f "$dir/libraries/net/neoforged/neoforge/$NEOFORGE/$ARGS_FILE" ]; then
-                curl -fsSL -o run/neoforge-installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE/neoforge-$NEOFORGE-installer.jar"
-                (cd "$dir" && "$JAVA" -jar ../neoforge-installer.jar --installServer > installer.log 2>&1)
+                if ! curl -fsSL -o run/neoforge-installer.jar "https://maven.neoforged.net/releases/net/neoforged/neoforge/$NEOFORGE/neoforge-$NEOFORGE-installer.jar" ||
+                    ! (cd "$dir" && "$JAVA" -jar ../neoforge-installer.jar --installServer > installer.log 2>&1) ||
+                    [ ! -f "$dir/libraries/net/neoforged/neoforge/$NEOFORGE/$ARGS_FILE" ]; then
+                    echo "$loader: could not install NeoForge $NEOFORGE"
+                    tail -20 "$dir/installer.log" 2>/dev/null
+                    FAILS=$((FAILS+1))
+                    continue
+                fi
             fi
             jar=${MOD_JAR:-$(ls -t neoforge/build/libs/reterraforged-*-neoforge-*.jar | head -1)}
             start=("$JAVA" -Drtf.selftest=true "-Drtf.run=$TAG" -Xmx$HEAP $EXTRA_JVM @libraries/net/neoforged/neoforge/$NEOFORGE/$ARGS_FILE nogui) ;;
@@ -223,7 +232,12 @@ for loader in $LOADERS; do
     fi
     stop_server "$dir" export.log
     if [ ! -f "$dir/reterraforged-preset.zip" ]; then
-        echo "$loader: preset export failed"; grep -m8 -E "Exception|ERROR|RTF" "$dir/export.log"; FAILS=$((FAILS+1)); continue
+        echo "$loader: preset export failed"
+        if ! grep -E "Requested by:|Failure message:|Mod .* requires " "$dir/export.log"; then
+            grep -m8 -E "Exception|ERROR|RTF" "$dir/export.log"
+        fi
+        FAILS=$((FAILS+1))
+        continue
     fi
 
     # LEGACY=<old version> (e.g. 0.0.9): a world made by that release of the mod with its own preset datapack, then the
@@ -491,15 +505,24 @@ for loader in $LOADERS; do
     fi
     stop_server "$dir" console.log
     if [ -n "$COMPATIBILITY_CASE" ]; then
+        rm -f "$dir/rtf-heights-reopened.txt"
         start_server "$dir" compatibility-restart.log
-        wait_for "$dir/compatibility-restart.log" 'Done (' 300 || FAILS=$((FAILS+1))
+        if wait_for "$dir/compatibility-restart.log" 'Done (' 300; then
+            echo "rtf heights reopened" >> "$dir/console.in"
+            wait_for "$dir/compatibility-restart.log" 'RTF heights\] [0-9]' 300 || FAILS=$((FAILS+1))
+        else
+            FAILS=$((FAILS+1))
+        fi
         stop_server "$dir" compatibility-restart.log
+        grep -q 'All dimensions are saved' "$dir/compatibility-restart.log" || FAILS=$((FAILS+1))
     fi
     # not the mod: NeoForge 21.11+ on Windows logs failed netty epoll/kqueue native probes when the network starts;
     # a class a mixin plugin of another mod looks for and does not need (mostly client classes, other mods; on a NeoForge
     # server C2ME's client module names client classes, which the dist cleaner refuses with an ERROR line); Biomes O' Plenty on a Fabric server: its boats without a data fixer;
     # 26.2+ reads system info with OSHI, which fails on Windows with broken performance counters (Perflib)
     noise='Error loading class: |No data fixer registered for|Yggdrasil|api\.minecraftservices\.com/publickeys|UnknownHostException: api\.minecraftservices\.com|SocketTimeoutException: Connect timed out|io\.netty\.channel\.(epoll|kqueue)|Only supported on (Linux|OSX/BSD)|oshi\.|Win32Exception|Perflib|for invalid dist DEDICATED_SERVER'
+    # Offline world tests can proceed when Minecraft's external service discovery rejects the CI runner.
+    noise="$noise"'|\[Minecraft Services Discovery/ERROR\] \[mojang/MinecraftClient\]: Got an error with a html body connecting to https://discovery\.minecraftservices\.com/minecraft/client|^com\.mojang\.authlib\.exceptions\.MinecraftClientHttpException: Status: 403$|^com\.mojang\.authlib\.exceptions\.MinecraftClientException: Services are unavailable$|at com\.mojang\.authlib\.minecraft\.client\.MinecraftClient\.buildHttpException\('
     errors=$(grep -E '/ERROR\]|Exception|Caused by' "$dir/console.log" | grep -vE "$noise" | grep -c .)
     # but a mixin of this mod that misses its target is one, whatever the class (a WARN line only)
     errors=$((errors + $(grep -cE '@Mixin target .* was not found .* from mod reterraforged' "$dir/console.log")))
