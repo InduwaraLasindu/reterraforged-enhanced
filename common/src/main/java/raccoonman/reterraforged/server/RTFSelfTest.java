@@ -55,6 +55,7 @@ import raccoonman.reterraforged.data.worldgen.preset.settings.StructureSettings;
 import raccoonman.reterraforged.server.stress.RTFEffectTest;
 import raccoonman.reterraforged.server.stress.RTFStressTest;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
+import raccoonman.reterraforged.world.worldgen.surface.RTFSurfaceSystem;
 import raccoonman.reterraforged.world.worldgen.densityfunction.CellSampler;
 import raccoonman.reterraforged.world.worldgen.feature.template.SaplingTrees;
 import raccoonman.reterraforged.world.worldgen.feature.template.TemplateFeature;
@@ -151,7 +152,11 @@ public final class RTFSelfTest {
 			String result = RTFStreamsFlowTest.start(ctx.getSource().getServer());
 			ctx.getSource().sendSuccess(() -> Component.literal(result), false);
 			return 1;
-		})).then(Commands.literal("structures").executes(ctx -> {
+		})).then(Commands.literal("structureprobe").then(Commands.argument("id", StringArgument.greedyString()).executes(ctx -> {
+			String result = RTFStructureTest.generate(ctx.getSource().getServer(), StringArgument.getString(ctx, "id"));
+			ctx.getSource().sendSuccess(() -> Component.literal(result), false);
+			return 1;
+		}))).then(Commands.literal("structures").executes(ctx -> {
 			String result = RTFStructureTest.run(ctx.getSource().getServer());
 			ctx.getSource().sendSuccess(() -> Component.literal(result), false);
 			return 1;
@@ -365,6 +370,14 @@ public final class RTFSelfTest {
 		if ((Object) level.getChunkSource().randomState() instanceof RTFRandomState randomState && randomState.generatorContext() != null) {
 			check("overworld uses the ReTerraForged generator", true);
 			this.checkTerrainColumnOrder(randomState);
+			var surface = (RTFSurfaceSystem) (Object) level.getChunkSource().randomState().materialSystem();
+			var key = RTFCommon.location("selftest/nested_strata");
+			var layers = surface.getOrCreateStrata(key, outer -> {
+				surface.getOrCreateStrata(key, inner -> List.of(List.of()));
+				return List.of();
+			});
+			var cached = surface.getOrCreateStrata(key, ignored -> List.of());
+			check("a nested strata request keeps the first completed layers", layers.size() == 1 && cached == layers);
 		} else {
 			check("overworld uses the ReTerraForged generator", false);
 		}

@@ -11,6 +11,7 @@
 # "rtf biomemods" in both worlds: the vanilla export world is the reference for the other mods' biomes.
 # COMPATIBILITY_CASE installs the test profile's exact roots and reopens the generated world.
 # COMPATIBILITY_BIOMES records per-biome results for profiles that need biome coverage.
+# COMPATIBILITY_STRUCTURES requires generated pieces for a named naturally located structure.
 # After the self test "rtf heights" writes the world's shape (run/heights-<loader>.txt); with both loaders the two must
 # be identical. More (the FreeTerraForged release test plan): SEED=<number or text> another seed; PRESET=set:...seaLevel=
 # ...;...lavaLevel=... with EXTREMES=1 checks such a world ("rtf extremes"); HEIGHTS_REF=<file> [HEIGHTS_MODE=heights|
@@ -497,6 +498,12 @@ for loader in $LOADERS; do
             echo "  locate $s: found from $found of $n places, median distance $median"
         done
     fi
+    for structure in $COMPATIBILITY_STRUCTURES; do
+        echo "rtf structureprobe $structure" >> "$dir/console.in"
+        if ! wait_for "$dir/console.log" "RTF structure probe\\] \\(PASS\\|FAIL\\) $structure" 600; then
+            FAILS=$((FAILS+1))
+        fi
+    done
     # every overworld structure near the spawn, built and checked (RTFStructureTest); SKIP_STRUCTURES=1 for quick runs
     if [ -n "$SKIP_STRUCTURES" ]; then
         structures="RTF structures] PASS (skipped)"
