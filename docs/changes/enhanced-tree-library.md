@@ -1,0 +1,25 @@
+# Enhanced Tree Library
+
+Minecraft 1.21.1, 1.21.11, 26.3 and 26.4 on Fabric and NeoForge. Extends the vegetation work in [the roadmap](../roadmap/README.md).
+
+## Use the library
+
+Turn on **Enhanced Tree Library** in the preset editor under **Miscellaneous**. A server preset can set `"enhancedTreeLibrary": true` in its `miscellaneous` object. The default is off, including for old presets that omit the field. The change applies to new chunks in the Enhanced Overworld. The separate **Custom Biome Features** setting still controls the preset's existing biome modifiers.
+
+## What changes
+
+The preset used its small original template pools and the trees supplied by the active biome packs. The library substitutes a new shape at the selected placement for eligible tree features. It keeps the original biome and feature order, placement modifiers, density sliders, and selector branches. The implementation reads the actual material providers in the selected tree and checks its whole footprint, including ground support, fluids, height and the currently writable area, before placing its first block. When a replacement cannot be placed, the original feature runs once. Ordinary saplings continue to use their own growth path.
+
+There are 185 common live variants in each of 11 shapes, shared across material palettes. The variant is chosen with a position-derived random stream and a height range around the original tree. Native bees are handled by the original decorator pass. Successful replacement changes tree shape and can change subsequent random outcomes of the same native feature. Old chunks keep their existing blocks.
+
+## Coverage
+
+The integration covers the original Enhanced oak, birch, acacia, dark oak, willow, pine, spruce and redwood templates that contain only the expected logs and leaves. It also covers vanilla-format tree features from the active biome graph when their trunk and leaf providers resolve to a catalogued constant palette and their ground rules and decorators are supported. This applies to those feature types regardless of which biome pack supplied the biome.
+
+Special roots, custom feature codecs, weighted foliage, vines and cocoa in existing templates, special decorators, standalone saplings, fallen trees, fungi and unavailable or unverified palettes continue through their source features. Full named-mod compatibility and all-species coverage require individual runtime checks. The change adds no optional mod dependency.
+
+## Assets and verification
+
+Original geometry from [RTF Tree Generation Enhanced](https://github.com/InduwaraLasindu/RTF-Tree-Generation-Enhanced/tree/6f8a819). `python tools/import_tree_library.py /path/to/RTF-Tree-Generation-Enhanced` rebuilds the shipped geometry and exact palette table. The generated data stores relative positions, log axes and leaf distances, so ports can use the same asset without an NBT conversion.
+
+For a fixed-seed server check, compare the default preset with `PRESET='set:miscellaneous().enhancedTreeLibrary=true'` on Fabric and NeoForge using `tools/servertest.sh`. Compare biome and surface fingerprints, tree counts, canopy size, special-tree behavior and cross-loader parity. Run each optional biome mod with a loader and version it actually supports.

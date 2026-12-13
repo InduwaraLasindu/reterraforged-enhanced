@@ -38,11 +38,13 @@ public class MiscellaneousSettings {
 		// presets saved before have the usual amounts (#37)
 		Codec.FLOAT.optionalFieldOf("grassDensity", 1.0F).forGetter((s) -> s.grassDensity),
 		Codec.FLOAT.optionalFieldOf("treeDensity", 1.0F).forGetter((s) -> s.treeDensity),
-		Codec.FLOAT.optionalFieldOf("plantDensity", 1.0F).forGetter((s) -> s.plantDensity)
-	).apply(instance, (settings, grassDensity, treeDensity, plantDensity) -> {
+		Codec.FLOAT.optionalFieldOf("plantDensity", 1.0F).forGetter((s) -> s.plantDensity),
+		Codec.BOOL.optionalFieldOf("enhancedTreeLibrary", false).forGetter((s) -> s.enhancedTreeLibrary)
+	).apply(instance, (settings, grassDensity, treeDensity, plantDensity, enhancedTreeLibrary) -> {
 		settings.grassDensity = grassDensity;
 		settings.treeDensity = treeDensity;
 		settings.plantDensity = plantDensity;
+		settings.enhancedTreeLibrary = enhancedTreeLibrary;
 		return settings;
 	}));
 	public static final int SETTINGS_VERSION = 2;
@@ -59,6 +61,7 @@ public class MiscellaneousSettings {
 	public int settingsVersion = SETTINGS_VERSION;
 	public boolean naturalSnowDecorator;
 	public boolean customBiomeFeatures;
+	public boolean enhancedTreeLibrary;
 	// with custom biome features: 1 the usual amount, 0 none (PresetBiomeModifierData, VegetationDensity)
 	public float grassDensity = 1.0F;
 	public float treeDensity = 1.0F;
@@ -128,6 +131,7 @@ public class MiscellaneousSettings {
 		copy.grassDensity = this.grassDensity;
 		copy.treeDensity = this.treeDensity;
 		copy.plantDensity = this.plantDensity;
+		copy.enhancedTreeLibrary = this.enhancedTreeLibrary;
 		return copy;
 	}
 

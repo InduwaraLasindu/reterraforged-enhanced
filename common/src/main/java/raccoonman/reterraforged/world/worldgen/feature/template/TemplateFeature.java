@@ -29,6 +29,7 @@ import raccoonman.reterraforged.world.worldgen.feature.template.paste.Paste;
 import raccoonman.reterraforged.world.worldgen.feature.template.paste.PasteConfig;
 import raccoonman.reterraforged.world.worldgen.feature.template.paste.PasteType;
 import raccoonman.reterraforged.world.worldgen.feature.template.placement.TemplatePlacement;
+import raccoonman.reterraforged.world.worldgen.feature.template.placement.TemplatePlacements;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.Dimensions;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.FeatureTemplate;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.TemplateContext;
@@ -73,7 +74,13 @@ public class TemplateFeature extends Feature<Config<?>> {
 	
 	        Paste paste = pasteType.get(template);
 	        T buffer = placement.createContext();
-	        if (paste.apply(world, buffer, pos, mirror, rotation, placement, config.paste())) {
+	        boolean replaced = pasteType == FeatureTemplate.WORLD_GEN && !modified && EnhancedTrees.active(world)
+	            && placement.equals(TemplatePlacements.tree())
+	            && EnhancedTrees.placeTemplate(world, pos, templateName, template, mirror, rotation, (target, state) -> {
+	                world.setBlock(target, state, 2);
+	                buffer.recordState(target, state);
+	            });
+	        if (replaced || paste.apply(world, buffer, pos, mirror, rotation, placement, config.paste())) {
 	            ResourceLocation biome = world.getBiome(pos).unwrapKey().map(ResourceKey::location).orElse(null);
 	            for (TemplateDecorator<T> decorator : decoratorConfig.getDecorators(biome)) {
 	                decorator.apply(world, buffer, rand, modified);

@@ -13,6 +13,8 @@
   "reterraforged.gui.button.create": "Create",
   "reterraforged.gui.button.create.tooltip.fail": "Failed to create preset",
   "reterraforged.gui.button.customBiomeFeatures": "Custom Biome Features",
+  "reterraforged.gui.button.enhancedTreeLibrary": "Enhanced Tree Library",
+  "reterraforged.gui.button.enhancedTreeLibrary.tooltip": "Use more tree shapes in supported Overworld biomes. Applies to newly generated chunks.",
   "reterraforged.gui.button.customBiomeFeatures.tooltip": "Use custom biome features in place of vanilla ones (such as trees)",
   "reterraforged.gui.button.delete": "Delete",
   "reterraforged.gui.button.delete.tooltip.fail": "Failed to delete preset",

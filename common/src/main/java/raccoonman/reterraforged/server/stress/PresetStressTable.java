@@ -103,6 +103,7 @@ final class PresetStressTable {
 		Setting.ofInt("miscellaneous().snowLine.peakDepth", 1, MiscellaneousSettings.SnowLine.MAX_DEPTH, (p, v) -> p.miscellaneous().snowLine.peakDepth = v),
 		Setting.ofInt("miscellaneous().snowLine.depthRange", 1, 256, (p, v) -> p.miscellaneous().snowLine.depthRange = v),
 		Setting.ofBoolean("miscellaneous().customBiomeFeatures", (p, v) -> p.miscellaneous().customBiomeFeatures = v),
+		Setting.ofBoolean("miscellaneous().enhancedTreeLibrary", (p, v) -> p.miscellaneous().enhancedTreeLibrary = v),
 		Setting.ofFloat("miscellaneous().grassDensity", 0.0F, MiscellaneousSettings.MAX_GRASS_DENSITY, (p, v) -> p.miscellaneous().grassDensity = v),
 		Setting.ofFloat("miscellaneous().treeDensity", 0.0F, MiscellaneousSettings.MAX_TREE_DENSITY, (p, v) -> p.miscellaneous().treeDensity = v),
 		Setting.ofFloat("miscellaneous().plantDensity", 0.0F, MiscellaneousSettings.MAX_PLANT_DENSITY, (p, v) -> p.miscellaneous().plantDensity = v),
