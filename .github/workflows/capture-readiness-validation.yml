@@ -1,8 +1,8 @@
-name: Capture readiness validation
+name: SeedGen class-loading validation
 
 on:
   push:
-    branches: [validation/capture-readiness]
+    branches: [enhanced/seedgen-validation]
 
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
     steps:
       - id: targets
         run: |
-          echo 'matrix={"include":[{"name":"1.21.11","ref":"a9ef9e161958e044bbdaa8c1396eef2cdb3d1719","loader":"fabric","profile":"standard","suite":"full"},{"name":"1.21.11","ref":"a9ef9e161958e044bbdaa8c1396eef2cdb3d1719","loader":"neoforge","profile":"standard","suite":"full"},{"name":"26.2","ref":"491c3b7c42155164ef3cb37b12d43336db2c842b","loader":"fabric","profile":"standard","suite":"full"},{"name":"26.2","ref":"491c3b7c42155164ef3cb37b12d43336db2c842b","loader":"neoforge","profile":"standard","suite":"full"},{"name":"26.3","ref":"0bf496f5b1c466c02f05e2fd2170469ecd885763","loader":"fabric","profile":"standard","suite":"full"},{"name":"26.3","ref":"0bf496f5b1c466c02f05e2fd2170469ecd885763","loader":"neoforge","profile":"standard","suite":"full"},{"name":"26.4","ref":"6cd51bf10e46489b6709766cfc5cc6082e826c48","loader":"fabric","profile":"standard","suite":"full"},{"name":"26.4","ref":"6cd51bf10e46489b6709766cfc5cc6082e826c48","loader":"neoforge","profile":"standard","suite":"full"},{"name":"1.21.11","ref":"a9ef9e161958e044bbdaa8c1396eef2cdb3d1719","loader":"fabric","profile":"distant-horizons-seedgen","suite":"world"},{"name":"1.21.11","ref":"a9ef9e161958e044bbdaa8c1396eef2cdb3d1719","loader":"fabric","profile":"voxy-seedgen","suite":"world"},{"name":"26.2","ref":"491c3b7c42155164ef3cb37b12d43336db2c842b","loader":"fabric","profile":"voxy-seedgen","suite":"world"},{"name":"26.3","ref":"0bf496f5b1c466c02f05e2fd2170469ecd885763","loader":"neoforge","profile":"distant-horizons-seedgen","suite":"world"}]}' >> "$GITHUB_OUTPUT"
+          echo 'matrix={"include":[{"name":"26.3","ref":"67da445cd9456bad69ff7829c0542b9aabd94334","loader":"neoforge","profile":"distant-horizons-seedgen","suite":"world"}]}' >> "$GITHUB_OUTPUT"
 
   playtest:
     needs: plan
@@ -94,6 +94,9 @@ jobs:
 
       - name: Playtest Minecraft
         run: bash automation/tools/playtest.sh source evidence
+
+      - name: Confirm the surface context was linked before world entry
+        run: grep -F 'MaterialRuleContext before the SeedGen development world' evidence/logs/world-client.log
 
       - name: Write review bundle
         if: ${{ !cancelled() }}

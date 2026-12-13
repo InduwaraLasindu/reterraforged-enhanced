@@ -44,6 +44,7 @@ BLOCKERS = (
     (r"GLSL 4\.60 is not supported", "The graphics driver rejected Voxy's GLSL 4.60 shader."),
     (r"Shader compilation failed of type", "The graphics driver failed to compile a shader."),
     (r"IllegalStateException: Recursive update[\s\S]{0,1200}getOrCreateStrata", "A nested rock-layer cache request crashed chunk generation."),
+    (r"ClassCircularityError: [^\n]*MaterialRuleContext", "The client crashed while loading the material rule context during chunk generation."),
     (r"ClassCastException: [^\n]*AnnotationNode[\s\S]{0,700}FactoryRedirectWrapperMixinTransformer",
      "The client's MixinExtras could not read the SeedGen redirect targets. Check the Fabric Loader version."),
     (r"Mixin apply for mod (?:voxyseedgen|seedrenderer) failed", "The SeedGen mixin failed to load."),
