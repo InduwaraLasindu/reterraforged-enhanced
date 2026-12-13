@@ -139,7 +139,9 @@ public final class RTFBiomeModTest {
 			var registry = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BIOME);
 			List<String> regions = new ArrayList<>();
 			List<terrablender.api.Region> list = terrablender.api.Regions.get(terrablender.api.RegionType.OVERWORLD);
+			List<String> regionIds = new ArrayList<>();
 			for (int r = 0; r < list.size(); r++) {
+				regionIds.add(r + " " + list.get(r).getName());
 				final int index = r;
 				list.get(r).addBiomes(registry, (pair) -> {
 					Climate.ParameterPoint p = pair.getFirst();
@@ -149,6 +151,7 @@ public final class RTFBiomeModTest {
 				});
 			}
 			Files.write(server.getServerDirectory().resolve("rtf-regions.txt"), regions);
+			Files.write(server.getServerDirectory().resolve("rtf-region-ids.txt"), regionIds);
 			var gen = level.getChunkSource().getGenerator();
 			var rs = level.getChunkSource().randomState();
 			boolean rtf = (Object) rs instanceof RTFRandomState s && s.generatorContext() != null;

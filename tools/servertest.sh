@@ -9,6 +9,8 @@
 # PRESET=min|max|random:N exports a stress test preset instead of "Default" (tools/stressworld.sh).
 # MODS="biomes-o-plenty ..." also installs these Modrinth projects with their dependencies (tools/extramods.sh) and runs
 # "rtf biomemods" in both worlds: the vanilla export world is the reference for the other mods' biomes.
+# COMPATIBILITY_CASE installs the test profile's exact roots and reopens the generated world.
+# COMPATIBILITY_BIOMES records per-biome results for profiles that need biome coverage.
 # After the self test "rtf heights" writes the world's shape (run/heights-<loader>.txt); with both loaders the two must
 # be identical. More (the FreeTerraForged release test plan): SEED=<number or text> another seed; PRESET=set:...seaLevel=
 # ...;...lavaLevel=... with EXTREMES=1 checks such a world ("rtf extremes"); HEIGHTS_REF=<file> [HEIGHTS_MODE=heights|
@@ -103,7 +105,7 @@ PY=$(command -v python3 >/dev/null && python3 -c '' 2>/dev/null && echo python3 
 # a modpack with Biomes O' Plenty and the like gets 4 GB (the biome mod test after the structure test filled 3 GB on
 # Fabric), the mod alone 3 GB
 # VEGETATION: the chunks of its biomes are still in memory when the self test starts (out of memory on Fabric with 3G)
-HEAP=$([ -n "$MODS$VEGETATION" ] && echo 4G || echo 3G)
+HEAP=$([ -n "$MODS$VEGETATION$COMPATIBILITY_CASE" ] && echo 4G || echo 3G)
 PORT=${PORT:-25599}  # another port lets two checkouts test at the same time
 TAG=$(pwd | cksum | cut -d' ' -f1)  # marks this checkout's server processes (a number: MSYS rewrites path-like args)
 FAILS=0
@@ -191,7 +193,11 @@ for loader in $LOADERS; do
     esac
     rm -f "$dir"/mods/reterraforged-*.jar
     cp "$jar" "$dir/mods/"
-    bash tools/extramods.sh $loader "$dir/mods" $MODS || { FAILS=$((FAILS+1)); continue; }
+    if [ -n "$COMPATIBILITY_CASE" ]; then
+        "$PY" tools/compatibility/run.py install "$COMPATIBILITY_CASE" "$dir/mods" || { FAILS=$((FAILS+1)); continue; }
+    else
+        bash tools/extramods.sh $loader "$dir/mods" $MODS || { FAILS=$((FAILS+1)); continue; }
+    fi
     echo "eula=true" > "$dir/eula.txt"
     # pause-when-empty-seconds (1.21.2+, 60 by default): a server with no one on it stops ticking, entities too
     props="online-mode=false\nserver-port=$PORT\nlevel-seed=${SEED:-20261013}\nspawn-protection=0\nmax-players=5\nmax-tick-time=${MAX_TICK_TIME:--1}\nwhite-list=false\npause-when-empty-seconds=0\n"
@@ -476,11 +482,19 @@ for loader in $LOADERS; do
         structures=$(grep -o 'RTF structures\] \(PASS\|FAIL\).*' "$dir/console.log" | tail -1 | cut -c1-400)
     fi
     # NOPRESET=1: a vanilla world, nothing to compare the other mods' biomes with
-    if [ -n "$MODS" ] && [ -z "$NOPRESET" ]; then
+    if [ -n "$MODS$COMPATIBILITY_BIOMES" ] && [ -z "$NOPRESET" ]; then
+        rm -f "$dir/rtf-biomemods-rtf.txt"
         echo "rtf biomemods" >> "$dir/console.in"
-        wait_for "$dir/console.log" 'RTF biomemods\] \(rtf\|FAIL\)' 1200
+        if ! wait_for "$dir/console.log" 'RTF biomemods\] \(rtf\|FAIL\)' 1200; then
+            FAILS=$((FAILS+1))
+        fi
     fi
     stop_server "$dir" console.log
+    if [ -n "$COMPATIBILITY_CASE" ]; then
+        start_server "$dir" compatibility-restart.log
+        wait_for "$dir/compatibility-restart.log" 'Done (' 300 || FAILS=$((FAILS+1))
+        stop_server "$dir" compatibility-restart.log
+    fi
     # not the mod: NeoForge 21.11+ on Windows logs failed netty epoll/kqueue native probes when the network starts;
     # a class a mixin plugin of another mod looks for and does not need (mostly client classes, other mods; on a NeoForge
     # server C2ME's client module names client classes, which the dist cleaner refuses with an ERROR line); Biomes O' Plenty on a Fabric server: its boats without a data fixer;

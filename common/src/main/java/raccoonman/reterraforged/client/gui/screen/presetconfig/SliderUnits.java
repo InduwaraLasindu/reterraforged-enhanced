@@ -46,6 +46,7 @@ final class SliderUnits {
 		UNITS.put(RTFTranslationKeys.GUI_SLIDER_LOWLAND_SWAMPS, Unit.BLOCKS_OR_OFF);
 		UNITS.put(RTFTranslationKeys.GUI_SLIDER_SWAMP_MAX_HEIGHT, Unit.BLOCKS_OR_OFF);
 		UNITS.put(RTFTranslationKeys.GUI_SLIDER_SWAMP_BASINS, Unit.PERCENT_OR_OFF);
+		UNITS.put(RTFTranslationKeys.GUI_SLIDER_TERRABLENDER_REGION_WEIGHT, Unit.INTEGER_PERCENT);
 	}
 
 	private SliderUnits() {
@@ -61,6 +62,7 @@ final class SliderUnits {
 		BLOCKS(RTFTranslationKeys.GUI_UNIT_BLOCKS),
 		Y(RTFTranslationKeys.GUI_UNIT_Y),
 		SCALE(RTFTranslationKeys.GUI_UNIT_SCALE),
+		INTEGER_PERCENT(RTFTranslationKeys.GUI_UNIT_PERCENT),
 		PERCENT(RTFTranslationKeys.GUI_UNIT_PERCENT) {
 			@Override
 			String number(String shown) {
