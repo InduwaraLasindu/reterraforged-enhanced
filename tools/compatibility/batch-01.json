@@ -1,0 +1,34 @@
+{
+  "batch": 1,
+  "projects": [
+    {"id":"terrablender","check":"boot"},
+    {"id":"biomes-o-plenty","check":"biomes","namespace":"biomesoplenty"},
+    {"id":"yungs-api","check":"boot"},
+    {"id":"lithostitched","check":"boot"},
+    {"id":"dynamictrees","check":"boot"},
+    {"id":"trek","check":"structures"},
+    {"id":"oh-the-biomes-weve-gone","check":"biomes","namespace":"biomeswevegone"},
+    {"id":"naturalist","check":"boot"},
+    {"id":"vanillabackport","check":"boot"},
+    {"id":"natures-spirit","check":"biomes","namespace":"natures_spirit"},
+    {"id":"zfastnoise","check":"boot"},
+    {"id":"regions-unexplored","check":"biomes","namespace":"regions_unexplored"},
+    {"id":"structory","check":"structures"},
+    {"id":"ksyxis","check":"boot"},
+    {"id":"moogs-voyager-structures","check":"structures"},
+    {"id":"sparsestructures","check":"boot"},
+    {"id":"snow-real-magic","check":"boot"},
+    {"id":"oh-the-trees-youll-grow","check":"boot"},
+    {"id":"grass-overhaul","check":"boot"},
+    {"id":"ecologics","check":"boot"}
+  ],
+  "combinations": [
+    {"id":"mixed-biomes","projects":["biomes-o-plenty","oh-the-biomes-weve-gone"]},
+    {"id":"lithostitched-biomes","projects":["biomes-o-plenty","regions-unexplored","lithostitched"]},
+    {"id":"structures-in-biomes","projects":["biomes-o-plenty","moogs-voyager-structures"]},
+    {"id":"structure-spacing","projects":["moogs-voyager-structures","sparsestructures"]},
+    {"id":"cold-biomes","projects":["biomes-o-plenty","snow-real-magic","ecologics"]},
+    {"id":"vegetation-in-biomes","projects":["biomes-o-plenty","oh-the-trees-youll-grow","grass-overhaul"]},
+    {"id":"optimization-stack","projects":["ksyxis","zfastnoise"]}
+  ]
+}

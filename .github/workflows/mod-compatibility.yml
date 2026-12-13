@@ -1,0 +1,95 @@
+name: Mod compatibility
+
+on:
+  push:
+    branches: ['enhanced/compatibility-batch-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mod-compatibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.value }}
+      java: ${{ steps.matrix.outputs.java }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: matrix
+        name: Select mod files for this branch's Minecraft version
+        run: |
+          set -euo pipefail
+          matrix=$(python3 tools/compatibility/run.py plan)
+          printf 'value=%s\n' "$matrix" >> "$GITHUB_OUTPUT"
+          case "$(sed -n 's/^minecraft_version=//p' gradle.properties)" in
+            26.*) echo 'java=25' ;;
+            *) echo 'java=21' ;;
+          esac >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.plan.outputs.java }}
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build and unit tests
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          ./gradlew build --console=plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compatibility-jars
+          path: |
+            fabric/build/libs/reterraforged-*-fabric-*.jar
+            neoforge/build/libs/reterraforged-*-neoforge-*.jar
+          if-no-files-found: error
+
+  worlds:
+    name: ${{ matrix.loader }} / ${{ matrix.name }}
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.plan.outputs.java }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: compatibility-jars
+      - name: Generate and reopen a compatibility world
+        env:
+          COMPATIBILITY_PROFILE: ${{ toJSON(matrix) }}
+        run: python3 tools/compatibility/run.py run "$COMPATIBILITY_PROFILE"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: compatibility-${{ matrix.loader }}-${{ matrix.name }}
+          path: |
+            run/compatibility-case.json
+            run/heights-*.txt
+            run/server-*/compatibility-mods.json
+            run/server-*/*.log
+            run/server-*/rtf-*.txt
+          if-no-files-found: warn
