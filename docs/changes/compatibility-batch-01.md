@@ -29,3 +29,22 @@ Use a fresh test world for changed eligibility or biome weights.
 Coverage is per game, loader, exact mod set and test type. An available file or passing startup check establishes
 only the behavior tested for that job. The fixture matrix spans maintained Minecraft releases. Initial workflow
 branches cover 26.4 and 1.21.11, with the 1.21.1 compatibility test branch covering older candidates.
+
+## Compatibility verification follow-up
+
+The previous [1.21.11 compatibility run](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/49079111406)
+passed on both loaders. This follow-up strengthens its terrain and save checks and extends the fixture list.
+
+Before this change a startup message and any nonempty sample file could pass the reopen check. The server now reads
+the terrain again after reopening the generated save. The runner verifies clean shutdown, both full sample grids,
+the seed, biome IDs and heights. The new Python tests cover a changed seed or sample, truncated evidence and an
+incomplete shutdown.
+
+The catalog adds Biolith, Chunky, Serene Seasons and Streams Reflowing where Modrinth lists an exact game and loader
+match. The Biolith and Lithostitched combination also checks for natural Biomes O’ Plenty biomes. The new standalone
+profiles check generation and reopen. Season effects, actual Chunky pre-generation and river movement need
+dedicated behavior checks.
+
+Preset encoding and decoding now reject cycles formed by the configured biome-tag imports. Existing presets without
+imports and acyclic imports keep their existing format and behavior. Repeated or direct self-references keep the
+exporter's existing handling. Tags defined by other packs still resolve through Minecraft's registry.
