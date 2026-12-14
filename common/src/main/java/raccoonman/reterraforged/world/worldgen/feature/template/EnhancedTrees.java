@@ -78,22 +78,18 @@ public final class EnhancedTrees {
         if (family == Family.CONIFER && log.is(Blocks.SPRUCE_LOG) && nativeHeight >= 17) {
             family = Family.REDWOOD;
         }
-        TreeGeometry shape = family == null ? null : family.choose(nativeHeight + 2, geometryRandom);
+        TreeGeometry shape = family == null ? null : family.choose(nativeHeight + 2, TreeGeometry.maple(log), geometryRandom);
         if (shape == null) {
             return false;
         }
         Mirror mirror = Mirror.values()[geometryRandom.nextInt(Mirror.values().length)];
         Rotation rotation = Rotation.values()[geometryRandom.nextInt(Rotation.values().length)];
-        return shape.place((WorldGenRegion) level, origin, mirror, rotation, log, leaves, 2, true, (pos, block) -> {
-            if (pos.getY() == origin.getY()) {
-                BlockPos below = pos.below();
-                BlockState soil = ground.getOptionalState(level, geometryRandom, below);
-                if (soil != null) {
-                    logs.accept(below, soil);
-                }
+        return shape.place((WorldGenRegion) level, origin, mirror, rotation, log, leaves, true, below -> {
+            BlockState soil = ground.getOptionalState(level, geometryRandom, below);
+            if (soil != null) {
+                logs.accept(below, soil);
             }
-            logs.accept(pos, block);
-        }, foliage);
+        }, logs, foliage);
     }
 
     static boolean placeTemplate(WorldGenLevel level, BlockPos origin, Identifier id, FeatureTemplate template,
@@ -133,8 +129,16 @@ public final class EnhancedTrees {
             return false;
         }
         int height = template.getDimensions(mirror, rotation).getSizeY();
-        TreeGeometry shape = family.choose(height, random(level, origin));
-        return shape != null && shape.place((WorldGenRegion) level, origin, mirror, rotation, log, leaves, 2, false, writer, writer);
+        // Keep the original small and shrub routes. The explicit forest/large routes can
+        // draw the add-on's taller intact specimens within the documented size bands.
+        if (PresetTemplatePaths.SPRUCE_LARGE.contains(id)) {
+            height = Math.max(height, 13);
+        } else if (PresetTemplatePaths.OAK_FOREST.contains(id)) {
+            height = Math.max(height, 11);
+        }
+        TreeGeometry shape = family.choose(height, false, random(level, origin));
+        return shape != null && shape.place((WorldGenRegion) level, origin, mirror, rotation, log, leaves, false,
+            below -> {}, writer, writer);
     }
 
     @SafeVarargs
