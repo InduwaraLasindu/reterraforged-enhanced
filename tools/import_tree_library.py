@@ -12,11 +12,11 @@ VINES = ("east", "west", "south", "north")
 
 def block_code(block, properties, palette):
     props = dict(properties)
-    if block == palette["leaf"]:
+    if block in {palette["leaf"], palette["alternate_leaves"][0]}:
         assert props == dict(distance=props["distance"], persistent="false", waterlogged="false")
         distance = int(props["distance"])
         assert 1 <= distance <= 6
-        return 2 + distance
+        return (19 if block == palette["alternate_leaves"][0] else 2) + distance
     for key, first in (("log", 0), ("wood", 9), ("stripped", 12)):
         if block == palette[key]:
             assert set(props) == {"axis"}
@@ -54,6 +54,7 @@ def main():
     parser.add_argument("output", type=Path, nargs="?", default=Path(
         "common/src/main/resources/reterraforged/enhanced_trees"
     ))
+    parser.add_argument("--catalog", type=Path, required=True, help="catalog.json from the add-on explorer export")
     args = parser.parse_args()
     sys.path.insert(0, str(args.tree_pack.resolve()))
     from advanced import LEAF, LOG, SHAPES, build_shape
@@ -64,7 +65,8 @@ def main():
     shapes = sorted(set(SHAPES) - {"dead", "mangrove"})
     # Resolve with a complete reference palette so the file can retain the exact
     # material roles even when an installed species intentionally has no wood or stripped log.
-    palette = dict(log=LOG, leaf=LEAF, wood="minecraft:oak_wood", stripped="minecraft:stripped_oak_log")
+    palette = dict(log=LOG, leaf=LEAF, wood="minecraft:oak_wood", stripped="minecraft:stripped_oak_log",
+                   alternate_leaves=["minecraft:birch_leaves"])
     for shape in shapes:
         live = [(index, tier, blocks) for index, tier, blocks, *_ in build_shape(shape)
                 if tier not in {"deadfall", "rare"}]
@@ -77,8 +79,19 @@ def main():
 
     inventory = json.loads((args.tree_pack / "catalog/inventory.json").read_text())
     entries, _ = profiles(inventory)
-    pairs = {(p["log"], p["leaf"], p["shape"], p.get("wood") or "-", p.get("stripped") or "-")
-             for p in enrich_profiles(entries, inventory) if p["leaf"] and p["shape"] in shapes}
+    published = json.loads(args.catalog.read_text())
+    if published["geometry_version"] != "2.2-builder-details":
+        raise ValueError("Unexpected add-on catalogue version")
+    published_by_id = {entry["id"]: entry for entry in published["profiles"]}
+    pairs = set()
+    for entry in enrich_profiles(entries, inventory):
+        if not entry["leaf"] or entry["shape"] not in shapes:
+            continue
+        original = published_by_id[entry["id"]]
+        assert all(original[key] == entry[key] for key in ("log", "leaf", "shape", "wood", "stripped"))
+        alternate = original.get("alternate_leaves", [])
+        pairs.add((entry["log"], entry["leaf"], entry["shape"], entry.get("wood") or "-",
+                   entry.get("stripped") or "-", alternate[0] if alternate else "-"))
     (args.output / "palettes.tsv").write_text(
         "".join("\t".join(row) + "\n" for row in sorted(pairs)), encoding="utf-8"
     )
