@@ -40,7 +40,9 @@ final class TreeGeometry {
     private static final int FIRST_BARK = 9;
     private static final int FIRST_STRIPPED = 12;
     private static final int FIRST_VINE = 15;
-    private static final int STATE_COUNT = 20;
+    private static final int MOSS = 19;
+    private static final int FIRST_ALTERNATE = 20;
+    private static final int STATE_COUNT = 26;
     private static final int ROOT_DEPTH = 2;
 
     private final int[] voxels;
@@ -107,13 +109,13 @@ final class TreeGeometry {
                             finishSoil.accept(target.below());
                         }
                         logSetter.accept(target, states[code]);
-                    } else if (code < FIRST_BARK) {
+                    } else if (isLeaf(code)) {
                         leafSetter.accept(target, states[code]);
                     }
                 }
                 for (int index = 0; index < this.voxels.length; index++) {
                     int code = state(this.voxels[index]);
-                    if (code >= FIRST_VINE) {
+                    if (code >= FIRST_VINE && code < FIRST_ALTERNATE) {
                         level.setBlock(positions[index], states[code], 2);
                     }
                 }
@@ -156,25 +158,41 @@ final class TreeGeometry {
         return code < FIRST_LEAF || code >= FIRST_BARK && code < FIRST_VINE;
     }
 
+    private static boolean isLeaf(int code) {
+        return (code >= FIRST_LEAF && code < FIRST_BARK) || code >= FIRST_ALTERNATE;
+    }
+
     private static BlockState[] states(Palette palette, BlockState log, BlockState leaves, Mirror mirror, Rotation rotation) {
         BlockState[] states = new BlockState[STATE_COUNT];
         addWood(states, 0, log, mirror, rotation);
         addWood(states, FIRST_BARK, wood(palette.wood(), log), mirror, rotation);
         addWood(states, FIRST_STRIPPED, wood(palette.stripped(), log), mirror, rotation);
-        if (leaves.hasProperty(BlockStateProperties.WATERLOGGED)) {
-            leaves = leaves.setValue(BlockStateProperties.WATERLOGGED, false);
-        }
-        for (int index = FIRST_LEAF; index < FIRST_BARK; index++) {
-            states[index] = leaves.setValue(BlockStateProperties.DISTANCE, index - FIRST_LEAF + 1)
-                .setValue(BlockStateProperties.PERSISTENT, false);
-        }
+        addLeaves(states, FIRST_LEAF, leaves);
+        BlockState alternate = palette.alternate().equals("-") ? leaves
+            : BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(palette.alternate()))
+                .map(block -> block.defaultBlockState()).orElse(null);
+        addLeaves(states, FIRST_ALTERNATE, alternate);
         BlockState vine = Blocks.VINE.defaultBlockState();
         states[FIRST_VINE] = vine.setValue(BlockStateProperties.EAST, true).mirror(mirror).rotate(rotation);
         states[FIRST_VINE + 1] = vine.setValue(BlockStateProperties.WEST, true).mirror(mirror).rotate(rotation);
         states[FIRST_VINE + 2] = vine.setValue(BlockStateProperties.SOUTH, true).mirror(mirror).rotate(rotation);
         states[FIRST_VINE + 3] = vine.setValue(BlockStateProperties.NORTH, true).mirror(mirror).rotate(rotation);
-        states[STATE_COUNT - 1] = Blocks.MOSS_CARPET.defaultBlockState();
+        states[MOSS] = Blocks.MOSS_CARPET.defaultBlockState();
         return states;
+    }
+
+    private static void addLeaves(BlockState[] states, int start, BlockState leaves) {
+        if (leaves == null || !leaves.is(BlockTags.LEAVES) || !leaves.hasProperty(BlockStateProperties.DISTANCE)
+                || !leaves.hasProperty(BlockStateProperties.PERSISTENT)) {
+            return;
+        }
+        if (leaves.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            leaves = leaves.setValue(BlockStateProperties.WATERLOGGED, false);
+        }
+        for (int distance = 1; distance <= 6; distance++) {
+            states[start + distance - 1] = leaves.setValue(BlockStateProperties.DISTANCE, distance)
+                .setValue(BlockStateProperties.PERSISTENT, false);
+        }
     }
 
     private static BlockState wood(String name, BlockState log) {
@@ -266,7 +284,7 @@ final class TreeGeometry {
                 height = Math.max(height, y(voxel));
                 radius = Math.max(radius, Math.max(Math.abs(x(voxel)), Math.abs(z(voxel))));
                 anchored |= x(voxel) == 0 && y(voxel) == 0 && z(voxel) == 0 && state(voxel) < FIRST_LEAF;
-                hasLeaves |= state(voxel) >= FIRST_LEAF && state(voxel) < FIRST_BARK;
+                hasLeaves |= isLeaf(state(voxel));
             }
             if (!anchored || !hasLeaves) {
                 throw new IOException("Tree variant is missing its trunk anchor or canopy");
@@ -287,7 +305,7 @@ final class TreeGeometry {
         private static final List<List<TreeGeometry>> SHAPES = Family.read("round.bin.gz");
     }
 
-    private record Palette(Family family, String wood, String stripped) {
+    private record Palette(Family family, String wood, String stripped, String alternate) {
     }
 
     private static class Palettes {
@@ -298,12 +316,12 @@ final class TreeGeometry {
                 Map<String, Palette> palettes = new LinkedHashMap<>();
                 for (String line; (line = reader.readLine()) != null; ) {
                     String[] columns = line.split("\t", -1);
-                    if (columns.length != 5) {
+                    if (columns.length != 6) {
                         throw new IOException("Invalid tree material row");
                     }
                     String key = columns[0] + "\t" + columns[1];
                     Family family = Family.valueOf(columns[2].toUpperCase(Locale.ROOT));
-                    if (palettes.putIfAbsent(key, new Palette(family, columns[3], columns[4])) != null) {
+                    if (palettes.putIfAbsent(key, new Palette(family, columns[3], columns[4], columns[5])) != null) {
                         throw new IOException("Duplicate tree material pair " + key);
                     }
                 }
