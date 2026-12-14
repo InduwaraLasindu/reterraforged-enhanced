@@ -355,7 +355,9 @@ public final class RTFClientTest {
 			BlockPos location = found.getFirst();
 			int x = location.getX();
 			int z = location.getZ();
-			int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			var chunkSource = level.getChunkSource();
+			int y = chunkSource.getGenerator().getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG,
+				level, chunkSource.randomState());
 			String name = biome.identifier().getPath().replace('_', '-');
 			// Wide view, oblique hillside, close tree-level view, and a high canopy view.
 			addTreeShot(level, shots, labels, name + "-landscape", x, y, z, 0, 126, 52);
@@ -373,7 +375,11 @@ public final class RTFClientTest {
 			int x, int targetY, int z, int dx, int dz, int rise) {
 		int cameraX = x + dx;
 		int cameraZ = z + dz;
+		// A biome lookup does not load its chunks. Load the camera column before
+		// reading its real surface, so a distant shot never uses the void height.
+		level.getChunk(cameraX >> 4, cameraZ >> 4);
 		int surface = level.getHeight(Heightmap.Types.WORLD_SURFACE, cameraX, cameraZ);
+		if (surface <= level.getMinY()) throw new IllegalStateException("No camera surface at " + cameraX + ", " + cameraZ);
 		float cameraY = Math.min(level.getMaxY() - 8, Math.max(targetY + rise, surface + 2));
 		float yaw = (float) Math.toDegrees(Math.atan2(dx, -dz));
 		float pitch = (float) Math.toDegrees(Math.atan2(cameraY - targetY, Math.hypot(dx, dz)));
