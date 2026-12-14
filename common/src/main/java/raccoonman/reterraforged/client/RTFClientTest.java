@@ -50,6 +50,7 @@ public final class RTFClientTest {
 	private static final String WORLD = System.getProperty("rtf.clienttest");
 	// tools/showcase.sh (pictures for the README, with shaders): evening sun and lower cameras
 	private static final boolean SHOWCASE = Boolean.getBoolean("rtf.showcase");
+	private static final boolean TREE_GALLERY = Boolean.getBoolean("rtf.treeGallery");
 	// a button press as if made with the keyboard (Enter)
 	private static final KeyEvent PRESS = new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false);
 	// tools/clienttest.sh with BIOMES="biomesoplenty:lavender_field,...": one more screenshot in each of these biomes
@@ -91,7 +92,11 @@ public final class RTFClientTest {
 		switch (step) {
 			case 0 -> {
 				if (mc.gui.screen() instanceof TitleScreen title) {
-					mc.options.renderDistance().set(16);
+					mc.options.renderDistance().set(TREE_GALLERY ? 12 : 16);
+					if (TREE_GALLERY) {
+						step = 4;
+						return;
+					}
 					CreateWorldScreen.openFresh(mc, () -> mc.gui.setScreen(title));
 					next(60);
 				} else if (mc.gui.screen() != null && mc.gui.screen().getClass().getSimpleName().equals("LoadingErrorScreen")) {
@@ -143,7 +148,7 @@ public final class RTFClientTest {
 				if (!search.isDone()) return;
 				spots = search.join();
 				command(mc, "gamemode spectator");
-				command(mc, SHOWCASE ? "time set 10500" : "time set 6000");
+				command(mc, TREE_GALLERY ? "time set 2800" : SHOWCASE ? "time set 10500" : "time set 6000");
 				command(mc, "weather clear");
 				// the time stops: doDaylightCycle up to 1.21.10, advance_time since 1.21.11 (the other one just fails)
 				command(mc, "gamerule doDaylightCycle false");
@@ -183,8 +188,12 @@ public final class RTFClientTest {
 		int depth = Math.clamp(mc.options.getEffectiveRenderDistance() - 2, 1, 12);
 		int width = Math.min(4, depth / 2);
 		int missing = 0;
-		for (int z = cz - depth; z <= cz; z++) {
-			for (int x = cx - width; x <= cx + width; x++) {
+		int forwardX = TREE_GALLERY ? Math.round(-Mth.sin(spot[3] * Mth.DEG_TO_RAD)) : 0;
+		int forwardZ = TREE_GALLERY ? Math.round(Mth.cos(spot[3] * Mth.DEG_TO_RAD)) : -1;
+		for (int forward = 0; forward <= depth; forward++) {
+			for (int side = -width; side <= width; side++) {
+				int x = cx + forwardX * forward + forwardZ * side;
+				int z = cz + forwardZ * forward - forwardX * side;
 				// ClientLevel.hasChunk always returns true in 26.4. Disable the empty chunk fallback.
 				if (mc.level == null || mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) == null) {
 					missing++;
@@ -280,6 +289,7 @@ public final class RTFClientTest {
 		var gen = level.getChunkSource().getGenerator();
 		var rs = level.getChunkSource().randomState();
 		BlockPos spawn = level.getRespawnData().pos();
+		if (TREE_GALLERY) return treeGallerySpots(level, spawn);
 
 		int bestX = spawn.getX(), bestZ = spawn.getZ(), bestY = Integer.MIN_VALUE;
 		for (int x = -1536; x <= 1536; x += 64) {
@@ -329,6 +339,48 @@ public final class RTFClientTest {
 		}
 		names = named.toArray(String[]::new);
 		return list.toArray(float[][]::new);
+	}
+
+	// Four different camera positions in each of five forest biomes of the same seed.
+	private static float[][] treeGallerySpots(ServerLevel level, BlockPos spawn) {
+		List<ResourceKey<Biome>> biomes = List.of(Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.BIRCH_FOREST, Biomes.DARK_FOREST,
+			Biomes.WINDSWEPT_FOREST, Biomes.CHERRY_GROVE, Biomes.FLOWER_FOREST, Biomes.FOREST, Biomes.SNOWY_TAIGA,
+			Biomes.TAIGA, Biomes.JUNGLE);
+		List<float[]> shots = new ArrayList<>();
+		List<String> labels = new ArrayList<>();
+		for (ResourceKey<Biome> biome : biomes) {
+			Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(b -> b.is(biome),
+				spawn.atY(level.getSeaLevel() + 8), 6400, 32, 4096);
+			if (found == null) continue;
+			BlockPos location = found.getFirst();
+			int x = location.getX();
+			int z = location.getZ();
+			int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+			String name = biome.identifier().getPath().replace('_', '-');
+			// Wide view, oblique hillside, close tree-level view, and a high canopy view.
+			addTreeShot(level, shots, labels, name + "-landscape", x, y, z, 0, 126, 52);
+			addTreeShot(level, shots, labels, name + "-hillside", x, y, z, -78, 0, 28);
+			addTreeShot(level, shots, labels, name + "-tree-level", x, y + 5, z, 0, -21, 7);
+			addTreeShot(level, shots, labels, name + "-canopy", x, y, z, 90, 0, 76);
+			if (shots.size() == 20) break;
+		}
+		if (shots.size() != 20) throw new IllegalStateException("Could not find five forest biomes");
+		names = labels.toArray(String[]::new);
+		return shots.toArray(float[][]::new);
+	}
+
+	private static void addTreeShot(ServerLevel level, List<float[]> shots, List<String> labels, String name,
+			int x, int targetY, int z, int dx, int dz, int rise) {
+		int cameraX = x + dx;
+		int cameraZ = z + dz;
+		int surface = level.getHeight(Heightmap.Types.WORLD_SURFACE, cameraX, cameraZ);
+		float cameraY = Math.min(level.getMaxY() - 8, Math.max(targetY + rise, surface + 2));
+		float yaw = (float) Math.toDegrees(Math.atan2(dx, -dz));
+		float pitch = (float) Math.toDegrees(Math.atan2(cameraY - targetY, Math.hypot(dx, dz)));
+		shots.add(new float[] { cameraX + 0.5F, cameraY, cameraZ + 0.5F, yaw, pitch });
+		labels.add(String.format(java.util.Locale.ROOT, "%02d-%s", shots.size(), name));
+		RTFCommon.LOGGER.info("[RTF clienttest] tree gallery {} at {} {} {} looking to {} {} {}", name,
+			cameraX, cameraY, cameraZ, x, targetY, z);
 	}
 
 	// the README pictures: the landscapes of the world, each where it is nearest to the spawn
