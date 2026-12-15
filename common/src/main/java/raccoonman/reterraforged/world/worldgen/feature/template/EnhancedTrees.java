@@ -6,6 +6,7 @@ import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
@@ -54,14 +55,14 @@ public final class EnhancedTrees {
         return level == DECORATION.get();
     }
 
-    public static boolean placeNative(WorldGenLevel level, BlockPos origin, int nativeHeight, TreeConfiguration config,
+    public static Placement placeNative(WorldGenLevel level, BlockPos origin, int nativeHeight, TreeConfiguration config,
             BiConsumer<BlockPos, BlockState> logs, BiConsumer<BlockPos, BlockState> foliage) {
         if (config.rootPlacer.isPresent()
                 || !(config.trunkProvider instanceof SimpleStateProvider trunk)
                 || !(config.foliageProvider instanceof SimpleStateProvider canopy)
                 || !(config.dirtProvider instanceof SimpleStateProvider ground)
                 || !config.decorators.stream().allMatch(BeehiveDecorator.class::isInstance)) {
-            return false;
+            return Placement.ORIGINAL;
         }
 
         RandomSource geometryRandom = random(level, origin);
@@ -69,28 +70,33 @@ public final class EnhancedTrees {
         BlockState leaves = canopy.getState(geometryRandom, origin);
         BlockState dirt = ground.getState(geometryRandom, origin.below());
         if (!dirt.is(Blocks.DIRT) || !TreeGeometry.supports(log, leaves)) {
-            return false;
+            return Placement.ORIGINAL;
         }
 
         Family family = TreeGeometry.family(log, leaves);
         if (family == Family.CONIFER && log.is(Blocks.SPRUCE_LOG) && nativeHeight >= 17) {
             family = Family.REDWOOD;
         }
-        TreeGeometry shape = family == null ? null : family.choose(nativeHeight + 2, TreeGeometry.maple(log), geometryRandom);
-        if (shape == null) {
-            return false;
+        if (family == null) {
+            return Placement.ORIGINAL;
         }
-        Mirror mirror = Mirror.values()[geometryRandom.nextInt(Mirror.values().length)];
-        Rotation rotation = Rotation.values()[geometryRandom.nextInt(Rotation.values().length)];
-        return shape.place((WorldGenRegion) level, origin, mirror, rotation, log, leaves, true, below -> {
+        double retention = retention(level, origin);
+        if (!ForestDensity.keepsTree(level.getSeed(), origin.getX(), origin.getZ(), retention)) {
+            return Placement.CLEARING;
+        }
+
+        boolean maple = TreeGeometry.maple(log);
+        int height = maple ? nativeHeight + 2 : standHeight(family, nativeHeight + 2, retention);
+        return TreeGeometry.placeVariants(family, height, maple, geometryRandom, (WorldGenRegion) level, origin,
+            null, null, log, leaves, true, below -> {
             BlockState soil = level.getBlockState(below);
             if (config.forceDirt || !TreeFeature.isDirt(soil) || soil.is(Blocks.GRASS_BLOCK) || soil.is(Blocks.MYCELIUM)) {
                 logs.accept(below, dirt);
             }
-        }, logs, foliage);
+        }, logs, foliage) ? Placement.REPLACED : Placement.BARK_FALLBACK;
     }
 
-    static boolean placeTemplate(WorldGenLevel level, BlockPos origin, ResourceLocation id, FeatureTemplate template,
+    static Placement placeTemplate(WorldGenLevel level, BlockPos origin, ResourceLocation id, FeatureTemplate template,
             Mirror mirror, Rotation rotation, BiConsumer<BlockPos, BlockState> writer) {
         Family family;
         BlockState log;
@@ -121,11 +127,16 @@ public final class EnhancedTrees {
             log = Blocks.SPRUCE_LOG.defaultBlockState();
             leaves = Blocks.SPRUCE_LEAVES.defaultBlockState();
         } else {
-            return false;
+            return Placement.ORIGINAL;
         }
         if (!TreeGeometry.supports(log, leaves) || !template.hasTreePalette(log.getBlock(), leaves.getBlock())) {
-            return false;
+            return Placement.ORIGINAL;
         }
+        double retention = retention(level, origin);
+        if (!ForestDensity.keepsTree(level.getSeed(), origin.getX(), origin.getZ(), retention)) {
+            return Placement.CLEARING;
+        }
+
         int height = template.getDimensions(mirror, rotation).getSizeY();
         // Keep the original small and shrub routes. The explicit forest/large routes can
         // draw the add-on's taller intact specimens within the documented size bands.
@@ -134,9 +145,31 @@ public final class EnhancedTrees {
         } else if (PresetTemplatePaths.OAK_FOREST.contains(id)) {
             height = Math.max(height, 11);
         }
-        TreeGeometry shape = family.choose(height, false, random(level, origin));
-        return shape != null && shape.place((WorldGenRegion) level, origin, mirror, rotation, log, leaves, false,
-            below -> {}, writer, writer);
+        return TreeGeometry.placeVariants(family, standHeight(family, height, retention), false, random(level, origin),
+            (WorldGenRegion) level, origin, mirror, rotation, log, leaves, false, below -> {}, writer, writer)
+            ? Placement.REPLACED : Placement.BARK_FALLBACK;
+    }
+
+    private static double retention(WorldGenLevel level, BlockPos origin) {
+        var biome = level.getBiome(origin);
+        boolean forest = biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA) || biome.is(BiomeTags.IS_JUNGLE);
+        return ForestDensity.retention(level.getSeed(), origin.getX(), origin.getZ(), forest);
+    }
+
+    private static int standHeight(Family family, int height, double retention) {
+        if ((family == Family.CONIFER || family == Family.REDWOOD) && height >= 12 && height <= 35) {
+            return height + (retention >= 0.87 ? 2 : retention <= 0.40 ? -2 : 0);
+        }
+        return height;
+    }
+
+    /** Used by the original tree placer after an eligible shape failed to fit. */
+    public static BlockState barkFallback(BlockState state) {
+        return TreeGeometry.barkFallback(state);
+    }
+
+    public enum Placement {
+        ORIGINAL, CLEARING, REPLACED, BARK_FALLBACK
     }
 
     @SafeVarargs
