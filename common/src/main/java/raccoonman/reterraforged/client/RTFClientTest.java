@@ -367,8 +367,9 @@ public final class RTFClientTest {
 			if (shots.size() == 20) break;
 		}
 		if (shots.size() != 20) throw new IllegalStateException("Could not find five forest biomes");
-		names = labels.toArray(String[]::new);
-		return shots.toArray(float[][]::new);
+		int[] gallery = { 1, 2, 3, 4, 5, 7, 12, 13, 15, 18 };
+		names = java.util.Arrays.stream(gallery).mapToObj(index -> labels.get(index - 1)).toArray(String[]::new);
+		return java.util.Arrays.stream(gallery).mapToObj(index -> shots.get(index - 1)).toArray(float[][]::new);
 	}
 
 	private static void addTreeShot(ServerLevel level, List<float[]> shots, List<String> labels, String name,
