@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,11 +47,13 @@ final class TreeGeometry {
     private static final int ROOT_DEPTH = 2;
 
     private final int[] voxels;
+    private final BitSet exposedEnds;
     private final int height;
     private final int radius;
 
-    private TreeGeometry(int[] voxels, int height, int radius) {
+    private TreeGeometry(int[] voxels, int height, int radius, BitSet exposedEnds) {
         this.voxels = voxels;
+        this.exposedEnds = exposedEnds;
         this.height = height;
         this.radius = radius;
     }
@@ -92,6 +95,9 @@ final class TreeGeometry {
             return false;
         }
         BlockState[] states = states(palette, log, leaves, mirror, rotation);
+        BlockState[] covered = states.clone();
+        addWood(covered, 0, allSided(log, palette.wood()), mirror, rotation);
+        addWood(covered, FIRST_STRIPPED, allSided(wood(palette.stripped(), log), "-"), mirror, rotation);
         BlockPos[] positions = new BlockPos[this.voxels.length];
         for (int depth = 0; depth <= ROOT_DEPTH; depth++) {
             BlockPos anchor = origin.below(depth);
@@ -108,7 +114,7 @@ final class TreeGeometry {
                         if (y(voxel) == 0) {
                             finishSoil.accept(target.below());
                         }
-                        logSetter.accept(target, states[code]);
+                        logSetter.accept(target, this.exposedEnds.get(index) ? covered[code] : states[code]);
                     } else if (isLeaf(code)) {
                         leafSetter.accept(target, states[code]);
                     }
@@ -203,6 +209,87 @@ final class TreeGeometry {
             .filter(state -> state.is(BlockTags.LOGS)).orElse(null);
     }
 
+    static BlockState barkFallback(BlockState state) {
+        if (!state.is(BlockTags.LOGS) || !state.hasProperty(BlockStateProperties.AXIS)) {
+            return state;
+        }
+        BlockState bark = allSided(state, "-");
+        return bark == state ? state : bark.setValue(BlockStateProperties.AXIS, state.getValue(BlockStateProperties.AXIS));
+    }
+
+    private static BlockState allSided(BlockState log, String knownWood) {
+        if (log == null) {
+            return null;
+        }
+        BlockState namedWood = knownWood.equals("-") ? null : wood(knownWood, log);
+        if (namedWood != null && namedWood.hasProperty(BlockStateProperties.AXIS)) {
+            return namedWood;
+        }
+        Identifier key = BuiltInRegistries.BLOCK.getKey(log.getBlock());
+        String path = key.getPath();
+        if (!path.endsWith("_log")) {
+            return log;
+        }
+        return BuiltInRegistries.BLOCK.getOptional(key.withPath(path.substring(0, path.length() - 4) + "_wood"))
+            .map(block -> block.defaultBlockState())
+            .filter(state -> state.is(BlockTags.LOGS) && state.hasProperty(BlockStateProperties.AXIS))
+            .orElse(log);
+    }
+
+    private static BitSet exposedEnds(int[] voxels, int radius) {
+        BitSet occupiedByWood = new BitSet();
+        int width = radius * 2 + 3;
+        int layer = width * width;
+        for (int voxel : voxels) {
+            if (isWood(state(voxel))) {
+                occupiedByWood.set(woodIndex(voxel, radius, width, layer));
+            }
+        }
+        BitSet exposed = new BitSet();
+        Direction.Axis[] axes = Direction.Axis.values();
+        for (int index = 0; index < voxels.length; index++) {
+            int code = state(voxels[index]);
+            if (!isWood(code) || (code >= FIRST_BARK && code < FIRST_STRIPPED)) {
+                continue;
+            }
+            int stride = switch (axes[code % axes.length]) {
+                case X -> 1;
+                case Y -> layer;
+                case Z -> width;
+            };
+            int pos = woodIndex(voxels[index], radius, width, layer);
+            if (!occupiedByWood.get(pos - stride) || !occupiedByWood.get(pos + stride)) {
+                exposed.set(index);
+            }
+        }
+        return exposed;
+    }
+
+    private static int woodIndex(int voxel, int radius, int width, int layer) {
+        return (y(voxel) + 1) * layer + (z(voxel) + radius + 1) * width + x(voxel) + radius + 1;
+    }
+
+    static boolean placeVariants(Family family, int height, boolean maple, RandomSource random, WorldGenRegion level,
+            BlockPos origin, Mirror mirror, Rotation rotation, BlockState log, BlockState leaves,
+            boolean nativeTree, Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs,
+            BiConsumer<BlockPos, BlockState> foliage) {
+        List<TreeGeometry> candidates = family.candidates(height, maple);
+        if (candidates.isEmpty()) {
+            return false;
+        }
+        int first = random.nextInt(candidates.size());
+        Mirror facing = nativeTree ? Mirror.values()[random.nextInt(Mirror.values().length)] : mirror;
+        Rotation turning = nativeTree ? Rotation.values()[random.nextInt(Rotation.values().length)] : rotation;
+        if (candidates.get(first).place(level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage)) {
+            return true;
+        }
+        if (maple || candidates.size() < 2) {
+            return false;
+        }
+        int second = (first + 1 + random.nextInt(candidates.size() - 1)) % candidates.size();
+        return candidates.get(second).place(level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage);
+    }
+
     private static void addWood(BlockState[] states, int start, BlockState wood, Mirror mirror, Rotation rotation) {
         if (wood != null && wood.hasProperty(BlockStateProperties.AXIS)) {
             Direction.Axis[] axes = Direction.Axis.values();
@@ -222,17 +309,16 @@ final class TreeGeometry {
 
         private static final Map<Family, List<List<TreeGeometry>>> SHAPES = new ConcurrentHashMap<>();
 
-        TreeGeometry choose(int desiredHeight, boolean maple, RandomSource random) {
+        private List<TreeGeometry> candidates(int desiredHeight, boolean maple) {
             if (desiredHeight < 0 || desiredHeight > MAX_HEIGHT) {
-                return null;
+                return List.of();
             }
             List<List<TreeGeometry>> byHeight = maple ? CleanMaple.SHAPES : SHAPES.computeIfAbsent(this,
                 family -> read(family.name().toLowerCase(Locale.ROOT) + "-natural.bin.gz"));
             if (byHeight.isEmpty()) {
-                return null;
+                return List.of();
             }
-            List<TreeGeometry> candidates = byHeight.get(desiredHeight);
-            return candidates.isEmpty() ? null : candidates.get(random.nextInt(candidates.size()));
+            return byHeight.get(desiredHeight);
         }
 
         private static List<List<TreeGeometry>> read(String file) {
@@ -289,7 +375,7 @@ final class TreeGeometry {
             if (!anchored || !hasLeaves) {
                 throw new IOException("Tree variant is missing its trunk anchor or canopy");
             }
-            return new TreeGeometry(voxels, height, radius);
+            return new TreeGeometry(voxels, height, radius, exposedEnds(voxels, radius));
         }
     }
 

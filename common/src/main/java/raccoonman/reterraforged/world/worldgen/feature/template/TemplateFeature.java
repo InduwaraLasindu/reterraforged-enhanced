@@ -21,6 +21,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfigur
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.server.RTFMinecraftServer;
 import raccoonman.reterraforged.world.worldgen.feature.template.TemplateFeature.Config;
+import raccoonman.reterraforged.world.worldgen.feature.template.EnhancedTrees.Placement;
 import raccoonman.reterraforged.world.worldgen.feature.template.decorator.DecoratorConfig;
 import raccoonman.reterraforged.world.worldgen.feature.template.decorator.TemplateDecorator;
 import raccoonman.reterraforged.world.worldgen.feature.template.decorator.TemplateDecorators;
@@ -74,13 +75,22 @@ public class TemplateFeature extends Feature<Config<?>> {
 	
 	        Paste paste = pasteType.get(template);
 	        T buffer = placement.createContext();
-	        boolean replaced = pasteType == FeatureTemplate.WORLD_GEN && !modified && EnhancedTrees.active(world)
+	        Placement enhanced = pasteType == FeatureTemplate.WORLD_GEN && !modified && EnhancedTrees.active(world)
 	            && placement.equals(TemplatePlacements.tree())
-	            && EnhancedTrees.placeTemplate(world, pos, templateName, template, mirror, rotation, (target, state) -> {
+	            ? EnhancedTrees.placeTemplate(world, pos, templateName, template, mirror, rotation, (target, state) -> {
 	                world.setBlock(target, state, 2);
 	                buffer.recordState(target, state);
-	            });
-	        if (replaced || paste.apply(world, buffer, pos, mirror, rotation, placement, config.paste())) {
+	            }) : Placement.ORIGINAL;
+	        if (enhanced == Placement.CLEARING) {
+	            return false;
+	        }
+	        boolean placed = switch (enhanced) {
+	            case REPLACED -> true;
+	            case BARK_FALLBACK -> template.pasteWorldGen(world, buffer, pos, mirror, rotation, placement,
+	                config.paste(), EnhancedTrees::barkFallback);
+	            default -> paste.apply(world, buffer, pos, mirror, rotation, placement, config.paste());
+	        };
+	        if (placed) {
 	            Identifier biome = world.getBiome(pos).unwrapKey().map(ResourceKey::identifier).orElse(null);
 	            for (TemplateDecorator<T> decorator : decoratorConfig.getDecorators(biome)) {
 	                decorator.apply(world, buffer, rand, modified);
