@@ -3,6 +3,8 @@ name: 4K tree gallery
 on:
   push:
     branches: [enhanced/tree-gallery-26.4]
+  pull_request:
+    branches: [enhanced/custom-trees-26.4]
   workflow_dispatch:
 
 permissions:
