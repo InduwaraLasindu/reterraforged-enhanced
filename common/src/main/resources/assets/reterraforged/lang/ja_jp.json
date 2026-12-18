@@ -144,6 +144,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful（旧版）",
   "reterraforged.gui.preset.default.name": "デフォルト",
   "reterraforged.gui.preset.archipelago.name": "群島",
+  "reterraforged.gui.preset.wildlands.name": "大自然",
+  "reterraforged.gui.preset.wildlands.description": "険しい山々と山上湖、川が刻む谷、砂岩のアーチ、巨大な洞窟。草原や木立には野の花が咲きます。",
   "reterraforged.gui.preset.wetlands.name": "湿地帯",
   "reterraforged.gui.preset.toweringPeaks.name": "そびえる峰々",
   "reterraforged.gui.preset.endlessContinent.name": "果てなき大陸",

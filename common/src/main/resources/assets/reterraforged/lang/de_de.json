@@ -144,6 +144,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (alt)",
   "reterraforged.gui.preset.default.name": "Standard",
   "reterraforged.gui.preset.archipelago.name": "Archipel",
+  "reterraforged.gui.preset.wildlands.name": "Wildnis",
+  "reterraforged.gui.preset.wildlands.description": "Zerklüftete Gebirge, Bergseen, Flusstäler, Sandsteinbögen und riesige Höhlen. Auf Wiesen und in Hainen blühen Wildblumen.",
   "reterraforged.gui.preset.wetlands.name": "Feuchtgebiete",
   "reterraforged.gui.preset.toweringPeaks.name": "Hohe Gipfel",
   "reterraforged.gui.preset.endlessContinent.name": "Endloser Kontinent",
