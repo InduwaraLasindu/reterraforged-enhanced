@@ -144,6 +144,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (Legacy)",
   "reterraforged.gui.preset.default.name": "Default",
   "reterraforged.gui.preset.archipelago.name": "Archipelago",
+  "reterraforged.gui.preset.wildlands.name": "Wildlands",
+  "reterraforged.gui.preset.wildlands.description": "Sculpted ranges, alpine lakes, river valleys, sandstone arches, giant caverns and wildflowers in meadows and groves.",
   "reterraforged.gui.preset.wetlands.name": "Wetlands",
   "reterraforged.gui.preset.toweringPeaks.name": "Towering Peaks",
   "reterraforged.gui.preset.endlessContinent.name": "Endless Continent",

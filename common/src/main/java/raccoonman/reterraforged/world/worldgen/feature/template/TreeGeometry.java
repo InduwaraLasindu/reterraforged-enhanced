@@ -349,7 +349,12 @@ final class TreeGeometry {
         BlockState log = (birch ? Blocks.BIRCH_LOG : Blocks.OAK_LOG).defaultBlockState();
         BlockState leaves = (birch ? Blocks.BIRCH_LEAVES : Blocks.OAK_LEAVES).defaultBlockState();
         if (!supports(log, leaves)) return false;
-        Family family = birch ? Family.SLENDER : Family.ROUND;
+        return plantStand(level, pos, stage, log, leaves, random);
+    }
+
+    static boolean plantStand(WorldGenRegion level, BlockPos pos, int stage, BlockState log, BlockState leaves, RandomSource random) {
+        Family family = family(log, leaves);
+        if (family == null || !supports(log, leaves)) return false;
         String id = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
         BiConsumer<BlockPos, BlockState> write = (p, state) -> level.setBlock(p, state, 2);
         return form(id, family, stage, random).place(level, pos, Mirror.NONE, Rotation.NONE,

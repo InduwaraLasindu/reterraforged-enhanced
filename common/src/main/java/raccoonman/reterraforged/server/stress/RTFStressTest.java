@@ -258,6 +258,7 @@ public final class RTFStressTest {
 	}
 
 	public static Preset makePreset(String spec) {
+		if (spec.equals("wildlands")) return raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.create();
 		// "file:<preset.json>[|set:...]": a preset file (the preset.json of an exported datapack, any Minecraft version:
 		// tools/servertest.sh PRESET=file:... exports it again for this one), with these settings changed
 		if (spec.startsWith("file:")) {

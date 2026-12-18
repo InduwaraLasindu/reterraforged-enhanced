@@ -32,8 +32,11 @@ public final class Woodland {
                 || !((Object) level.getLevel().getChunkSource().randomState() instanceof RTFRandomState state)
                 || state.preset() == null) return;
         var settings = state.preset().miscellaneous();
-        if (!settings.enhancedTreeLibrary || StructureUtils.hasOvergroundStructure(
+        if ((!settings.enhancedTreeLibrary && !settings.wildlands) || StructureUtils.hasOvergroundStructure(
                 level.holderLookup(Registries.STRUCTURE), chunk)) return;
+
+        if (settings.wildlands) Understory.dress(level, chunk, state.generatorContext());
+        if (!settings.enhancedTreeLibrary) return;
 
         long seed = level.getSeed();
         var cp = chunk.getPos();
@@ -41,7 +44,7 @@ public final class Woodland {
         SplittableRandom random = new SplittableRandom(local);
         // Reject almost all field chunks without querying any heightmaps. Up to two
         // large trees are attempted first, leaving the understory to fill gaps later.
-        int max = (int) Math.ceil(8 * settings.treeDensity);
+        int max = settings.wildlands ? 0 : (int) Math.ceil(8 * settings.treeDensity);
         for (int i = 0; i < max; i++) {
             if (i + random.nextDouble() >= 8 * settings.treeDensity) break;
             int x = cp.getBlockX(random.nextInt(16)), z = cp.getBlockZ(random.nextInt(16));
