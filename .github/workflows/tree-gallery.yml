@@ -45,7 +45,7 @@ jobs:
         run: |
           bash tools/servertest.sh fabric
           grep -F 'miscellaneous.enhancedTreeLibrary = true' run/server-fabric/console.log
-      - name: Capture ten native 4K forest views
+      - name: Capture twenty native 4K forest views
         env:
           STALL: '300'
         run: |
@@ -60,20 +60,20 @@ jobs:
           import hashlib, struct
           directory = Path("run/clienttest-fabric")
           files = sorted(directory.glob("rtf-[0-9][0-9]-*.png"))
-          assert len(files) == 10, (len(files), [p.name for p in files])
+          assert len(files) == 20, (len(files), [p.name for p in files])
           hashes = set()
-          for number, p in zip([1, 2, 3, 4, 5, 7, 12, 13, 15, 18], files, strict=True):
+          for number, p in zip([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], files, strict=True):
               data = p.read_bytes()
               assert p.name.startswith(f"rtf-{number:02d}-"), p.name
               assert data[:8] == b"\x89PNG\r\n\x1a\n"
               assert struct.unpack_from(">II", data, 16) == (3840, 2160), p.name
               hashes.add(hashlib.sha256(data).digest())
-          assert len(hashes) == 10, "Duplicate screenshots"
+          assert len(hashes) == 20, "Duplicate screenshots"
           PY
       - uses: actions/upload-artifact@v7
         if: success()
         with:
-          name: RTF-Enhanced-26.4-Forest-Revision-4K
+          name: RTF-Enhanced-26.4-Growth-Stages-4K
           path: run/clienttest-fabric/rtf-[0-9][0-9]-*.png
           compression-level: 0
           if-no-files-found: error

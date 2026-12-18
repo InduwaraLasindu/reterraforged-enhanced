@@ -367,7 +367,7 @@ public final class RTFClientTest {
 			if (shots.size() == 20) break;
 		}
 		if (shots.size() != 20) throw new IllegalStateException("Could not find five forest biomes");
-		int[] gallery = { 1, 2, 3, 4, 5, 7, 12, 13, 15, 18 };
+		int[] gallery = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 };
 		RTFCommon.LOGGER.info("[RTF clienttest] comparing {} viewpoints from the previous gallery", gallery.length);
 		names = java.util.Arrays.stream(gallery).mapToObj(index -> labels.get(index - 1)).toArray(String[]::new);
 		return java.util.Arrays.stream(gallery).mapToObj(index -> shots.get(index - 1)).toArray(float[][]::new);

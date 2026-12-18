@@ -1,0 +1,265 @@
+package raccoonman.reterraforged.world.worldgen.feature.template;
+
+import java.util.SplittableRandom;
+import raccoonman.reterraforged.world.worldgen.feature.template.TreeGeometry.Family;
+
+/** Species-specific silhouettes. The returned voxels use the same axes and leaf distances as RTFT. */
+final class TreeForms {
+    static final int PER_STAGE = 40;
+    static final int STAGES = 6;
+    private static final int[] LOW = {2, 5, 9, 14, 19, 27};
+    private static final int[] HIGH = {4, 8, 13, 18, 26, 40};
+    private static final int[] NEIGHBORS = {1, -1, 32, -32, 1024, -1024};
+    private static final double GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+    private static final byte FOLIAGE = -1;
+    private final byte[] blocks = new byte[41 * 1024];
+    private final SplittableRandom random;
+    private final int height;
+    private final Family family;
+    private final boolean wisteria;
+    private final int stage;
+    private int count;
+
+    // Keep shrub features low. Regular forest trees can occasionally become veterans.
+    static int stage(int height, int roll) {
+        if (height <= 4) return roll < 75 ? 0 : 1;
+        if (height >= 16) return roll < 1 ? 0 : roll < 4 ? 1 : roll < 13 ? 2 : roll < 40 ? 3 : roll < 82 ? 4 : 5;
+        return roll < 8 ? 0 : roll < 22 ? 1 : roll < 52 ? 2 : roll < 84 ? 3 : roll < 98 ? 4 : 5;
+    }
+
+    static int[] generate(String wood, Family family, int index) {
+        TreeForms tree = new TreeForms(wood, family, index);
+        tree.grow();
+        return tree.finish();
+    }
+
+    private TreeForms(String wood, Family family, int index) {
+        this.random = new SplittableRandom(((long) wood.hashCode() << 32) ^ index ^ 0x4AB58BD15B781349L);
+        this.family = family;
+        this.wisteria = wood.endsWith(":wisteria_log");
+        this.stage = index / PER_STAGE;
+        this.height = random.nextInt(LOW[stage], HIGH[stage] + 1);
+    }
+
+    private record Point(int x, int y, int z) {
+        Point offset(double angle, double length, int rise) {
+            return new Point(x + (int) Math.round(Math.cos(angle) * length), y + rise,
+                z + (int) Math.round(Math.sin(angle) * length));
+        }
+    }
+
+    private void grow() {
+        Point origin = new Point(0, 0, 0);
+        double angle = random.nextDouble(2 * Math.PI);
+        if (stage == 0) {
+            Point center = new Point(0, (height - 1) / 2, 0);
+            branch(origin, center);
+            tuft(center, random.nextDouble(1.55, 2.6), height - 1 - center.y + 0.45, false);
+            for (int i = 0; i < 3; i++) {
+                Point side = center.offset(angle + GOLDEN_ANGLE * i, random.nextDouble(0.8, 2.3), 0);
+                tuft(side, random.nextDouble(1.15, 1.85), random.nextDouble(1.05, 1.7), false);
+            }
+            for (int y = center.y + 1; y < height; y++) leaf(0, y, 0);
+            return;
+        }
+
+        boolean pine = family == Family.CONIFER || family == Family.REDWOOD;
+        boolean palm = family == Family.PALM;
+        boolean flat = family == Family.SAVANNA || family == Family.BAOBAB;
+        int crownDepth = pine || palm || flat ? 1 : Math.min(3, 1 + stage / 2);
+        int top = height - 1 - crownDepth;
+        int fork = Math.max(2, (int) (top * random.nextDouble(0.33, 0.56)));
+        double lean = pine ? 0 : random.nextDouble(0.1, 0.55 + stage * 0.34);
+        Point joint = origin.offset(angle, lean, fork);
+        Point leader = joint.offset(angle + random.nextDouble(-1.4, 1.4), lean * 0.7, top - fork);
+        branch(origin, joint);
+        branch(joint, leader);
+        if (stage >= 3 && !palm) {
+            // The lower trunk flares around the anchor. Every foot is checked by the placer.
+            int feet = stage == 5 || family == Family.BAOBAB ? 4 : stage - 2;
+            for (int i = 0; i < feet; i++) {
+                Point root = origin.offset((i + stage) * Math.PI / 2, 1, 0);
+                int rise = random.nextInt(1, stage);
+                if (stage == 5 && family != Family.SLENDER) rise += fork / 2;
+                rise = Math.min(rise, fork);
+                Point trunk = along(origin, joint, rise / (double) fork);
+                branch(root, new Point(trunk.x + root.x, rise, trunk.z + root.z));
+                branch(trunk, new Point(trunk.x + root.x, rise, trunk.z + root.z));
+                branch(origin, root);
+                if (stage == 5 && (i & 1) == 0) {
+                    branch(root, new Point(root.x * 2, 0, root.z * 2));
+                }
+            }
+        }
+        if (pine) {
+            conifer(top, angle);
+        } else if (palm) {
+            palm(leader, angle);
+        } else {
+            broadleaf(joint, leader, angle, flat);
+        }
+        for (int y = top + 1; y < height; y++) leaf(leader.x, y, leader.z);
+    }
+
+    private void broadleaf(Point joint, Point leader, double angle, boolean flat) {
+        boolean slender = family == Family.SLENDER;
+        boolean draped = family == Family.WILLOW || family == Family.TROPICAL;
+        double spread = switch (family) {
+            case WIDE, BAOBAB, SAVANNA -> 0.42;
+            case SLENDER -> 0.33;
+            case WILLOW, BLOSSOM -> 0.38;
+            default -> 0.38;
+        };
+        double reach = Math.min(9.0, height * spread * random.nextDouble(0.91, 1.18));
+        double size = Math.min(3.7, 1.08 + 0.5 * stage);
+        double depth = size * (flat ? 0.49 : slender ? 0.92 : draped ? 0.62 : 0.74);
+        int limbs = stage + random.nextInt(2, 5);
+        boolean forked = slender && random.nextInt(4) != 0;
+        for (int i = 0; i < limbs; i++) {
+            double heading = angle + i * GOLDEN_ANGLE + random.nextDouble(-0.36, 0.36);
+            double length = reach * random.nextDouble(0.77, 1.08);
+            double t = i / (double) limbs;
+            int rise = leader.y - joint.y;
+            int tipY = joint.y + (int) Math.round(rise * (flat ? random.nextDouble(0.73, 1.0)
+                : forked ? random.nextDouble(0.59, 1.0) : 0.21 + t * 0.81 + random.nextDouble(-0.07, 0.07)));
+            int lift = forked ? 0 : (int) Math.round(rise * t * 0.54);
+            Point start = along(joint, leader, lift / (double) rise);
+            Point tip = start.offset(heading, length, tipY - start.y);
+            Point elbow = start.offset(heading + random.nextDouble(-0.5, 0.5), length * 0.49,
+                (int) ((tipY - start.y) * (forked ? 0.76 : 0.36)));
+            branch(start, elbow);
+            branch(elbow, tip);
+            double scale = flat || forked ? 1.04 : 0.68 + 0.5 * t;
+            tuft(tip, size * scale * random.nextDouble(0.88, 1.13), depth * scale, draped);
+            if (stage >= 3 && i % 2 == 0 && (t > 0.4 || flat || forked)) {
+                Point split = elbow.offset(heading + 1.1, length * 0.53, Math.max(1, (tipY - elbow.y) / 2));
+                branch(elbow, split);
+                tuft(split, size * 0.68, depth * 0.74, draped);
+            }
+        }
+        tuft(leader, size * 1.25, Math.max(depth, height - leader.y - 0.7), draped);
+    }
+
+    private void conifer(int top, double angle) {
+        int start = (int) (top * (family == Family.REDWOOD ? 0.44 : random.nextDouble(0.2, 0.36)));
+        double base = Math.min(5.4, top * random.nextDouble(0.12, 0.21));
+        if (stage == 1) base = random.nextDouble(1.65, 2.6);
+        int step = stage >= 4 ? 3 : 2;
+        for (int y = Math.max(2, start); y < top; y += step) {
+            double length = base * (top - y) / (top - Math.max(2, start));
+            Point stem = new Point(0, y, 0);
+            int branches = random.nextInt(3, 6);
+            for (int i = 0; i < branches; i++) {
+                double heading = angle + i * 2 * Math.PI / branches;
+                Point tip = stem.offset(heading, length * random.nextDouble(0.7, 1.15), 0);
+                branch(stem, tip);
+                tuft(tip, random.nextDouble(1.1, 1.55) + length * 0.24, 1.45 + length * 0.13, false);
+            }
+            angle += GOLDEN_ANGLE;
+        }
+        tuft(new Point(0, top, 0), 1.35, 1.85, false);
+    }
+
+    private void palm(Point leader, double angle) {
+        double reach = Math.min(6, height * 0.28);
+        for (int i = 0; i < 9; i++) {
+            double heading = angle + i * GOLDEN_ANGLE;
+            Point tip = leader.offset(heading, reach * random.nextDouble(0.6, 1.1), 0);
+            branch(leader, tip);
+            tuft(tip, 1.8, 1.3, false);
+            Point droop = tip.offset(heading, 1.5, -1);
+            tuft(droop, 1.5, 1.4, false);
+        }
+        tuft(leader, 2.2, 1.6, false);
+    }
+
+    private static Point along(Point a, Point b, double fraction) {
+        return new Point(a.x + (int) Math.round((b.x - a.x) * fraction),
+            a.y + (int) Math.round((b.y - a.y) * fraction), a.z + (int) Math.round((b.z - a.z) * fraction));
+    }
+
+    // Connect each step face to face, including diagonals. Axis codes are stored plus one.
+    private void branch(Point a, Point b) {
+        int steps = Math.max(1, Math.max(Math.abs(a.y - b.y), Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z))));
+        Point previous = a;
+        wood(a.x, a.y, a.z, 2);
+        for (int step = 1; step <= steps; step++) {
+            Point p = along(a, b, step / (double) steps);
+            if (previous.y != p.y) wood(previous.x, p.y, previous.z, 2);
+            if (previous.x != p.x) wood(p.x, p.y, previous.z, 1);
+            if (previous.z != p.z) wood(p.x, p.y, p.z, 3);
+            previous = p;
+        }
+    }
+
+    private void wood(int x, int y, int z, int axis) {
+        int pos = position(x, y, z);
+        if (blocks[pos] == 0) count++;
+        if (blocks[pos] <= 0) blocks[pos] = (byte) axis;
+    }
+
+    private static int position(int x, int y, int z) {
+        return (y << 10) | ((z + 15) << 5) | (x + 15);
+    }
+
+    private void tuft(Point tip, double width, double depth, boolean draped) {
+        double rz = width * random.nextDouble(0.76, 1.18);
+        int radius = (int) Math.ceil(Math.max(width, rz));
+        int rise = (int) Math.ceil(depth);
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                int x = tip.x + dx;
+                int z = tip.z + dz;
+                if (Math.abs(x) > 14 || Math.abs(z) > 14) continue;
+                double rim = dx * dx / (width * width) + dz * dz / (rz * rz);
+                if (rim > 1.25) continue;
+                int bottom = height;
+                for (int y = Math.max(stage == 0 ? 0 : 1, tip.y - rise); y <= Math.min(height - 1, tip.y + rise); y++) {
+                    double dy = (y - tip.y) / depth;
+                    if (rim + dy * dy <= random.nextDouble(0.79, 1.24)) {
+                        leaf(x, y, z);
+                        bottom = Math.min(bottom, y);
+                    }
+                }
+                if (draped && stage >= 2 && bottom < height && rim > 0.22
+                        && random.nextDouble() < (family == Family.WILLOW ? 0.54 : 0.15)) {
+                    int length = random.nextInt(wisteria ? 1 : 2, wisteria ? 6 : 7);
+                    for (int y = bottom - 1; y >= Math.max(1, bottom - length); y--) leaf(x, y, z);
+                }
+            }
+        }
+    }
+
+    private void leaf(int x, int y, int z) {
+        int pos = position(x, y, z);
+        if (blocks[pos] == 0) {
+            blocks[pos] = FOLIAGE;
+            count++;
+        }
+    }
+
+    // Multi-source flood from all logs. Emit only foliage supported within Minecraft's six-block limit.
+    private int[] finish() {
+        int[] queue = new int[count];
+        int tail = 0;
+        for (int pos = 0; pos < height * 1024; pos++) {
+            if (blocks[pos] > 0) queue[tail++] = pos;
+        }
+        for (int head = 0; head < tail; head++) {
+            int pos = queue[head];
+            int state = blocks[pos];
+            int next = state <= 3 ? 4 : state + 1;
+            if (next <= 9) {
+                for (int delta : NEIGHBORS) {
+                    int adjacent = pos + delta;
+                    if (adjacent >= 0 && blocks[adjacent] == FOLIAGE) {
+                        blocks[adjacent] = (byte) next;
+                        queue[tail++] = adjacent;
+                    }
+                }
+            }
+            queue[head] = ((state - 1) << 16) | pos;
+        }
+        return java.util.Arrays.copyOf(queue, tail);
+    }
+}
