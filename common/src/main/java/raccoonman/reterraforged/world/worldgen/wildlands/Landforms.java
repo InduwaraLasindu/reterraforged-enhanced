@@ -30,15 +30,17 @@ public final class Landforms {
         double hills = noise(seed + 157, u, v, 83);
         double detail = noise(seed + 67, u, v, 19);
         double foothill = ramp(4, 48, h);
-        double alpine = ramp(30, 119, h);
+        double alpine = ramp(24, 88, h);
         double lift = hills * (3.4 + foothill * 7) + detail * (0.94 + 2.9 * foothill);
         if (h > 25) {
             double folds = Math.abs(noise(seed - 615, u + detail * 6, v, 99));
             double ribs = Math.abs(noise(seed + 449, u, v + detail * 4, 39));
             double gullies = Math.abs(noise(seed + 37, u + hills * 8, v, 14));
             double spine = Math.pow(1 - folds, 3) * (0.63 + 0.37 * (1 - ribs));
-            lift += alpine * (16 + 50 * (spine - 0.29) + 21 * (0.42 - ribs)
-                - 7 * ramp(0.22, 0, gullies) + 3.6 * noise(seed + 8, x, z, 6));
+            // Broad massifs under narrow crests. A valley keeps its low, walkable floor.
+            double massif = ramp(-0.84, 0.74, noise(seed + 143, u, v, 420));
+            lift += alpine * (35 + 53 * massif + 67 * (spine - 0.29) + 25 * (0.42 - ribs)
+                - 11 * ramp(0.22, 0, gullies) + 3.6 * noise(seed + 8, x, z, 6));
         }
         // Rolling pastures, stone promontories and occasional skerries on the shallow shelf.
         double shelf = ramp(-30, -6, h) * ramp(20, 1, h);
@@ -92,8 +94,8 @@ public final class Landforms {
     public record Basin(int i, int j, int cx, int cz, int water, double rx, double rz, double skew, long salt) {
         public double distance(double x, double z) {
             double u = (x - cx) / rx, v = (z - cz) / rz;
-            return Math.sqrt(u*u + v*v + skew*u*v) + noise(salt, x, z, 21) * 0.105
-                + noise(salt + 9, x, z, 7) * 0.042;
+            return Math.sqrt(u*u + v*v + skew*u*v) + noise(salt, x, z, 21) * 0.165
+                + noise(salt + 9, x, z, 7) * 0.056;
         }
     }
 
@@ -142,7 +144,7 @@ public final class Landforms {
         if (b.water < 0 || Math.abs(x - b.cx) > 84 || Math.abs(z - b.cz) > 84) return;
         double r = b.distance(x, z);
         if (r >= 1.64) return;
-        double floor = b.water + 2.4 - 11 * ramp(1.19, 0.09, r) + 1.45 * noise(b.salt + 5, x, z, 9);
+        double floor = b.water + 2.4 - 11 * ramp(1.19, 0.09, r) + 1.94 * noise(b.salt + 5, x, z, 9);
         cell.height = (float) (mix(floor, h, ramp(1.16, 1.64, r)) * levels.unit);
         if (r < 1.16) cell.erosionMask = true;
     }
