@@ -64,6 +64,51 @@ jobs:
             build/libs/*.jar
           if-no-files-found: ignore
 
+  # Keep the fixed-seed gameplay check on the tree/terrain integration PRs and on manual test runs.
+  wildlands:
+    name: Wildlands (${{ matrix.loader }})
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'enhanced/custom-trees-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [fabric, neoforge]
+    env:
+      PRESET: wildlands
+      SEED: '20261013'
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+      LOADER: ${{ matrix.loader }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.build.outputs.java }}
+      - name: Generate terrain and check the direction of water and drifting items
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          STREAMSFLOW=1 JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh "$LOADER"
+          python3 tools/checkwildlands.py "$LOADER"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Wildlands-${{ matrix.loader }}
+          path: |
+            run/server-*/console.log
+            run/server-*/export.log
+            run/server-*/reterraforged-preset.zip
+            run/streamsflow-*.txt
+            run/heights-*.txt
+          retention-days: 14
+
   enhanced-trees:
     name: Enhanced trees (${{ matrix.loader }})
     needs: build
