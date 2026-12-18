@@ -79,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: success()
         with:
-          name: RTF-Enhanced-26.4-Woodland-4K
+          name: RTF-Enhanced-26.4-Wildlands-4K
           path: run/clienttest-fabric/rtf-[0-9][0-9]-*.png
           compression-level: 0
           if-no-files-found: error
