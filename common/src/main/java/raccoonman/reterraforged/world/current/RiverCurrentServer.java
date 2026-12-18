@@ -63,11 +63,14 @@ public final class RiverCurrentServer {
 	private static RiverCurrentServer create(ServerLevel level) {
 		// the generator's: on 1.21.1 Level.getSeaLevel is always 63
 		int seaLevel = level.getChunkSource().getGenerator().getSeaLevel();
-		if (!RiverCurrentConfig.enabled() || !((Object) level.getChunkSource().randomState() instanceof RTFRandomState state)) {
+		if (!((Object) level.getChunkSource().randomState() instanceof RTFRandomState state)) {
 			return new RiverCurrentServer(level, null, seaLevel);
 		}
 		GeneratorContext context = state.generatorContext();
-		return new RiverCurrentServer(level, context == null ? null : context.generator.getHeightmap().continent(), seaLevel);
+		if (context == null || !RiverCurrentConfig.enabled(context.preset.miscellaneous().wildlands)) {
+			return new RiverCurrentServer(level, null, seaLevel);
+		}
+		return new RiverCurrentServer(level, context.generator.getHeightmap().continent(), seaLevel);
 	}
 
 	public static void clear() {

@@ -16,15 +16,13 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import raccoonman.reterraforged.world.current.RiverCurrent;
 import raccoonman.reterraforged.world.current.RiverCurrentClient;
-import raccoonman.reterraforged.world.current.RiverCurrentConfig;
 import raccoonman.reterraforged.world.current.RiverCurrentServer;
 
 /**
  * The river current (#47, RiverCurrent): still water in a river's bed flows downstream. Water's flow is what pushes
  * entities in it (Entity.updateFluidHeightAndDoFluidPushing) and which way flowing water is drawn; where vanilla finds
  * a flow (water running down a slope) it is kept. On the server the current of a level (RiverCurrentServer), on the
- * client what the server sent (RiverCurrentClient); a chunk mesh being built reads the client's level. With no current
- * (the default without Streams Reflowing, RiverCurrentConfig) it costs a check of a flag.
+ * client what the server sent (RiverCurrentClient); a chunk mesh being built reads the client's level. The per-level cache owns the current setting.
  */
 @Mixin(FlowingFluid.class)
 public class MixinFlowingFluid {
@@ -50,7 +48,7 @@ public class MixinFlowingFluid {
 					return;
 				}
 				data = RiverCurrentClient.get(level, chunkX, chunkZ);
-			} else if (level instanceof ServerLevel serverLevel && RiverCurrentConfig.enabled()) {
+			} else if (level instanceof ServerLevel serverLevel) {
 				RiverCurrentServer current = RiverCurrentServer.of(serverLevel);
 				if (current == null) {
 					return;
