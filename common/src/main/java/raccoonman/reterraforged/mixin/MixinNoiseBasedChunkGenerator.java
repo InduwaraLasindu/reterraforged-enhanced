@@ -89,5 +89,6 @@ class MixinNoiseBasedChunkGenerator {
 		}
 		ErodeFeature.erodeChunk(ErodeFeature.Config.of(preset), generatorContext, (NoiseBasedChunkGenerator) (Object) this, chunk, biomeManager::getBiome, null);
 		chunk.setInhabitedTime(Math.max(chunk.getInhabitedTime(), ErodeFeature.ERODED));
+		raccoonman.reterraforged.world.worldgen.wildlands.WildSurface.build(generatorContext, chunk, biomeManager::getBiome);
 	}
 }
