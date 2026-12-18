@@ -340,14 +340,31 @@ final class TreeGeometry {
         });
     }
 
+    static boolean canShedWood(BlockState block) {
+        String id = BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString();
+        return Palettes.DEADWOOD.contains(id);
+    }
+
+    static boolean plantGrove(WorldGenRegion level, BlockPos pos, int stage, boolean birch, RandomSource random) {
+        BlockState log = (birch ? Blocks.BIRCH_LOG : Blocks.OAK_LOG).defaultBlockState();
+        BlockState leaves = (birch ? Blocks.BIRCH_LEAVES : Blocks.OAK_LEAVES).defaultBlockState();
+        if (!supports(log, leaves)) return false;
+        Family family = birch ? Family.SLENDER : Family.ROUND;
+        String id = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
+        BiConsumer<BlockPos, BlockState> write = (p, state) -> level.setBlock(p, state, 2);
+        return form(id, family, stage, random).place(level, pos, Mirror.NONE, Rotation.NONE,
+            log, leaves, true, below -> level.setBlock(below, Blocks.DIRT.defaultBlockState(), 2), write, write);
+    }
+
     static boolean placeVariants(Family family, int height, boolean maple, RandomSource random, WorldGenRegion level,
             BlockPos origin, Mirror mirror, Rotation rotation, BlockState log, BlockState leaves,
             boolean nativeTree, Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs,
             BiConsumer<BlockPos, BlockState> foliage) {
         Mirror facing = nativeTree ? Mirror.values()[random.nextInt(Mirror.values().length)] : mirror;
         Rotation turning = nativeTree ? Rotation.values()[random.nextInt(Rotation.values().length)] : rotation;
-        if (random.nextInt(100) < (maple ? 35 : 85)) {
-            String wood = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
+        String wood = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
+        boolean specialist = TreeForms.Habit.of(wood, family) != TreeForms.Habit.NORMAL;
+        if (specialist || random.nextInt(100) < (maple ? 35 : 85)) {
             int stage = TreeForms.stage(height, random.nextInt(100));
             if (form(wood, family, stage, random).place(level, origin, facing, turning, log, leaves,
                     nativeTree, soil, logs, foliage)) {
@@ -359,6 +376,8 @@ final class TreeGeometry {
                 return true;
             }
         }
+        // A blocked bamboo stand must never fall through to the catalogue's round oaks.
+        if (specialist) return false;
         List<TreeGeometry> candidates = family.candidates(height, maple);
         if (candidates.isEmpty()) {
             return false;
@@ -480,6 +499,20 @@ final class TreeGeometry {
 
     private static class Palettes {
         private static final Map<String, Palette> MATERIALS = load();
+        private static final java.util.Set<String> DEADWOOD = deadwood();
+
+        private static java.util.Set<String> deadwood() {
+            java.util.Set<String> names = new java.util.HashSet<>();
+            MATERIALS.forEach((key, palette) -> {
+                String id = key.substring(0, key.indexOf('\t'));
+                TreeForms.Habit habit = TreeForms.Habit.of(id, palette.family());
+                if (habit != TreeForms.Habit.CANES && habit != TreeForms.Habit.FRONDS) {
+                    names.add(id);
+                    if (!palette.wood().equals("-")) names.add(palette.wood());
+                }
+            });
+            return java.util.Set.copyOf(names);
+        }
 
         private static Map<String, Palette> load() {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(open("palettes.tsv"), StandardCharsets.UTF_8))) {
