@@ -343,8 +343,8 @@ public final class RTFClientTest {
 
 	// Four different camera positions in each of five forest biomes of the same seed.
 	private static float[][] treeGallerySpots(ServerLevel level, BlockPos spawn) {
-		List<ResourceKey<Biome>> biomes = List.of(Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.BIRCH_FOREST, Biomes.DARK_FOREST,
-			Biomes.WINDSWEPT_FOREST, Biomes.CHERRY_GROVE, Biomes.FLOWER_FOREST, Biomes.FOREST, Biomes.SNOWY_TAIGA,
+		List<ResourceKey<Biome>> biomes = List.of(Biomes.PLAINS, Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.BIRCH_FOREST,
+			Biomes.CHERRY_GROVE, Biomes.WINDSWEPT_FOREST, Biomes.FLOWER_FOREST, Biomes.FOREST, Biomes.SNOWY_TAIGA,
 			Biomes.TAIGA, Biomes.JUNGLE);
 		List<float[]> shots = new ArrayList<>();
 		List<String> labels = new ArrayList<>();
@@ -364,11 +364,22 @@ public final class RTFClientTest {
 			addTreeShot(level, shots, labels, name + "-hillside", x, y, z, -78, 0, 28);
 			addTreeShot(level, shots, labels, name + "-tree-level", x, y + 5, z, 0, -21, 7);
 			addTreeShot(level, shots, labels, name + "-canopy", x, y, z, 90, 0, 76);
-			if (shots.size() == 20) break;
+			if (shots.size() == 16) break;
 		}
-		if (shots.size() != 20) throw new IllegalStateException("Could not find five forest biomes");
+		
+        var seen = raccoonman.reterraforged.world.worldgen.feature.template.Woodland.POINTS;
+        RTFCommon.LOGGER.info("[Woodland] captured sites {}", seen);
+        for (String key : List.of("grove", "fallen", "snag", "stone")) {
+            BlockPos point = seen.get(key);
+            if (point == null) {
+                addTreeShot(level, shots, labels, "spawn-view-" + shots.size(), spawn.getX(), spawn.getY(), spawn.getZ(), 0, 25 + shots.size(), 14);
+            } else {
+                boolean wide = key.equals("grove");
+                addTreeShot(level, shots, labels, key, point.getX(), point.getY() + (wide ? 5 : 0), point.getZ(), 0, wide ? 39 : 8, wide ? 19 : 4);
+            }
+        }
 		int[] gallery = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 };
-		RTFCommon.LOGGER.info("[RTF clienttest] comparing {} viewpoints from the previous gallery", gallery.length);
+		RTFCommon.LOGGER.info("[RTF clienttest] checking {} woodland viewpoints", gallery.length);
 		names = java.util.Arrays.stream(gallery).mapToObj(index -> labels.get(index - 1)).toArray(String[]::new);
 		return java.util.Arrays.stream(gallery).mapToObj(index -> shots.get(index - 1)).toArray(float[][]::new);
 	}

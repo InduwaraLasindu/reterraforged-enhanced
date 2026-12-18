@@ -36,6 +36,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libopenal1
+      - name: Verify 81 species and grove distribution
+        run: python tools/checkwoodland.py
       - name: Build Minecraft 26.4 Fabric
         run: |
           sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
@@ -73,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: success()
         with:
-          name: RTF-Enhanced-26.4-Growth-Stages-4K
+          name: RTF-Enhanced-26.4-Woodland-4K
           path: run/clienttest-fabric/rtf-[0-9][0-9]-*.png
           compression-level: 0
           if-no-files-found: error
