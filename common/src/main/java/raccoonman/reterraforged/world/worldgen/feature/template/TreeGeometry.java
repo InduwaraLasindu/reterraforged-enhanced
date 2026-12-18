@@ -48,12 +48,14 @@ final class TreeGeometry {
 
     private final int[] voxels;
     private final BitSet exposedEnds;
+    private final double crownCover;
     private final int height;
     private final int radius;
 
     private TreeGeometry(int[] voxels, int height, int radius, BitSet exposedEnds) {
         this.voxels = voxels;
         this.exposedEnds = exposedEnds;
+        this.crownCover = crownCover(voxels, height);
         this.height = height;
         this.radius = radius;
     }
@@ -95,9 +97,10 @@ final class TreeGeometry {
             return false;
         }
         BlockState[] states = states(palette, log, leaves, mirror, rotation);
-        BlockState[] covered = states.clone();
-        addWood(covered, 0, allSided(log, palette.wood()), mirror, rotation);
-        addWood(covered, FIRST_STRIPPED, allSided(wood(palette.stripped(), log), "-"), mirror, rotation);
+        // A pale stripped end still reads as a cut from above. Use the species' bark
+        // for both types of end, preserving the source axis and interior accents.
+        BlockState[] bark = new BlockState[3];
+        addWood(bark, 0, allSided(log, palette.wood()), mirror, rotation);
         BlockPos[] positions = new BlockPos[this.voxels.length];
         for (int depth = 0; depth <= ROOT_DEPTH; depth++) {
             BlockPos anchor = origin.below(depth);
@@ -114,7 +117,7 @@ final class TreeGeometry {
                         if (y(voxel) == 0) {
                             finishSoil.accept(target.below());
                         }
-                        logSetter.accept(target, this.exposedEnds.get(index) ? covered[code] : states[code]);
+                        logSetter.accept(target, this.exposedEnds.get(index) ? bark[code % 3] : states[code]);
                     } else if (isLeaf(code)) {
                         leafSetter.accept(target, states[code]);
                     }
@@ -269,6 +272,54 @@ final class TreeGeometry {
         return (y(voxel) + 1) * layer + (z(voxel) + radius + 1) * width + x(voxel) + radius + 1;
     }
 
+    // Measure the original canopy once at load time. A column counts as covered
+    // only when its highest leaf is above every branch in that column.
+    private static double crownCover(int[] voxels, int height) {
+        int[] top = new int[32 * 32];
+        int columns = 0;
+        int leafy = 0;
+        int leaves = 0;
+        int wood = 0;
+        for (int voxel : voxels) {
+            int code = state(voxel);
+            if (isLeaf(code)) {
+                leaves++;
+            } else if (isWood(code)) {
+                wood++;
+            } else {
+                continue;
+            }
+            // Count branch tips in the canopy, excluding the base and flared roots.
+            if (y(voxel) < height / 4) {
+                continue;
+            }
+            int column = voxel & 1023;
+            int previous = top[column];
+            int layer = y(voxel) + 1;
+            if (layer > Math.abs(previous)) {
+                if (previous == 0) columns++;
+                if (previous > 0) leafy--;
+                top[column] = isLeaf(code) ? layer : -layer;
+                if (top[column] > 0) leafy++;
+            }
+        }
+        return (double) leafy / Math.max(1, columns) + (double) leaves / (leaves + wood);
+    }
+
+    // A short random draw keeps variety within each species and height band.
+    private static int choose(List<TreeGeometry> candidates, RandomSource random, int excluded) {
+        int size = candidates.size();
+        int best = -1;
+        for (int draw = 0; draw < 4; draw++) {
+            int index = random.nextInt(excluded < 0 ? size : size - 1);
+            if (excluded >= 0 && index >= excluded) index++;
+            if (best < 0 || candidates.get(index).crownCover > candidates.get(best).crownCover) {
+                best = index;
+            }
+        }
+        return best;
+    }
+
     static boolean placeVariants(Family family, int height, boolean maple, RandomSource random, WorldGenRegion level,
             BlockPos origin, Mirror mirror, Rotation rotation, BlockState log, BlockState leaves,
             boolean nativeTree, Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs,
@@ -277,7 +328,7 @@ final class TreeGeometry {
         if (candidates.isEmpty()) {
             return false;
         }
-        int first = random.nextInt(candidates.size());
+        int first = maple ? random.nextInt(candidates.size()) : choose(candidates, random, -1);
         Mirror facing = nativeTree ? Mirror.values()[random.nextInt(Mirror.values().length)] : mirror;
         Rotation turning = nativeTree ? Rotation.values()[random.nextInt(Rotation.values().length)] : rotation;
         if (candidates.get(first).place(level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage)) {
@@ -286,7 +337,7 @@ final class TreeGeometry {
         if (maple || candidates.size() < 2) {
             return false;
         }
-        int second = (first + 1 + random.nextInt(candidates.size() - 1)) % candidates.size();
+        int second = choose(candidates, random, first);
         return candidates.get(second).place(level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage);
     }
 
