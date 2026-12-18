@@ -62,8 +62,8 @@ final class Understory {
                 double grove = ForestDensity.grove(seed, x, z);
                 double shelter = forest ? ForestDensity.retention(seed, x, z, true) * 0.63 + grove * 0.37 : grove;
                 double threshold = switch (b) {
-                    case OPEN -> 0.002 + 0.24 * shelter;
-                    case RIVER, MEADOW, SAVANNA -> 0.018 + 0.54 * shelter;
+                    case OPEN -> 0.006 + 0.34 * shelter;
+                    case RIVER, MEADOW, SAVANNA -> 0.028 + 0.64 * shelter;
                     case ICE -> 0.19 * shelter;
                     default -> 0.37 * shelter;
                 };
@@ -94,16 +94,16 @@ final class Understory {
             if ((bank || sand || cell.gradient < 0.18 && cell.riverMask < 0.82) && plant < 0.22 && touchesWater(world, pos)) {
                 block = SUGAR_CANE;
             } else if (sand || b == Province.MESA || b == Province.DESERT) {
-                if (plant > (0.006 + 0.044 * vigor) * settings.plantDensity || b == Province.BEACH) continue;
+                if (plant > (0.002 + 0.021 * vigor) * settings.plantDensity || b == Province.BEACH) continue;
                 block = sand && colour > 0.24 && !bank ? CACTUS : DEAD_BUSH;
             } else if (!soil && !base.is(MUD) || b == Province.ICE && y > treeLine - 23) continue;
             else {
-                boolean bloom = plant < settings.plantDensity * vigor * (b == Province.MEADOW ? 0.20
-                    : bank ? 0.095 : forest ? 0.025 : 0.057) && swath > -0.14;
+                boolean bloom = plant < settings.plantDensity * vigor * (b == Province.MEADOW ? 0.245
+                    : bank ? 0.12 : forest ? 0.04 : 0.075) && swath > -0.14;
                 if (bloom) block = b == Province.MARSH ? BLUE_ORCHID : b == Province.PINE ? LILY_OF_THE_VALLEY
                     : colour < -0.47 ? CORNFLOWER : colour < -0.16 ? AZURE_BLUET : colour < 0.16 ? OXEYE_DAISY
                     : colour < 0.42 ? DANDELION : colour < 0.63 ? ALLIUM : POPPY;
-                else if (plant < settings.grassDensity * (0.035 + 0.32 * vigor))
+                else if (plant < settings.grassDensity * (0.065 + 0.39 * vigor))
                     block = forest && colour > -0.22 || b == Province.MARSH ? FERN : SHORT_GRASS;
                 else continue;
             }
