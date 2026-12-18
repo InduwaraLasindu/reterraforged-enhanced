@@ -17,6 +17,28 @@ final class TreeForms {
     private final int height;
     private final Family family;
     private final boolean wisteria;
+    private final Habit habit;
+
+    // Families are shared with the imported catalogue. Keep its binary layout unchanged.
+    enum Habit {
+        NORMAL, CANES, FRONDS, JOSHUA, UMBRELLA, COLUMN, BOTTLE, FLOWERING, LOW, STILTS, SPIRE;
+
+        static Habit of(String wood, Family family) {
+            String path = wood.substring(wood.indexOf(':') + 1);
+            return switch (path) {
+                case "bamboo_log" -> CANES;
+                case "joshua_log" -> JOSHUA;
+                case "socotra_log" -> UMBRELLA;
+                case "cypress_log", "sugi_log" -> COLUMN;
+                case "baobab_log" -> BOTTLE;
+                case "sakura_log", "magnolia_log", "jacaranda_log", "cherry_log" -> FLOWERING;
+                case "small_oak_log", "saxaul_log", "olive_log", "holly_log" -> LOW;
+                case "white_mangrove_log" -> STILTS;
+                case "fir_log", "pine_log", "larch_log", "cedar_log" -> SPIRE;
+                default -> family == Family.PALM ? FRONDS : NORMAL;
+            };
+        }
+    }
     private final int stage;
     private int count;
 
@@ -36,9 +58,17 @@ final class TreeForms {
     private TreeForms(String wood, Family family, int index) {
         this.random = new SplittableRandom(((long) wood.hashCode() << 32) ^ index ^ 0x4AB58BD15B781349L);
         this.family = family;
+        this.habit = Habit.of(wood, family);
         this.wisteria = wood.endsWith(":wisteria_log");
         this.stage = index / PER_STAGE;
-        this.height = random.nextInt(LOW[stage], HIGH[stage] + 1);
+        int natural = random.nextInt(LOW[stage], HIGH[stage] + 1);
+        this.height = switch (habit) {
+            case CANES -> 3 + stage * 3 + random.nextInt(3);
+            case JOSHUA -> 4 + stage * 2 + random.nextInt(3);
+            case FRONDS -> 4 + stage * 4 + random.nextInt(4);
+            case LOW -> 2 + stage * 2 + random.nextInt(2);
+            default -> natural;
+        };
     }
 
     private record Point(int x, int y, int z) {
@@ -51,6 +81,18 @@ final class TreeForms {
     private void grow() {
         Point origin = new Point(0, 0, 0);
         double angle = random.nextDouble(2 * Math.PI);
+        if (habit == Habit.CANES) {
+            bamboo();
+            return;
+        }
+        if (habit == Habit.JOSHUA) {
+            joshua(origin, angle);
+            return;
+        }
+        if (habit == Habit.FRONDS) {
+            palm(origin, angle);
+            return;
+        }
         if (stage == 0) {
             Point center = new Point(0, (height - 1) / 2, 0);
             branch(origin, center);
@@ -64,19 +106,20 @@ final class TreeForms {
         }
 
         boolean pine = family == Family.CONIFER || family == Family.REDWOOD;
-        boolean palm = family == Family.PALM;
-        boolean flat = family == Family.SAVANNA || family == Family.BAOBAB;
-        int crownDepth = pine || palm || flat ? 1 : Math.min(3, 1 + stage / 2);
+        boolean flat = family == Family.SAVANNA || family == Family.BAOBAB || habit == Habit.UMBRELLA;
+        int crownDepth = pine || flat ? 1 : Math.min(3, 1 + stage / 2);
         int top = height - 1 - crownDepth;
-        int fork = Math.max(2, (int) (top * random.nextDouble(0.33, 0.56)));
+        int fork = Math.min(top - 1, Math.max(1, (int) (top * random.nextDouble(0.33, 0.56))));
+        if (habit == Habit.UMBRELLA || habit == Habit.BOTTLE) fork = Math.max(1, top * 3 / 5);
+        if (habit == Habit.FLOWERING) fork = Math.max(1, top / 3);
         double lean = pine ? 0 : random.nextDouble(0.1, 0.55 + stage * 0.34);
         Point joint = origin.offset(angle, lean, fork);
         Point leader = joint.offset(angle + random.nextDouble(-1.4, 1.4), lean * 0.7, top - fork);
         branch(origin, joint);
         branch(joint, leader);
-        if (stage >= 3 && !palm) {
+        if (stage >= 3 || (stage >= 2 && habit == Habit.STILTS)) {
             // The lower trunk flares around the anchor. Every foot is checked by the placer.
-            int feet = stage == 5 || family == Family.BAOBAB ? 4 : stage - 2;
+            int feet = stage == 5 || family == Family.BAOBAB || habit == Habit.STILTS ? 4 : stage - 2;
             for (int i = 0; i < feet; i++) {
                 Point root = origin.offset((i + stage) * Math.PI / 2, 1, 0);
                 int rise = random.nextInt(1, stage);
@@ -85,16 +128,25 @@ final class TreeForms {
                 Point trunk = along(origin, joint, rise / (double) fork);
                 branch(root, new Point(trunk.x + root.x, rise, trunk.z + root.z));
                 branch(trunk, new Point(trunk.x + root.x, rise, trunk.z + root.z));
+                if (habit == Habit.STILTS) {
+                    // A raised arch ending at a second checked contact point.
+                    Point foot = new Point(root.x * 2, 0, root.z * 2);
+                    branch(foot, new Point(root.x, 2, root.z));
+                }
                 branch(origin, root);
                 if (stage == 5 && (i & 1) == 0) {
                     branch(root, new Point(root.x * 2, 0, root.z * 2));
                 }
             }
         }
+        if (habit == Habit.BOTTLE && stage >= 2) {
+            for (int dy = 0; dy < fork; dy++) {
+                Point p = along(origin, joint, dy / (double) fork);
+                for (int j = 0; j < 4; j++) branch(p, p.offset(j * Math.PI / 2, 1, 0));
+            }
+        }
         if (pine) {
             conifer(top, angle);
-        } else if (palm) {
-            palm(leader, angle);
         } else {
             broadleaf(joint, leader, angle, flat);
         }
@@ -110,10 +162,14 @@ final class TreeForms {
             case WILLOW, BLOSSOM -> 0.38;
             default -> 0.38;
         };
+        if (habit == Habit.FLOWERING || habit == Habit.UMBRELLA) spread = 0.48;
+        if (habit == Habit.LOW) spread = 0.33;
         double reach = Math.min(9.0, height * spread * random.nextDouble(0.91, 1.18));
         double size = Math.min(3.7, 1.08 + 0.5 * stage);
         double depth = size * (flat ? 0.49 : slender ? 0.92 : draped ? 0.62 : 0.74);
         int limbs = stage + random.nextInt(2, 5);
+        if (habit == Habit.UMBRELLA) limbs += 3;
+        if (habit == Habit.LOW) size *= 0.73;
         boolean forked = slender && random.nextInt(4) != 0;
         for (int i = 0; i < limbs; i++) {
             double heading = angle + i * GOLDEN_ANGLE + random.nextDouble(-0.36, 0.36);
@@ -144,7 +200,15 @@ final class TreeForms {
         int start = (int) (top * (family == Family.REDWOOD ? 0.44 : random.nextDouble(0.2, 0.36)));
         double base = Math.min(5.4, top * random.nextDouble(0.12, 0.21));
         if (stage == 1) base = random.nextDouble(1.65, 2.6);
-        int step = stage >= 4 ? 3 : 2;
+        if (habit == Habit.SPIRE && stage >= 2) {
+            start = Math.max(2, top / 3);
+            base *= 0.91;
+        }
+        if (habit == Habit.COLUMN) {
+            start = Math.max(1, top / 7);
+            base = Math.min(2.1, base * 0.7);
+        }
+        int step = stage >= 4 && habit != Habit.COLUMN ? 3 : 2;
         for (int y = Math.max(2, start); y < top; y += step) {
             double length = base * (top - y) / (top - Math.max(2, start));
             Point stem = new Point(0, y, 0);
@@ -160,17 +224,70 @@ final class TreeForms {
         tuft(new Point(0, top, 0), 1.35, 1.85, false);
     }
 
-    private void palm(Point leader, double angle) {
-        double reach = Math.min(6, height * 0.28);
-        for (int i = 0; i < 9; i++) {
-            double heading = angle + i * GOLDEN_ANGLE;
-            Point tip = leader.offset(heading, reach * random.nextDouble(0.6, 1.1), 0);
-            branch(leader, tip);
-            tuft(tip, 1.8, 1.3, false);
-            Point droop = tip.offset(heading, 1.5, -1);
-            tuft(droop, 1.5, 1.4, false);
+    private void bamboo() {
+        // A small cluster of independent, vertically continuous culms. No woody crossbars.
+        int canes = random.nextInt(3, 6);
+        int[] sites = {1, 3, 5, 7, 0, 2, 6, 8};
+        for (int i = -1; i < canes - 1; i++) {
+            int x = 0, z = 0;
+            if (i >= 0) {
+                int pick = random.nextInt(i, sites.length);
+                int site = sites[pick];
+                sites[pick] = sites[i];
+                x = site % 3 - 1;
+                z = site / 3 - 1;
+            }
+            int top = i < 0 ? height - 2 : random.nextInt(Math.max(1, height / 2 - 1), height - 1);
+            branch(new Point(x, 0, z), new Point(x, top, z));
+            leaf(x, top + 1, z);
+            for (int y = top; y >= Math.max(1, top - 3); y--) {
+                for (int j = 0; j < 4; j++) {
+                    if (random.nextDouble() < (y == top ? 0.61 : 0.29)) {
+                        Point p = new Point(x, y, z).offset(j * Math.PI / 2, 1, 0);
+                        leaf(p.x, p.y, p.z);
+                    }
+                }
+            }
         }
-        tuft(leader, 2.2, 1.6, false);
+    }
+
+    private void joshua(Point origin, double angle) {
+        int shoulder = Math.max(1, height / 3);
+        Point joint = new Point(0, shoulder, 0);
+        branch(origin, joint);
+        int arms = random.nextInt(2, 5);
+        for (int i = 0; i < arms; i++) {
+            double heading = angle + i * GOLDEN_ANGLE;
+            Point elbow = joint.offset(heading, random.nextDouble(1.1, 2.1 + stage * 0.47), 0);
+            int y = i == 0 ? height - 2 : random.nextInt(shoulder + 1, height - 1);
+            Point tip = new Point(elbow.x, y, elbow.z);
+            branch(joint, elbow);
+            branch(elbow, tip);
+            tuft(tip, random.nextDouble(1.12, 1.84), 1.36, false);
+            leaf(tip.x, y + 1, tip.z);
+        }
+    }
+
+    private void palm(Point origin, double angle) {
+        // Fronds are foliage. Only a single curved stem is made from wood.
+        Point leader = origin.offset(angle, random.nextDouble(0, 0.15 * height), height - 3);
+        branch(origin, leader);
+        int fronds = random.nextInt(6, 10);
+        for (int i = 0; i < fronds; i++) {
+            double heading = angle + i * GOLDEN_ANGLE;
+            int length = random.nextInt(2, Math.min(6, 4 + stage));
+            Point last = leader;
+            for (int j = 1; j <= length; j++) {
+                Point p = leader.offset(heading, j, j == length ? 0 : 1);
+                leaf(p.x, last.y, last.z);
+                leaf(p.x, last.y, p.z);
+                leaf(p.x, p.y, p.z);
+                if (j == length && p.y > 1 && random.nextBoolean()) leaf(p.x, p.y - 1, p.z);
+                last = p;
+            }
+        }
+        leaf(leader.x, leader.y + 1, leader.z);
+        leaf(leader.x, leader.y + 2, leader.z);
     }
 
     private static Point along(Point a, Point b, double fraction) {
