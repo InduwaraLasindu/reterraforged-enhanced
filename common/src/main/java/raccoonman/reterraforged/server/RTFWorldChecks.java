@@ -449,12 +449,17 @@ public final class RTFWorldChecks {
 		var rs = level.getChunkSource().randomState();
 		List<String> lines = new ArrayList<>();
 		lines.add("# seed " + level.getSeed());
-        for (int[] site : new int[][]{{5296,2816,0,8,12},{1505,266,5,0,7},{2980,1613,0,4,6},{2693,642,0,5,6}}) {
-            for(int t=-site[4];t<=site[4];t++) {
-                int x=site[0]+t*site[2],z=site[1]+t*site[3];
-                level.getChunk(x>>4,z>>4);
+        if (level.getSeed() == 20261013L) {
+            int count=0;
+            for (int[] site : new int[][]{{5296,2816},{6385,-2128},{1505,266},{2980,1613},{2840,872},{2080,1112},{1720,-448},{3472,200},{1240,272},{880,-120},{744,-1128},{1168,360},{2673,1146}}) {
+                int x=site[0], z=site[1];
+                for(int dx=-6; dx<=6; dx++) for(int dz=-6; dz<=6; dz++) {
+                    if (dx*dx+dz*dz>44) continue;
+                    level.getChunk((x >> 4) + dx,(z >> 4) + dz);
+                    count++;
+                }
                 int y=level.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-1;
-                RTFCommon.LOGGER.info("[Probe] final {} {} {} {} cave {}",x,z,y,level.getBlockState(new BlockPos(x,y,z)),level.getBlockState(new BlockPos(x,-7,z)));
+                RTFCommon.LOGGER.info("[Tour] {} chunks, site {} {} {} {} cave {}",count,x,y,z,level.getBlockState(new BlockPos(x,y,z)),level.getBlockState(new BlockPos(x,1,z)));
             }
         }
 		{
