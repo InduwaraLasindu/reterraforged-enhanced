@@ -26,7 +26,10 @@ class WoodlandCheck {
             if (code < 3) {
                 logs++;
                 if (p < 1024) queue[end++] = p;
-                if (bamboo) assert code == 1 && (p < 1024 || cells[p - 1024] == 1);
+                if (bamboo) {
+                    assert code == 1 && (p < 1024 || cells[p - 1024] == 1);
+                    assert cells[p - 1] != 1 && cells[p + 1] != 1 && cells[p - 32] != 1 && cells[p + 32] != 1;
+                }
             }
             for (int b = 0; b < 8; b++) {
                 int u = (b & 1) == 0 ? x : -x, w = (b & 2) == 0 ? z : -z;
