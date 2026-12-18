@@ -202,7 +202,7 @@ public final class RTFClientTest {
 		}
 		boolean settled = mc.levelRenderer.hasRenderedAllSections();
 		settledProbes = missing == 0 && settled ? settledProbes + 1 : 0;
-		if (settledProbes >= 3) {
+		if (settledProbes >= (TREE_GALLERY ? 11 : 3)) {
 			RTFCommon.LOGGER.info("[RTF clienttest] {} ready after {} terrain probes", name, captureProbes + 1);
 			return true;
 		}
