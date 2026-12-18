@@ -20,6 +20,39 @@ final class ForestDensity {
         return sample(seed ^ TREE_SALT, x, z) < retention;
     }
 
+    // A jittered, elliptical stand per landscape cell. Candidate positions are in world
+    // coordinates and may fall on either side of a chunk or a landscape cell boundary.
+    static double grove(long seed, int x, int z) {
+        long salt = seed ^ 0x43883D9334DA709BL;
+        int cx = Math.floorDiv(x, 112);
+        int cz = Math.floorDiv(z, 112);
+        double best = 0;
+        for (int i = cx - 1; i <= cx + 1; i++) {
+            for (int j = cz - 1; j <= cz + 1; j++) {
+                double dx = x - (i * 112.0 + 12 + 88 * sample(salt, i, j));
+                double dz = z - (j * 112.0 + 12 + 88 * sample(salt ^ EDGE_SALT, i, j));
+                if (Math.abs(dx) > 46 || Math.abs(dz) > 46) continue;
+                double radius = 18 + 17 * sample(salt ^ TREE_SALT, i, j);
+                double skew = sample(salt ^ STAND_SALT, i, j) - 0.5;
+                double distance = Math.sqrt(dx * dx + dz * dz + 1.35 * skew * dx * dz);
+                best = Math.max(best, 1 - distance / radius);
+            }
+        }
+        if (best == 0) return 0;
+        double edge = 0.42 * (noise(seed ^ EDGE_SALT, x, z, 11) - 0.5);
+        return smooth(Math.clamp(best * 1.48 + edge, 0.0, 1.0));
+    }
+
+    static int groveStage(double cover, int relief, int roll) {
+        if (relief >= 3 || cover < 0.24) return roll < 72 ? 0 : 1;
+        if (cover < 0.55 || relief >= 2) return roll < 32 ? 0 : roll < 65 ? 1 : 2;
+        if (roll < 8) return 0;
+        if (roll < 23) return 1;
+        if (roll < 52) return 2;
+        if (roll < 82) return 3;
+        return roll < 96 || relief > 0 ? 4 : 5;
+    }
+
     private static double noise(long seed, int x, int z, int scale) {
         int cellX = Math.floorDiv(x, scale);
         int cellZ = Math.floorDiv(z, scale);
