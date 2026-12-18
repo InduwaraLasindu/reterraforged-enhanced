@@ -144,6 +144,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (antiguo)",
   "reterraforged.gui.preset.default.name": "Predeterminado",
   "reterraforged.gui.preset.archipelago.name": "Archipiélago",
+  "reterraforged.gui.preset.wildlands.name": "Tierras salvajes",
+  "reterraforged.gui.preset.wildlands.description": "Sierras escarpadas, lagos de montaña, valles fluviales, arcos de arenisca, cavernas gigantes y flores silvestres en prados y arboledas.",
   "reterraforged.gui.preset.wetlands.name": "Humedales",
   "reterraforged.gui.preset.toweringPeaks.name": "Picos imponentes",
   "reterraforged.gui.preset.endlessContinent.name": "Continente infinito",
