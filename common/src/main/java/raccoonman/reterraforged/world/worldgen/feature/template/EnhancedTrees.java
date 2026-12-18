@@ -153,7 +153,14 @@ public final class EnhancedTrees {
     private static double retention(WorldGenLevel level, BlockPos origin) {
         var biome = level.getBiome(origin);
         boolean forest = biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA) || biome.is(BiomeTags.IS_JUNGLE);
-        return ForestDensity.retention(level.getSeed(), origin.getX(), origin.getZ(), forest);
+        double cover = ForestDensity.retention(level.getSeed(), origin.getX(), origin.getZ(), forest);
+        if ((Object) level.getLevel().getChunkSource().randomState() instanceof RTFRandomState state
+                && state.preset() != null && state.preset().miscellaneous().wildlands) {
+            int sea = state.preset().world().properties.seaLevel - 1;
+            double limit = raccoonman.reterraforged.world.worldgen.wildlands.Field.timberline(level.getSeed(), sea, origin.getX(), origin.getZ());
+            cover *= raccoonman.reterraforged.world.worldgen.wildlands.Field.ramp(limit + 6, limit - 27, origin.getY());
+        }
+        return cover;
     }
 
     private static int standHeight(Family family, int height, double retention) {

@@ -45,5 +45,6 @@ class MixinNoiseBasedChunkGenerator {
 		BiomeManager biomes = SurfaceBiomes.erosion(generatorContext, region.getBiomeManager(), generator, randomState);
 		ErodeFeature.erodeChunk(config, generatorContext, generator, chunk, biomes::getBiome, null);
 		chunk.setInhabitedTime(Math.max(chunk.getInhabitedTime(), ErodeFeature.ERODED));
+		raccoonman.reterraforged.world.worldgen.wildlands.WildSurface.build(generatorContext, chunk, biomes::getBiome);
 	}
 }
