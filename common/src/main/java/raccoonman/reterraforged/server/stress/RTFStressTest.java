@@ -258,6 +258,7 @@ public final class RTFStressTest {
 	}
 
 	public static Preset makePreset(String spec) {
+		if (spec.equals("wildlands")) return raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.create();
 		// the README screenshots (tools/showcase.sh): Default, with a taller world (higher mountains) and larger biomes
 		if (spec.equals("showcase")) {
 			Preset showcase = Presets.makeDefault();

@@ -1,4 +1,4 @@
-name: 4K tree gallery
+name: Wildlands 4K gallery
 
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
       RTF_CLIENT_HEIGHT: '2160'
       LIBGL_ALWAYS_SOFTWARE: '1'
       JAVA_TOOL_OPTIONS: '-Djava.awt.headless=true'
-      PRESET: 'set:miscellaneous().enhancedTreeLibrary=true'
+      PRESET: 'wildlands'
       SEED: '20261013'
       SKIP_STRUCTURES: '1'
       SKIP_SELFTEST: '1'
@@ -43,11 +43,15 @@ jobs:
           sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
           chmod +x gradlew
           ./gradlew :fabric:assemble --console=plain
-      - name: Generate the custom tree world
+      - name: Generate the Wildlands world
         run: |
           bash tools/servertest.sh fabric
-          grep -F 'miscellaneous.enhancedTreeLibrary = true' run/server-fabric/console.log
-      - name: Capture twenty native 4K forest views
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("run/server-fabric/reterraforged-preset.zip") as z:
+              assert any(b'"wildlands"' in z.read(n) for n in z.namelist() if n.endswith('.json'))
+          PY
+      - name: Capture twenty native 4K landscapes
         env:
           STALL: '300'
         run: |
@@ -88,3 +92,36 @@ jobs:
             run/clienttest-fabric/client.log
             run/server-fabric/console.log
             run/server-fabric/export.log
+            run/server-fabric/reterraforged-preset.zip
+
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      PRESET: 'wildlands'
+      SEED: '20261013'
+      SKIP_STRUCTURES: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Generate Wildlands on both loaders
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          chmod +x gradlew
+          ./gradlew :fabric:assemble :neoforge:assemble --console=plain
+          JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh fabric neoforge
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: wildlands-checks
+          path: |
+            run/heights-*.txt
+            run/server-*/console.log
+            run/server-*/export.log
+            run/server-*/reterraforged-preset.zip

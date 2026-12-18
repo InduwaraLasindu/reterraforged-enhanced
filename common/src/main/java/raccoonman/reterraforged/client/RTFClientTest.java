@@ -34,6 +34,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import raccoonman.reterraforged.RTFCommon;
+import raccoonman.reterraforged.world.worldgen.wildlands.Field;
 import raccoonman.reterraforged.client.gui.screen.createworld.RTFCreateWorld;
 import raccoonman.reterraforged.client.gui.screen.presetconfig.PresetConfigScreen;
 import raccoonman.reterraforged.client.gui.screen.presetconfig.PresetListPage.PresetEntry;
@@ -92,7 +93,7 @@ public final class RTFClientTest {
 		switch (step) {
 			case 0 -> {
 				if (mc.gui.screen() instanceof TitleScreen title) {
-					mc.options.renderDistance().set(TREE_GALLERY ? 12 : 16);
+					mc.options.renderDistance().set(TREE_GALLERY ? 13 : 16);
 					if (TREE_GALLERY) {
 						step = 4;
 						return;
@@ -162,6 +163,7 @@ public final class RTFClientTest {
 				if (i < spots.length * 2) {
 					float[] spot = spots[i / 2];
 					if (i % 2 == 0) {
+						if (TREE_GALLERY && i == 38) command(mc, "effect give @s minecraft:night_vision 240 0 true");
 						captureProbes = settledProbes = 0;
 						command(mc, String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f %.1f %.1f", spot[0], spot[1], spot[2], spot[3], spot[4]));
 						next(Integer.getInteger("rtf.showcase.wait", 500)); // chunks around the new place are generated and rendered (far ones too, with Distant Horizons)
@@ -206,7 +208,7 @@ public final class RTFClientTest {
 			RTFCommon.LOGGER.info("[RTF clienttest] {} ready after {} terrain probes", name, captureProbes + 1);
 			return true;
 		}
-		if (++captureProbes >= 60) {
+		if (++captureProbes >= 110) {
 			// Keep a diagnostic image, but do not certify a partial view.
 			RTFCommon.LOGGER.error("[RTF clienttest] FAIL {} did not settle ({} missing chunks, render queue empty: {})", name, missing, settled);
 			return true;
@@ -341,48 +343,92 @@ public final class RTFClientTest {
 		return list.toArray(float[][]::new);
 	}
 
-	// Four different camera positions in each of five forest biomes of the same seed.
-	private static float[][] treeGallerySpots(ServerLevel level, BlockPos spawn) {
-		List<ResourceKey<Biome>> biomes = List.of(Biomes.PLAINS, Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.BIRCH_FOREST,
-			Biomes.CHERRY_GROVE, Biomes.WINDSWEPT_FOREST, Biomes.FLOWER_FOREST, Biomes.FOREST, Biomes.SNOWY_TAIGA,
-			Biomes.TAIGA, Biomes.JUNGLE);
-		List<float[]> shots = new ArrayList<>();
-		List<String> labels = new ArrayList<>();
-		for (ResourceKey<Biome> biome : biomes) {
-			Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(b -> b.is(biome),
-				spawn.atY(level.getSeaLevel() + 8), 6400, 32, 4096);
-			if (found == null) continue;
-			BlockPos location = found.getFirst();
-			int x = location.getX();
-			int z = location.getZ();
-			var chunkSource = level.getChunkSource();
-			int y = chunkSource.getGenerator().getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG,
-				level, chunkSource.randomState());
-			String name = biome.identifier().getPath().replace('_', '-');
-			// Wide view, oblique hillside, close tree-level view, and a high canopy view.
-			addTreeShot(level, shots, labels, name + "-landscape", x, y, z, 0, 126, 52);
-			addTreeShot(level, shots, labels, name + "-hillside", x, y, z, -78, 0, 28);
-			addTreeShot(level, shots, labels, name + "-tree-level", x, y + 5, z, 0, -21, 7);
-			addTreeShot(level, shots, labels, name + "-canopy", x, y, z, 90, 0, 76);
-			if (shots.size() == 16) break;
-		}
-		
-        var seen = raccoonman.reterraforged.world.worldgen.feature.template.Woodland.POINTS;
-        RTFCommon.LOGGER.info("[Woodland] captured sites {}", seen);
-        for (String key : List.of("grove", "fallen", "snag", "stone")) {
-            BlockPos point = seen.get(key);
-            if (point == null) {
-                addTreeShot(level, shots, labels, "spawn-view-" + shots.size(), spawn.getX(), spawn.getY(), spawn.getZ(), 0, 25 + shots.size(), 14);
-            } else {
-                boolean wide = key.equals("grove");
-                addTreeShot(level, shots, labels, key, point.getX(), point.getY() + (wide ? 5 : 0), point.getZ(), 0, wide ? 39 : 8, wide ? 19 : 4);
+    private static float[][] treeGallerySpots(ServerLevel level, BlockPos spawn) {
+        var source = level.getChunkSource();
+        var state = (raccoonman.reterraforged.world.worldgen.RTFRandomState) (Object) source.randomState();
+        var ctx = state.generatorContext();
+        var map = ctx.generator.getHeightmap();
+        if (map.landforms() == null || !state.preset().miscellaneous().enhancedTreeLibrary)
+            throw new IllegalStateException("Wildlands is not active in the saved world");
+        var sample = new raccoonman.reterraforged.world.worldgen.cell.Cell();
+        List<float[]> shots = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        int peak = -1000, px = 0, pz = 0, basins = 0, hills = 0, channels = 0;
+        var tarn = map.landforms().basin(map, spawn.getX(), spawn.getZ());
+        int score = -100000;
+        for (int dx = -2240; dx <= 2240; dx += 32) for (int dz = -2240; dz <= 2240; dz += 32) {
+            int x = spawn.getX() + dx, z = spawn.getZ() + dz;
+            map.applyGroundColumn(sample.reset(), x, z);
+            int y = ctx.levels.scale(sample.height);
+            if (sample.terrain.isRiver()) channels++;
+            if (y > 160) hills++;
+            if (y > peak && !sample.terrain.isVolcano()) { peak = y; px = x; pz = z; }
+            if (dx % 224 == 0 && dz % 224 == 0) {
+                var lake = map.landforms().basin(map, x, z);
+                if (lake.water() > 0) {
+                    basins++;
+                    int quality = (int) (lake.rx() + lake.rz()) - Math.abs(126 - lake.water()) / 2;
+                    map.applyGroundColumn(sample.reset(), lake.cx(), lake.cz() - 82);
+                    quality += Math.min(82, ctx.levels.scale(sample.height) - lake.water());
+                    if (quality > score) { score = quality; tarn = lake; }
+                }
             }
         }
-		int[] gallery = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 };
-		RTFCommon.LOGGER.info("[RTF clienttest] checking {} woodland viewpoints", gallery.length);
-		names = java.util.Arrays.stream(gallery).mapToObj(index -> labels.get(index - 1)).toArray(String[]::new);
-		return java.util.Arrays.stream(gallery).mapToObj(index -> shots.get(index - 1)).toArray(float[][]::new);
-	}
+        RTFCommon.LOGGER.info("[Wildlands] 19881 samples, {} high, {} channels, peak {} at {} {}, {} tarns in 441 regions", hills, channels, peak, px, pz, basins);
+        if (basins == 0 || channels == 0 || peak < 146) throw new IllegalStateException("No drainage or mountains");
+        addTreeShot(level, shots, labels, "summit", px, peak - 36, pz, 0, 124, 48);
+        addTreeShot(level, shots, labels, "rock-face", px, peak - 14, pz, 59, 0, 23);
+        addTreeShot(level, shots, labels, "cirque", px, peak - 57, pz, -112, 0, 89);
+        level.getChunk(tarn.cx() >> 4, tarn.cz() >> 4);
+        BlockPos centre = new BlockPos(tarn.cx(), tarn.water(), tarn.cz());
+        RTFCommon.LOGGER.info("[Wildlands] {} centre {}", tarn, level.getBlockState(centre));
+        addTreeShot(level, shots, labels, "mountain-lake", tarn.cx(), tarn.water(), tarn.cz(), 0, 86, 43);
+        addTreeShot(level, shots, labels, "tarn-shore", tarn.cx(), tarn.water() + 2, tarn.cz(), 0, (int) tarn.rz() + 8, 6);
+        List<ResourceKey<Biome>> targets = List.of(Biomes.BADLANDS, Biomes.DESERT, Biomes.RIVER, Biomes.STONY_SHORE,
+            Biomes.BEACH, Biomes.PLAINS, Biomes.MEADOW, Biomes.CHERRY_GROVE, Biomes.OLD_GROWTH_PINE_TAIGA,
+            Biomes.FLOWER_FOREST, Biomes.FOREST, Biomes.TAIGA, Biomes.SAVANNA, Biomes.BIRCH_FOREST, Biomes.SWAMP, Biomes.JUNGLE);
+        for (ResourceKey<Biome> biome : targets) {
+            if (shots.size() >= 19) break;
+            Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(b -> b.is(biome),
+                spawn.atY(level.getSeaLevel() + 8), 7400, 40, 4096);
+            if (found == null) continue;
+            int x = found.getFirst().getX(), z = found.getFirst().getZ();
+            String name = biome.identifier().getPath().replace('_', '-');
+            if (biome == Biomes.BADLANDS || biome == Biomes.DESERT) {
+                int best = -1, bx = x, bz = z;
+                for (int a = -4; a <= 4; a++) for (int b = -4; b <= 4; b++) {
+                    int i = Math.floorDiv(x, 112) + a, j = Math.floorDiv(z, 112) + b;
+                    long salt = Field.hash(ctx.seed.root() + 46L, i, j);
+                    int u = 112*i + 40 + (int) (Field.unit(salt, 5, 3) * 32);
+                    int v = 112*j + 40 + (int) (Field.unit(salt, 6, 1) * 32);
+                    map.applyGroundColumn(sample.reset(), u, v);
+                    int y = ctx.levels.scale(sample.height);
+                    if (y <= ctx.levels.waterY + 5 || sample.riverMask < 0.5 ||
+                        !((raccoonman.reterraforged.mixin.ServerLevelBiomeAccessor) level).reterraforged$uncachedBiomeResolver().getNoiseBiome(u >> 2, y >> 2, v >> 2).is(biome)) continue;
+                    int quality = (int) (Field.unit(salt, 9, 9) * 30) + (Field.unit(salt, 7, 8) < 0.30 ? 100 : 0);
+                    if (quality > best) { bx = u; bz = v; best = quality; }
+                }
+                x = bx; z = bz;
+            }
+            int y = source.getGenerator().getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG,
+                level, source.randomState());
+            int target = y + (biome == Biomes.BADLANDS || biome == Biomes.DESERT ? 14 : 4);
+            addTreeShot(level, shots, labels, name, x, target, z, 0, 95, biome == Biomes.RIVER ? 71 : 42);
+            if (shots.size() < 19 && (biome == Biomes.BADLANDS || biome == Biomes.RIVER || biome == Biomes.MEADOW || biome == Biomes.CHERRY_GROVE))
+                addTreeShot(level, shots, labels, name + "-detail", x, target, z, -42, 0, biome == Biomes.MEADOW ? 1 : 7);
+        }
+        while (shots.size() < 19) addTreeShot(level, shots, labels, "foothills-" + shots.size(),
+            px, peak - 58, pz, 0, -30 - shots.size() * 5, 66);
+        var cave = raccoonman.reterraforged.world.worldgen.wildlands.Caverns.at(ctx.seed.root(),
+            ctx.levels.waterY, level.getMinY(), spawn.getX(), spawn.getZ());
+        int x = cave.cx(), y = cave.y() + 5, z = cave.cz();
+        level.getChunk(x >> 4, z >> 4);
+        RTFCommon.LOGGER.info("[Wildlands] vault {} {} {} centre {}", x,y,z,level.getBlockState(new BlockPos(x,y,z)));
+        shots.add(new float[]{x + 0.5F, y, z + 0.5F, 90.0F, 8.0F});
+        labels.add("20-vault");
+        names = labels.toArray(String[]::new);
+        return shots.toArray(float[][]::new);
+    }
 
 	private static void addTreeShot(ServerLevel level, List<float[]> shots, List<String> labels, String name,
 			int x, int targetY, int z, int dx, int dz, int rise) {

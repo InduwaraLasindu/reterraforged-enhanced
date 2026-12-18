@@ -234,8 +234,8 @@ final class TreeForms {
                 int pick = random.nextInt(i, sites.length);
                 int site = sites[pick];
                 sites[pick] = sites[i];
-                x = site % 3 - 1;
-                z = site / 3 - 1;
+                x = (site % 3 - 1) * 2;
+                z = (site / 3 - 1) * 2;
             }
             int top = i < 0 ? height - 2 : random.nextInt(Math.max(1, height / 2 - 1), height - 1);
             branch(new Point(x, 0, z), new Point(x, top, z));
@@ -261,7 +261,14 @@ final class TreeForms {
             Point elbow = joint.offset(heading, random.nextDouble(1.1, 2.1 + stage * 0.47), 0);
             int y = i == 0 ? height - 2 : random.nextInt(shoulder + 1, height - 1);
             Point tip = new Point(elbow.x, y, elbow.z);
-            branch(joint, elbow);
+            if (stage > 1 && i % 2 == 0 && y >= shoulder + 3) {
+                Point bend = joint.offset(heading, 1, 1);
+                elbow = new Point(elbow.x, shoulder + 1, elbow.z);
+                branch(joint, bend);
+                branch(bend, elbow);
+            } else {
+                branch(joint, elbow);
+            }
             branch(elbow, tip);
             tuft(tip, random.nextDouble(1.12, 1.84), 1.36, false);
             leaf(tip.x, y + 1, tip.z);
@@ -272,16 +279,23 @@ final class TreeForms {
         // Fronds are foliage. Only a single curved stem is made from wood.
         Point leader = origin.offset(angle, random.nextDouble(0, 0.15 * height), height - 3);
         branch(origin, leader);
-        int fronds = random.nextInt(6, 10);
+        int fronds = random.nextInt(7, 11);
         for (int i = 0; i < fronds; i++) {
             double heading = angle + i * GOLDEN_ANGLE;
-            int length = random.nextInt(2, Math.min(6, 4 + stage));
+            int length = stage == 0 ? random.nextInt(2, 4) : random.nextInt(4, 7);
             Point last = leader;
             for (int j = 1; j <= length; j++) {
-                Point p = leader.offset(heading, j, j == length ? 0 : 1);
+                int rise = j < length - 1 ? 1 : j == length && length >= 4 ? -1 : 0;
+                Point p = leader.offset(heading, j, rise);
                 leaf(p.x, last.y, last.z);
                 leaf(p.x, last.y, p.z);
                 leaf(p.x, p.y, p.z);
+                // A central rib broadens the base, then tapers down to a single tip.
+                if (j <= 3 && length >= 4) {
+                    leaf(p.x, leader.y, p.z);
+                    Point blade = p.offset(heading + Math.PI / 2, 1, 0);
+                    leaf(blade.x, blade.y, blade.z);
+                }
                 if (j == length && p.y > 1 && random.nextBoolean()) leaf(p.x, p.y - 1, p.z);
                 last = p;
             }

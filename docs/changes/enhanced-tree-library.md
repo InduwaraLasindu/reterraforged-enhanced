@@ -48,3 +48,5 @@ Original geometry from [RTF Tree Generation Enhanced](https://github.com/Induwar
 For a fixed-seed server check, compare the default preset with `PRESET='set:miscellaneous().enhancedTreeLibrary=true'` on Fabric and NeoForge using `tools/servertest.sh`. Compare biome and surface fingerprints, tree counts, canopy size, special-tree behavior and cross-loader parity. Run each optional biome mod with a loader and version it actually supports.
 
 The **Enhanced trees** build jobs compare the same seed with the toggle off and on, once with the original RTF biome replacements and once with them disabled. They check for differences in tree blocks and exact agreement in sampled base and surface terrain.
+
+Run `python tools/checkwoodland.py` with JDK 21 or later to check unsupported foliage, detached wood, bamboo orientation and spacing, distinct shapes and grove distribution.

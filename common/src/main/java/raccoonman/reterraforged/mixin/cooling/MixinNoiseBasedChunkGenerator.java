@@ -38,6 +38,7 @@ class MixinNoiseBasedChunkGenerator {
                     (NoiseBasedChunkGenerator) (Object) this, terrain, terrain::getBiome, null);
                 terrain.setInhabitedTime(Math.max(terrain.getInhabitedTime(), ErodeFeature.ERODED));
             }
+            raccoonman.reterraforged.world.worldgen.wildlands.WildSurface.build(context, terrain, terrain::getBiome);
             return terrain;
         } finally {
             AltitudeCooling.exit(previous);

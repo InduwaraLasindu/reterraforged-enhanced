@@ -24,7 +24,6 @@ public final class Woodland {
     private static final long SALT = 0x739CA10A926EF46BL;
     private static final Direction[] SIDES = {Direction.WEST, Direction.EAST, Direction.NORTH, Direction.SOUTH};
 
-    public static final java.util.Map<String, BlockPos> POINTS = new java.util.concurrent.ConcurrentHashMap<>();
     private Woodland() {}
 
     public static void decorate(WorldGenLevel world, ChunkAccess chunk) {
@@ -33,8 +32,11 @@ public final class Woodland {
                 || !((Object) level.getLevel().getChunkSource().randomState() instanceof RTFRandomState state)
                 || state.preset() == null) return;
         var settings = state.preset().miscellaneous();
-        if (!settings.enhancedTreeLibrary || StructureUtils.hasOvergroundStructure(
+        if ((!settings.enhancedTreeLibrary && !settings.wildlands) || StructureUtils.hasOvergroundStructure(
                 level.holderLookup(Registries.STRUCTURE), chunk)) return;
+
+        if (settings.wildlands) Understory.dress(level, chunk, state.generatorContext());
+        if (!settings.enhancedTreeLibrary) return;
 
         long seed = level.getSeed();
         var cp = chunk.getPos();
@@ -42,7 +44,7 @@ public final class Woodland {
         SplittableRandom random = new SplittableRandom(local);
         // Reject almost all field chunks without querying any heightmaps. Up to two
         // large trees are attempted first, leaving the understory to fill gaps later.
-        int max = (int) Math.ceil(8 * settings.treeDensity);
+        int max = settings.wildlands ? 0 : (int) Math.ceil(8 * settings.treeDensity);
         for (int i = 0; i < max; i++) {
             if (i + random.nextDouble() >= 8 * settings.treeDensity) break;
             int x = cp.getBlockX(random.nextInt(16)), z = cp.getBlockZ(random.nextInt(16));
@@ -54,7 +56,7 @@ public final class Woodland {
             if (relief > 4) continue;
             int stage = ForestDensity.groveStage(cover, relief, random.nextInt(100));
             if (i > 1) stage = Math.min(stage, 2);
-            if (TreeGeometry.plantGrove(level, pos, stage, random.nextInt(5) == 0, RandomSource.create(random.nextLong()))) POINTS.putIfAbsent("grove", pos);
+            TreeGeometry.plantGrove(level, pos, stage, random.nextInt(5) == 0, RandomSource.create(random.nextLong()));
         }
 
         // Independent streams keep rocks and deadwood from moving with plant sliders.
@@ -70,7 +72,7 @@ public final class Woodland {
             double cover = field ? ForestDensity.grove(seed, x, z) : ForestDensity.retention(seed, x, z, true);
             int relief = relief(chunk, pos);
             if (i == 0 && detail.nextDouble() < (relief >= 2 ? 0.22 : 0.033 + 0.045 * cover)) {
-                stones(level, chunk, pos, detail, forest); POINTS.putIfAbsent("stone", pos);
+                stones(level, chunk, pos, detail, forest);
             } else if (i == 1 && detail.nextDouble() < settings.treeDensity * (0.012 + 0.19 * cover)) {
                 BlockState wood = field ? Blocks.OAK_WOOD.defaultBlockState() : nearbyWood(level, chunk, pos);
                 if (wood != null) deadwood(level, chunk, pos, wood, detail);
@@ -174,7 +176,6 @@ public final class Woodland {
             BlockPos p = pos.relative(axis, i);
             if (standing ? !free(level, p) : !ground(level, chunk, p)) return;
         }
-        POINTS.putIfAbsent(standing ? "snag" : "fallen", pos);
         BlockState stem = wood.setValue(BlockStateProperties.AXIS, axis.getAxis());
         for (int i = 0; i < length; i++) level.setBlock(pos.relative(axis, i), stem, 2);
         if (standing) {
