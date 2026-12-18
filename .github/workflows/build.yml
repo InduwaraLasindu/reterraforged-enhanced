@@ -6,6 +6,7 @@ on:
     branches-ignore: [enhanced/tree-gallery-26.4]
     paths-ignore: ['**.md', 'docs/**', 'licenses/**']
   pull_request:
+    branches-ignore: [enhanced/custom-trees-26.4]
   workflow_dispatch:
 
 permissions:

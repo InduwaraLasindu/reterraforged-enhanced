@@ -449,6 +449,14 @@ public final class RTFWorldChecks {
 		var rs = level.getChunkSource().randomState();
 		List<String> lines = new ArrayList<>();
 		lines.add("# seed " + level.getSeed());
+        for (int[] site : new int[][]{{5296,2816,0,8,12},{1505,266,5,0,7},{2980,1613,0,4,6},{2693,642,0,5,6}}) {
+            for(int t=-site[4];t<=site[4];t++) {
+                int x=site[0]+t*site[2],z=site[1]+t*site[3];
+                level.getChunk(x>>4,z>>4);
+                int y=level.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-1;
+                RTFCommon.LOGGER.info("[Probe] final {} {} {} {} cave {}",x,z,y,level.getBlockState(new BlockPos(x,y,z)),level.getBlockState(new BlockPos(x,-7,z)));
+            }
+        }
 		{
 			for (int x = -2048; x <= 2048; x += 128) {
 				for (int z = -2048; z <= 2048; z += 128) {

@@ -77,6 +77,15 @@ public final class WildSurface {
         for (int z = oz; z < oz + 16; z++) for (int x = ox; x < ox + 16; x++) {
             Cell cell = tile.getCell(x, z);
             int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x & 15, z & 15);
+            boolean trace = (x == 5296 && Math.abs(z-2816) < 104 && z%8==0)
+                || (z == 266 && Math.abs(x-1505)<39 && x%5==0) || (x==2980 && Math.abs(z-1613)<25 && z%4==0)
+                || (x==2693 && Math.abs(z-642)<=30 && z%5==2);
+            if(trace) {
+                p.set(x,y,z);
+                int scan = top;
+                while (scan > bottom && read(scan).isAir()) scan--;
+                raccoonman.reterraforged.RTFCommon.LOGGER.info("[Probe] pre {} {} height {} scan {} {} {} {} grad {} river {} out {} {} cave {} floor {}", x,z,y,scan,read(scan), biomes.apply(p.setY(scan)).getRegisteredName(),cell.terrain,cell.gradient,cell.riverMask,outcrop,cell.erosionMask, read(-7),biomes.apply(p.setY(-18)).getRegisteredName());
+            }
             if (y < bottom + 6 || y > top - 1) continue;
             Province biome = Province.of(biomes.apply(p.set(x, y, z)), cell);
             if (biome == Province.SPECIAL) continue;
@@ -86,6 +95,11 @@ public final class WildSurface {
             else if (!cell.terrain.isVolcano()) paint(x, y, z, biome, cell, key);
             if (ctx.preset.caves().cheeseCaveProbability > 0)
                 carve(x, y, z, key, biome, tarn || cell.terrain.isSubmerged() || cell.erosionMask);
+            if(trace) {
+                int scan=top;
+                while(scan>bottom && read(scan).isAir())scan--;
+                raccoonman.reterraforged.RTFCommon.LOGGER.info("[Probe] post {} {} {} {} at {} {} {} cave {}",x,z,scan,read(scan),p.getX(),p.getY(),p.getZ(),read(-7));
+            }
         }
     }
 
