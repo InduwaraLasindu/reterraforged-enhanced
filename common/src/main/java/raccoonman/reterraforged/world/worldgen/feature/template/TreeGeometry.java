@@ -320,17 +320,50 @@ final class TreeGeometry {
         return best;
     }
 
+    private record FormKey(String wood, Family family, int index) {
+    }
+
+    // Only the finite catalogue of supported log IDs can reach this cache.
+    private static final Map<FormKey, TreeGeometry> FORMS = new ConcurrentHashMap<>();
+
+    private static TreeGeometry form(String wood, Family family, int stage, RandomSource random) {
+        int index = stage * TreeForms.PER_STAGE + random.nextInt(TreeForms.PER_STAGE);
+        return FORMS.computeIfAbsent(new FormKey(wood, family, index), key -> {
+            int[] voxels = TreeForms.generate(key.wood(), key.family(), key.index());
+            int height = 0;
+            int radius = 0;
+            for (int voxel : voxels) {
+                height = Math.max(height, y(voxel));
+                radius = Math.max(radius, Math.max(Math.abs(x(voxel)), Math.abs(z(voxel))));
+            }
+            return new TreeGeometry(voxels, height, radius, exposedEnds(voxels, radius));
+        });
+    }
+
     static boolean placeVariants(Family family, int height, boolean maple, RandomSource random, WorldGenRegion level,
             BlockPos origin, Mirror mirror, Rotation rotation, BlockState log, BlockState leaves,
             boolean nativeTree, Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs,
             BiConsumer<BlockPos, BlockState> foliage) {
+        Mirror facing = nativeTree ? Mirror.values()[random.nextInt(Mirror.values().length)] : mirror;
+        Rotation turning = nativeTree ? Rotation.values()[random.nextInt(Rotation.values().length)] : rotation;
+        if (random.nextInt(100) < (maple ? 35 : 85)) {
+            String wood = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
+            int stage = TreeForms.stage(height, random.nextInt(100));
+            if (form(wood, family, stage, random).place(level, origin, facing, turning, log, leaves,
+                    nativeTree, soil, logs, foliage)) {
+                return true;
+            }
+            // A blocked canopy can give way to a smaller tree. Never cut a crown to fit.
+            if (stage >= 3 && form(wood, family, 1 + random.nextInt(2), random).place(level, origin, facing,
+                    turning, log, leaves, nativeTree, soil, logs, foliage)) {
+                return true;
+            }
+        }
         List<TreeGeometry> candidates = family.candidates(height, maple);
         if (candidates.isEmpty()) {
             return false;
         }
         int first = maple ? random.nextInt(candidates.size()) : choose(candidates, random, -1);
-        Mirror facing = nativeTree ? Mirror.values()[random.nextInt(Mirror.values().length)] : mirror;
-        Rotation turning = nativeTree ? Rotation.values()[random.nextInt(Rotation.values().length)] : rotation;
         if (candidates.get(first).place(level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage)) {
             return true;
         }
