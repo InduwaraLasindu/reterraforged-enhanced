@@ -79,8 +79,8 @@ public final class WildSurface {
     private static boolean stone(BlockState state) {
         return state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(CALCITE) || state.is(TUFF)
             || state.is(DRIPSTONE_BLOCK) || state.is(SANDSTONE) || state.is(RED_SANDSTONE)
-            || state.is(TERRACOTTA) || state.is(ORANGE_TERRACOTTA) || state.is(WHITE_TERRACOTTA)
-            || state.is(RED_TERRACOTTA) || state.is(BROWN_TERRACOTTA) || state.is(YELLOW_TERRACOTTA);
+            || state.is(TERRACOTTA) || state.is(Clay.ORANGE) || state.is(Clay.WHITE)
+            || state.is(Clay.RED) || state.is(Clay.BROWN) || state.is(Clay.YELLOW);
     }
 
     private static boolean ground(BlockState s) {
