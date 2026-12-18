@@ -28,6 +28,8 @@ public final class RTFLanguageProvider {
 			this.add("reterraforged.gui.preset.riverValleys.description", "Many rivers in wide winding valleys, with gorges and lakes.");
 			this.add("reterraforged.gui.preset.lushWilds.description", "Denser forests, more grass and flowers.");
 			this.add("reterraforged.gui.preset.rollingPlains.description", "Wide, gentle plains and steppes with few mountains: room to build.");
+			this.add("reterraforged.gui.preset.wildlands.name", "Wildlands");
+			this.add("reterraforged.gui.preset.wildlands.description", "Sculpted ranges, alpine lakes, river valleys, sandstone arches, giant caverns and wildflowers in meadows and groves.");
 			this.add("reterraforged.gui.preset.ruggedHighlands.description", "Plateaus, badlands, terraced hills and volcanoes instead of plains.");
 			this.add("reterraforged.gui.preset.legacy.description", "A preset of the original TerraForged, kept for old worlds.");
 			this.add("reterraforged.gui.presetInfo.differs", "Settings that differ from Default: %s");
