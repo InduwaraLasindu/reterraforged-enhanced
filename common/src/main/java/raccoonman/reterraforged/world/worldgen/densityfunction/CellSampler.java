@@ -71,7 +71,8 @@ public final class CellSampler {
 			// covers every field (height 0..1, climate -1..1, region, gradient): since 26.3 the compiler drops MIN/MAX
 			// branches by the ranges of their inputs, so the range has to hold every value (before 26.3 it was 0..1 and
 			// only made the old engine log a warning)
-			return Interval.of(-2.0F, 2.0F);
+			// HEIGHT uses 256 blocks per unit even in a dimension reaching Y 2031.
+			return this.field == Field.HEIGHT ? Interval.of(-2.0F, 8.0F) : Interval.of(-2.0F, 2.0F);
 		}
 
 		@Override
@@ -107,7 +108,8 @@ public final class CellSampler {
 			// A base height or base column query (/locate, explorer maps and dolphins ask about thousands of places) reads the
 			// cells of that place directly, as in ReTerraForged 0.0.6, except during structure generation; everything else
 			// (chunk generation, the aquifers' single-column surface estimates in it) reads the tiles, generated if needed
-			boolean tiles = WorldLookup.baseColumnReadsTiles();
+			// Seed-only lookups can have a preview context with no tile cache.
+			boolean tiles = generatorContext.cache != null && WorldLookup.baseColumnReadsTiles();
 			// a single column (the aquifers' surface estimates) goes through Cache2d as before, the river and beach climate
 			// included; a chunk volume reads its own chunk's tile cells directly
 			boolean column = volume.sizeX() == 1 && volume.sizeZ() == 1;

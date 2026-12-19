@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "Wie häufig Feuchtgebiete sind",
   "reterraforged.gui.slider.worldDepth": "Welttiefe",
   "reterraforged.gui.slider.worldDepth.tooltip": "Legt die minimale Y-Höhe fest",
+  "reterraforged.gui.slider.epicScale": "Geländegröße",
+  "reterraforged.gui.slider.epicScale.tooltip": "1 entspricht Vanilla. 10 reicht von Y −2032 bis 2031. Höhere Werte benötigen mehr Speicher. Stelle die Größe vor Höhen, Biomen und Flüssen ein.",
   "reterraforged.gui.slider.worldHeight": "Welthöhe",
   "reterraforged.gui.slider.worldHeight.tooltip": "Legt die Welthöhe fest",
   "reterraforged.gui.structureSettings.title": "Strukturen",

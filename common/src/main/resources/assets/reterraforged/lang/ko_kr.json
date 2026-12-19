@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "습지가 얼마나 흔한지 정합니다",
   "reterraforged.gui.slider.worldDepth": "월드 깊이",
   "reterraforged.gui.slider.worldDepth.tooltip": "최소 Y 높이를 정합니다",
+  "reterraforged.gui.slider.epicScale": "지형 규모",
+  "reterraforged.gui.slider.epicScale.tooltip": "1은 기본 크기입니다. 10은 Y −2032부터 2031까지이며 더 많은 메모리가 필요합니다. 높이, 생물 군계와 강을 조정하기 전에 설정하세요.",
   "reterraforged.gui.slider.worldHeight": "월드 높이",
   "reterraforged.gui.slider.worldHeight.tooltip": "월드 높이를 정합니다",
   "reterraforged.gui.structureSettings.title": "구조물 설정",

@@ -32,7 +32,9 @@ public class MixinFlowingFluid {
 	@Inject(method = "getFlow", at = @At("RETURN"), cancellable = true)
 	private void reterraforged$riverCurrent(BlockGetter getter, BlockPos pos, FluidState fluid, CallbackInfoReturnable<Vec3> callback) {
 		Vec3 flow = callback.getReturnValue();
-		if (flow.x != 0.0D || flow.z != 0.0D) {
+		// Keep vertical flow and water-tagged fluids supplied by Streams Reflowing and other mods.
+		if (flow.x != 0.0D || flow.y != 0.0D || flow.z != 0.0D || !fluid.isSource()
+				|| fluid.getType() != net.minecraft.world.level.material.Fluids.WATER) {
 			return;
 		}
 		int y = pos.getY(), chunkX = pos.getX() >> 4, chunkZ = pos.getZ() >> 4;

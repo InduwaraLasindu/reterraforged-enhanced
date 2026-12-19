@@ -92,13 +92,17 @@ public record Heightmap(CellPopulator terrain, CellPopulator region, Continent c
 	}
 
 	public void applyTerrain(Cell cell, float x, float z) {
+        this.applySource(cell, x, z);
+        if (landforms != null) landforms.uplift(this, cell, x, z);
+    }
+
+    public void applySource(Cell cell, float x, float z) {
         cell.terrain = TerrainType.FLATS;
         cell.beachNoise = this.beachNoise.compute(x, z, 0);
         this.continent.apply(cell, x, z);
         this.region.apply(cell, x, z);
         this.terrain.apply(cell, x * this.terrainFrequency, z * this.terrainFrequency);
         this.keepFinite(cell);
-        if (landforms != null) landforms.uplift(cell, x, z);
 	}
 	
 	public void applyRivers(Cell cell, float x, float z, Rivermap rivermap) {
@@ -269,7 +273,7 @@ public record Heightmap(CellPopulator terrain, CellPopulator region, Continent c
         int lowlandSwamps = preset.climate().lowlandSwamps;
         float lowlandSwampTop = lowlandSwamps > 0 ? levels.water(lowlandSwamps) : levels.water;
         return new Heightmap(terrain, region, continent, climate, levels, controlPoints, terrainFrequency, beachNoise, fakeWaterBiomeResolver, Math.min(1.0F, preset.miscellaneous().mountainBiomeUsage), mountainBiomeMask, lowlandSwampTop, swampBasins, world.properties.generationFixes, world.properties.fixes(1),
-            preset.miscellaneous().wildlands ? new Landforms(ctx.seed.root(), levels, world.properties.worldHeight) : null);
+            preset.miscellaneous().wildlands ? new Landforms(ctx.seed.root(), levels, world.properties.worldHeight, preset.miscellaneous().epicScale) : null);
 	}
 
 	// the noise of the continents' mountains for the islands, at the islands' scale; its own seed, so the other noises keep theirs

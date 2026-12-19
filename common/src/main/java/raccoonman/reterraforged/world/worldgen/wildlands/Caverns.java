@@ -7,6 +7,10 @@ public record Caverns(long salt, int cx, int cz, double cos, double sin, int y, 
         double width, double height, boolean open) {
     public static final int REGION = 256;
     public static Caverns at(long seed, int sea, int bottom, int x, int z) {
+        return at(seed, sea, bottom, x, z, false);
+    }
+
+    public static Caverns at(long seed, int sea, int bottom, int x, int z, boolean epic) {
         int i = Math.floorDiv(x, REGION), j = Math.floorDiv(z, REGION);
         long s = hash(seed + 67812, i, j);
         int cx = i * REGION + 107 + (int) (42 * unit(s, 0, 1));
@@ -15,7 +19,7 @@ public record Caverns(long salt, int cx, int cz, double cos, double sin, int y, 
         int y = Math.max(bottom + 36, sea - 77 + (int) (unit(s, 1, 1) * 35));
         return new Caverns(s, cx, cz, Math.cos(yaw), Math.sin(yaw), y,
             42 + unit(s, 7, 2) * 21, 28 + unit(s, 7, 3) * 21,
-            19 + unit(s, 7, 4) * 14, unit(s, 11, 8) < 0.46);
+            19 + unit(s, 7, 4) * 14, unit(s, 11, 8) < (epic ? 0.038 : 0.46));
     }
 
     public record Span(int bottom, int top, boolean mouth, boolean column) {}

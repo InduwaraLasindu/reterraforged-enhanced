@@ -1,6 +1,7 @@
 package raccoonman.reterraforged.world.worldgen.feature.template;
 
 import net.minecraft.core.BlockPos;
+import raccoonman.reterraforged.world.worldgen.wildlands.Relief;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.RandomSource;
@@ -48,7 +49,7 @@ final class Understory {
             boolean sand = base.is(SAND) || base.is(RED_SAND);
             boolean rocky = base.is(GRAVEL) || base.is(ANDESITE) || base.is(STONE) || base.is(TUFF);
             boolean bank = y <= sea + 4 || b == Province.MARSH || b == Province.RIVER;
-            if (rocky && cell.gradient > 0.13 && plant < 0.013 && old.isAir()) {
+            if (rocky && (!settings.epic() || b != Province.MESA && b != Province.DESERT) && cell.gradient > 0.13 && plant < 0.013 && old.isAir()) {
                 world.setBlock(pos, (unit(seed + 1, x, z) < 0.4 ? COBBLESTONE : ANDESITE).defaultBlockState(), 2);
                 continue;
             }
@@ -56,18 +57,24 @@ final class Understory {
             double swath = 0.57 * noise(seed + 14, x, z, 43) + 0.28 * noise(seed + 29, x, z, 13)
                 + 0.15 * noise(seed - 31, x, z, 4);
             double vigor = ramp(-0.65, 0.46, swath) * ramp(0.82, 0.29, cell.gradient);
-            double treeLine = timberline(seed, sea, x, z);
+            double treeLine = settings.epic() ? Relief.treeLine(seed, sea, settings.snowLine.height, x, z)
+                : timberline(seed, sea, x, z);
             if (candidate && soil && b != Province.MARSH && b != Province.DESERT && b != Province.MESA
                     && b != Province.BEACH && b != Province.JUNGLE && y < treeLine && !holder.is(Biomes.BAMBOO_JUNGLE)) {
                 double grove = ForestDensity.grove(seed, x, z);
                 double shelter = forest ? ForestDensity.retention(seed, x, z, true) * 0.63 + grove * 0.37 : grove;
+                if (settings.epic()) {
+                    double stand = Relief.stands(seed, x, z, forest);
+                    if (stand == 0) candidate = false;
+                    shelter = stand * (forest ? 0.8 + 0.2 * grove : 0.4 + 0.6 * grove);
+                }
                 double threshold = switch (b) {
                     case OPEN -> 0.006 + 0.34 * shelter;
                     case RIVER, MEADOW, SAVANNA -> 0.028 + 0.64 * shelter;
                     case ICE -> 0.19 * shelter;
                     default -> 0.37 * shelter;
                 };
-                if (wood < 0.031 * threshold * settings.treeDensity * ramp(treeLine, treeLine - 33, y)
+                if (candidate && wood < 0.031 * threshold * settings.treeDensity * ramp(treeLine, treeLine - 33, y)
                         * ramp(0.53, 0.16, cell.gradient)) {
                     long local = hash(seed - 266, x, z);
                     int stage = ForestDensity.groveStage(shelter, (int) (9 * cell.gradient), (int) (unit(local, 3, 2) * 100));
