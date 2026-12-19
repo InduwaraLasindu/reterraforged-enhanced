@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "Qué tan comunes son los humedales",
   "reterraforged.gui.slider.worldDepth": "Profundidad del mundo",
   "reterraforged.gui.slider.worldDepth.tooltip": "Controla el nivel Y mínimo",
+  "reterraforged.gui.slider.epicScale": "Escala del terreno",
+  "reterraforged.gui.slider.epicScale.tooltip": "1 usa el tamaño original. 10 abarca de Y −2032 a 2031 y requiere más memoria. Ajusta la escala antes de las alturas, los biomas y los ríos.",
   "reterraforged.gui.slider.worldHeight": "Altura del mundo",
   "reterraforged.gui.slider.worldHeight.tooltip": "Controla la altura del mundo",
   "reterraforged.gui.structureSettings.title": "Estructuras",

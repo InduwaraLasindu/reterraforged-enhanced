@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "Fréquence des marécages",
   "reterraforged.gui.slider.worldDepth": "Profondeur du monde",
   "reterraforged.gui.slider.worldDepth.tooltip": "Détermine le niveau Y minimal",
+  "reterraforged.gui.slider.epicScale": "Échelle du relief",
+  "reterraforged.gui.slider.epicScale.tooltip": "1 utilise les dimensions classiques. 10 va de Y −2032 à 2031 et demande plus de mémoire. À régler avant les hauteurs, les biomes et les rivières.",
   "reterraforged.gui.slider.worldHeight": "Hauteur du monde",
   "reterraforged.gui.slider.worldHeight.tooltip": "Détermine la hauteur du monde",
   "reterraforged.gui.structureSettings.title": "Structures",

@@ -10,19 +10,25 @@ import raccoonman.reterraforged.world.worldgen.noise.domain.Domain;
 /** Owned by one Heightmap. The lookup tables are bounded memoization only. */
 public final class Landforms {
     private final long seed;
+    private final Uplands uplands;
     private final Levels levels;
     private final int ceiling;
     private final AtomicReferenceArray<Gradient> slopes = new AtomicReferenceArray<>(4096);
     private final AtomicReferenceArray<Basin> bowls = new AtomicReferenceArray<>(1024);
 
-    public Landforms(long seed, Levels levels, int worldHeight) {
+    public Landforms(long seed, Levels levels, int worldHeight, int level) {
+        this.uplands = level == 0 ? null : new Uplands(seed, level, worldHeight);
         this.seed = seed;
         this.levels = levels;
         this.ceiling = worldHeight - 18;
     }
 
     // First sculpt the ranges. Everything here can subsequently be cut by the drainage network.
-    public void uplift(Cell cell, float x, float z) {
+    public void uplift(Heightmap map, Cell cell, float x, float z) {
+        if (uplands != null) {
+            uplands.shape(map, cell, x, z);
+            return;
+        }
         double y = cell.height * levels.worldHeight, h = y - levels.waterY;
         if (h < -30 || cell.terrain.isVolcano() || ceiling <= levels.waterY + 20) return;
         double bendX = noise(seed + 935, x, z, 124), bendZ = noise(seed + 1147, x, z, 79);
@@ -91,11 +97,21 @@ public final class Landforms {
     // for another tarn, rejecting exposed cliffs, coasts and intersecting channels.
     private static final int REGION = 224;
 
-    public record Basin(int i, int j, int cx, int cz, int water, double rx, double rz, double skew, long salt) {
+    public record Basin(int i, int j, int cx, int cz, int water, double rx, double rz, double skew, long salt, boolean linked) {
         public double distance(double x, double z) {
             double u = (x - cx) / rx, v = (z - cz) / rz;
-            return Math.sqrt(u*u + v*v + skew*u*v) + noise(salt, x, z, 21) * 0.165
-                + noise(salt + 9, x, z, 7) * 0.056;
+            double main = Math.sqrt(u*u + v*v + skew*u*v);
+            if (!linked) return main + noise(salt, x, z, 21) * 0.165 + noise(salt + 9, x, z, 7) * 0.056;
+            double edge = noise(salt, x, z, 21) * 0.165 + noise(salt + 9, x, z, 7) * 0.056;
+            // A second headwater pool at the same water level, with a continuous meandering reach.
+            double angle = unit(salt, 79, 3) * Math.PI * 2;
+            double along = (x - cx) * Math.cos(angle) + (z - cz) * Math.sin(angle);
+            double across = (z - cz) * Math.cos(angle) - (x - cx) * Math.sin(angle);
+            double pool = Math.hypot(along - 56, across) / 14;
+            double t = Math.clamp(along / 56, 0.0, 1.0);
+            double offset = 5.6 * Math.sin(t * 2 * Math.PI);
+            double channel = Math.hypot(along - t * 56, across - offset) / (4.3 + 1.2 * Math.cos(9 * t));
+            return Math.min(Math.min(main, pool), 0.44 + 0.56 * channel) + edge;
         }
     }
 
@@ -125,7 +141,24 @@ public final class Landforms {
             if (k == 11 && high - low < 48 && high < ceiling - 12)
                 water = (int) Math.min(low + 4, total / 13 - 2.5);
         }
-        b = new Basin(i, j, cx, cz, water, rx, rz, unit(salt, 1, 1) - 0.5, salt);
+        boolean linked = uplands != null && water > 0 && unit(salt, 74, 2) < 0.41;
+        if (linked) {
+            double yaw = unit(salt, 79, 3) * Math.PI * 2;
+            for (int k = 0; k < 9; k++) {
+                double dx = k == 0 ? 36 : 56 + 17 * Math.cos(k * Math.PI / 4);
+                double dz = k == 0 ? 0 : 17 * Math.sin(k * Math.PI / 4);
+                int px = cx + (int) (dx * Math.cos(yaw) - dz * Math.sin(yaw));
+                int pz = cz + (int) (dx * Math.sin(yaw) + dz * Math.cos(yaw));
+                map.applyTerrain(sample.reset(), px, pz);
+                map.continent().getRivermap(sample).apply(sample, px, pz);
+                double delta = sample.height * levels.worldHeight - water;
+                if (delta < -7 || delta > 24 || sample.riverMask < 0.72 || sample.terrain.isVolcano()) {
+                    linked = false;
+                    break;
+                }
+            }
+        }
+        b = new Basin(i, j, cx, cz, water, rx, rz, unit(salt, 1, 1) - 0.5, salt, linked);
         bowls.set(slot, b);
         return b;
     }
@@ -138,6 +171,11 @@ public final class Landforms {
             // Tributary gullies in the valley walls, fading to a depositional shoulder.
             double gully = 1 - Math.abs(noise(seed + 123, x, z, 32));
             h -= bank * (1.4 + Math.min(above * 0.23, 13) * Math.pow(gully, 4));
+            if (uplands != null && above > 0) {
+                double bench = ramp(0.74, 0.19, cell.riverMask) * ramp(0, 3, above);
+                double shelf = levels.waterY + 1.1 + 3.2 * cell.riverMask + 0.75 * noise(seed + 858, x, z, 37);
+                h = mix(h, Math.min(h, shelf), bench * 0.78);
+            }
             cell.height = (float) (h * levels.unit);
         }
         Basin b = basin(map, (int) Math.floor(x), (int) Math.floor(z));
@@ -145,6 +183,7 @@ public final class Landforms {
         double r = b.distance(x, z);
         if (r >= 1.64) return;
         double floor = b.water + 2.4 - 11 * ramp(1.19, 0.09, r) + 1.94 * noise(b.salt + 5, x, z, 9);
+        if (b.linked && r <= 0.76) floor = Math.min(floor, b.water - 2);
         cell.height = (float) (mix(floor, h, ramp(1.16, 1.64, r)) * levels.unit);
         if (r < 1.16) cell.erosionMask = true;
     }

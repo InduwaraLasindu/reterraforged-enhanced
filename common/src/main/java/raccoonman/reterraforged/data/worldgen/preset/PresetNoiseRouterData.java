@@ -93,8 +93,15 @@ public class PresetNoiseRouterData {
         DensityFunction entrances = caves.entranceCaveProbability > 0.0F ? DensityFunctions.min(slopedCheese, DensityFunctions.mul(DensityFunctions.constant(5.0F), DensityFunctions.linearUpscale(NoiseRouterData.getFunction(densityFunctions, NoiseRouterData.ENTRANCES), CELL_WIDTH, CELL_HEIGHT))) : slopedCheese;
 
         DensityFunction slopedCheeseRange = DensityFunctions.mul(DensityFunctions.rangeChoice(slopedCheese, -1000000.0F, cheeseCaveDepthOffset, entrances, DensityFunctions.linearUpscale(slideOverworld(underground(caves.cheeseCaveProbability, densityFunctions, noiseParams, slopedCheese), -worldDepth), CELL_WIDTH, CELL_HEIGHT)), DensityFunctions.constant(0.64F)).squeeze();
+        // Protect a continuous roof from both the interpolated cave field and noodles.
+        // The depth field changes by 1/128 per block. Portals are selected separately.
+        DensityFunction terrainDensity = DensityFunctions.min(slopedCheeseRange, NoiseRouterData.getFunction(densityFunctions, NoiseRouterData.NOODLE));
+        if (preset.miscellaneous().epic()) {
+            DensityFunction solid = DensityFunctions.mul(slopedCheese, DensityFunctions.constant(0.64F)).squeeze();
+            terrainDensity = DensityFunctions.rangeChoice(depth, -1000000.0F, 18.0F / 128, solid, terrainDensity);
+        }
         // the structure terrain adaptation, added to every router by NoiseChunk before 26.3
-        DensityFunction finalDensity = DensityFunctions.add(DensityFunctions.min(slopedCheeseRange, NoiseRouterData.getFunction(densityFunctions, NoiseRouterData.NOODLE)), DensityFunctions.beardifier());
+        DensityFunction finalDensity = DensityFunctions.add(terrainDensity, DensityFunctions.beardifier());
         DensityFunction y = NoiseRouterData.getFunction(densityFunctions, NoiseRouterData.Y);
         return new NoiseRouter(
         	NoiseRouterData.getFunction(densityFunctions, NoiseRouterData.OVERWORLD_FUNCTIONS.temperature()),

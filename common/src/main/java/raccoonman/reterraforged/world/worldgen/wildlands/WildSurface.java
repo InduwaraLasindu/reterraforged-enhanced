@@ -25,6 +25,11 @@ public final class WildSurface {
     private final BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
     private final Landforms.Basin lake;
     private final Caverns caves;
+    private final boolean epic;
+    private final raccoonman.reterraforged.data.worldgen.preset.settings.MiscellaneousSettings.SnowLine snow;
+    private final Badlands formation;
+    private final Sinkhole sink;
+    private int datum;
     private final int fx, fz;
     private final long fin;
     private final double cos, sin;
@@ -48,7 +53,11 @@ public final class WildSurface {
         var map = ctx.generator.getHeightmap();
         int ox = cp.getBlockX(0), oz = cp.getBlockZ(0);
         lake = map.landforms().basin(map, ox, oz);
-        caves = Caverns.at(seed, sea, bottom, ox, oz);
+        epic = ctx.preset.miscellaneous().epic();
+        snow = ctx.preset.miscellaneous().snowLine;
+        caves = Caverns.at(seed, sea, bottom, ox, oz, epic);
+        sink = epic && ctx.preset.caves().cheeseCaveProbability > 0 ? sinkhole(map) : null;
+        formation = epic && sink == null ? formation(map, ox, oz) : null;
         // Regions are multiples of a chunk. Each fin fits inside its region at all rotations.
         int i = Math.floorDiv(ox, 112), j = Math.floorDiv(oz, 112);
         fin = hash(seed + 46, i, j);
@@ -60,7 +69,7 @@ public final class WildSurface {
         // Choose a whole formation by its anchor. A biome boundary across the
         // middle of an arch must not slice the arch or remove a supporting leg.
         Cell anchor = new Cell();
-        map.applyColumn(anchor, fx, fz, true);
+        if (!epic) map.applyColumn(anchor, fx, fz, true);
         outcrop = anchor.biome == BiomeType.DESERT && anchor.height * scale > sea + 5 && anchor.riverMask > 0.54;
         // Separable 3x3 filter on the same world grid on either side of a chunk
         // border. Sample climate only, never the neighbouring chunks or biomes.
@@ -80,12 +89,18 @@ public final class WildSurface {
             if (y < bottom + 6 || y > top - 1) continue;
             Province biome = Province.of(biomes.apply(p.set(x, y, z)), cell);
             if (biome == Province.SPECIAL) continue;
-            int key = Strata.recipe(seed, x, z, cell.gradient);
+            int key = epic ? -1 : Strata.recipe(seed, x, z, cell.gradient);
             boolean tarn = lake.water() > 0 && lake.distance(x, z) < 1.15;
             if (tarn) fill(x, y, z, cell, key);
-            else if (!cell.terrain.isVolcano()) paint(x, y, z, biome, cell, key);
+            else if (!cell.terrain.isVolcano()) {
+                if (epic) surface(x, y, z, biome, cell);
+                else paint(x, y, z, biome, cell, key);
+            }
+            boolean protectedWater = tarn || cell.terrain.isSubmerged() || cell.erosionMask;
+            if (epic) protectedWater |= cell.riverMask < 0.52 || cell.terrain.isVolcano() || !read(y).getFluidState().isEmpty();
             if (ctx.preset.caves().cheeseCaveProbability > 0)
-                carve(x, y, z, key, biome, tarn || cell.terrain.isSubmerged() || cell.erosionMask);
+                carve(x, y, z, key, biome, protectedWater);
+            if (formation != null && !protectedWater && y > sea + 3 && ground(read(y))) raise(x, y, z);
         }
     }
 
@@ -110,7 +125,9 @@ public final class WildSurface {
     private void fill(int x, int y, int z, Cell cell, int key) {
         int water = lake.water();
         int bed = Math.clamp(Math.round(cell.height * scale), water - 12, water + 6);
-        if (lake.distance(x, z) > 1.01) bed = Math.max(water + 1, bed);
+        double distance = lake.distance(x, z);
+        if (distance > 1.01) bed = Math.max(water + 1, bed);
+        if (epic && distance < 0.80) bed = Math.min(water - 2, bed);
         // The inside of the shoreline has a sealed two-block liner, even over a vanilla cave.
         for (int k = bed - 2; k <= Math.max(y, Math.max(water, bed)); k++) {
             BlockState old = read(k);
@@ -119,6 +136,128 @@ public final class WildSurface {
             else if (k == bed) set(k, bed > water + 1 && cell.gradient < 0.4 ? GRASS_BLOCK
                 : Strata.TARN.pick(key, seed, x, k, z));
             else set(k, k <= water ? WATER : AIR);
+        }
+    }
+
+    /** Anchor broad formations once in world coordinates, independent of the biome of any one column. */
+    private Badlands formation(raccoonman.reterraforged.world.worldgen.cell.heightmap.Heightmap map, int x, int z) {
+        Badlands f = Badlands.at(seed, x, z);
+        if (f == null || Math.abs(x + 8 - f.cx()) > 104 || Math.abs(z + 8 - f.cz()) > 104) return null;
+        Cell sample = new Cell();
+        map.applyColumn(sample, f.cx(), f.cz(), true);
+        if (sample.biome != BiomeType.DESERT && sample.terrain != raccoonman.reterraforged.world.worldgen.cell.terrain.TerrainType.BADLANDS)
+            return null;
+        datum = Math.round(sample.height * scale);
+        if (datum <= sea + 8 || datum > top - 106 || sample.riverMask < 0.74 || sample.terrain.isVolcano()) return null;
+        if (f.arch()) {
+            // Reject a span across a channel or a large step. Both legs use the same deck height.
+            for (int d = -70; d <= 70; d += 14) {
+                map.applyColumn(sample.reset(), f.cx() + (int) (d * f.cos()), f.cz() + (int) (d * f.sin()), true);
+                double h = sample.height * scale;
+                if (h < sea + 5 || Math.abs(h - datum) > 23 || sample.riverMask < 0.58 ||
+                        sample.erosionMask || sample.terrain.isVolcano()) return null;
+            }
+        }
+        return f;
+    }
+
+    private Sinkhole sinkhole(raccoonman.reterraforged.world.worldgen.cell.heightmap.Heightmap map) {
+        Sinkhole hole = Sinkhole.at(caves);
+        if (hole == null || bottom + 10 >= caves.y()) return null;
+        Cell sample = new Cell();
+        for (int i = -1; i < 16; i++) {
+            double a = Math.PI * i / 8;
+            double radius = i < 0 ? 0 : hole.radius() * 0.93;
+            map.applyColumn(sample.reset(), caves.cx() + (int) (Math.cos(a) * radius),
+                caves.cz() + (int) (Math.sin(a) * radius), true);
+            double h = sample.height * scale;
+            if (h <= sea + 7 || h > sea + 182 || sample.terrain.isSubmerged() || sample.terrain.isVolcano()
+                || sample.riverMask < 0.64 || sample.erosionMask) return null;
+        }
+        return hole;
+    }
+
+    private void raise(int x, int y, int z) {
+        Badlands.Span span = formation.span(x, z, y, datum);
+        if (span == null || span.high() >= top - 1) return;
+        for (int k = span.low(); k <= span.high(); k++) {
+            if (!read(k).isAir()) break;
+            set(k, span.cap() && k > span.high() - 3 ? RED_SANDSTONE : clay(x, k, z));
+        }
+    }
+
+    private Block clay(int x, int y, int z) {
+        return switch (band(x, y, z)) {
+            case CHALK -> Clay.PALE;
+            case OCHRE -> Clay.ORANGE;
+            default -> TERRACOTTA;
+        };
+    }
+
+    private void surface(int x, int y, int z, Province b, Cell cell) {
+        int bed = y;
+        while (bed > y - 12 && bed > bottom + 6 && (read(bed).is(WATER) || read(bed).is(SNOW))) bed--;
+        if (!ground(read(bed))) return;
+        int h = bed - sea;
+        double slope = cell.gradient;
+        double patch = 0.79 * noise(seed + 591, x, z, 45) + 0.21 * noise(seed + 434, x, z, 12);
+        double tx = (x & 15) / 16.0, tz = (z & 15) / 16.0;
+        double aridity = mix(mix(dry[0], dry[1], tx), mix(dry[2], dry[3], tx), tz);
+        boolean river = b == Province.RIVER || cell.terrain.isLake() || cell.riverMask < 0.44;
+        boolean shore = b == Province.SEA || b == Province.BEACH || cell.terrain.isCoast();
+        boolean mesa = b == Province.MESA;
+        boolean desert = b == Province.DESERT || mesa;
+        Block skin, base;
+        int depth = 2;
+        boolean bands = false;
+        if (h < -8) return;
+        if (h <= 2 + 2.4 * patch && (river || shore || h <= 0)) {
+            if (desert) {
+                skin = mesa ? RED_SAND : SAND;
+                base = mesa ? RED_SANDSTONE : SANDSTONE;
+            } else if (slope > 0.48) {
+                skin = base = STONE;
+            } else if (river) {
+                skin = patch < -0.41 ? CLAY : patch > 0.08 ? GRAVEL : SAND;
+                base = skin == SAND ? SANDSTONE : STONE;
+            } else {
+                skin = patch > 0.54 ? GRAVEL : SAND;
+                base = skin == SAND ? SANDSTONE : STONE;
+            }
+        } else if (h < 0) return;
+        else if (snow.enabled && bed >= snow.height + snow.variation * patch && slope < 0.78 + 0.11 * patch) {
+            skin = SNOW_BLOCK;
+            base = STONE;
+        } else if (h < (snow.height - sea) * 0.85 && !river && !shore &&
+                (desert || b == Province.SAVANNA || b == Province.OPEN || b == Province.MEADOW)
+                && aridity > 0.01 && aridity < 0.99 && slope < 0.45) {
+            // The same continuous transition on both sides of the biome boundary.
+            double dryEdge = aridity + patch * 0.26 + 0.12 * noise(seed + 140, x, z, 13);
+            skin = dryEdge > 0.6 ? SAND : dryEdge > 0.43 ? COARSE_DIRT : GRASS_BLOCK;
+            base = skin == SAND ? SANDSTONE : DIRT;
+        } else if (desert && bed < snow.height) {
+            // Continuous sand sheets. Expose bedrock only on steep faces and in cut banks.
+            if (mesa) {
+                bands = slope > 0.39 + 0.13 * patch;
+                skin = RED_SAND;
+                base = RED_SANDSTONE;
+                depth = bands ? 14 : 3;
+            } else {
+                skin = slope > 0.61 + patch * 0.18 ? SANDSTONE : SAND;
+                base = SANDSTONE;
+                depth = 3;
+            }
+        } else if (h > 6 && (slope > 0.45 + patch * 0.12 || bed > snow.height - 14)) {
+            double seam = noise(seed - 192, x + bed * 0.29, z - bed * 0.17, 61)
+                + 0.21 * noise(seed + 61, x - bed * 0.34, z, 11);
+            base = seam < -0.38 ? DEEPSLATE : STONE;
+            skin = slope < 0.74 && patch > 0.42 ? COBBLESTONE : base;
+            depth = 3 + (int) (slope * 10);
+        } else return;
+        for (int d = 0; d < depth && ground(read(bed - d)); d++) {
+            Block material = bands ? clay(x, bed - d, z) : d == 0 ? skin : base;
+            if ((material == SAND || material == RED_SAND || material == GRAVEL) && !ground(read(bed - d - 1))) material = base;
+            set(bed - d, material);
         }
     }
 
@@ -244,6 +383,17 @@ public final class WildSurface {
 
     private void carve(int x, int surface, int z, int key, Province biome, boolean water) {
         Caverns.Span span = caves.span(x, z, sea);
+        int pit = sink == null || water || surface <= sea + 6 ? surface : sink.floor(caves, x, surface, z);
+        if (pit < surface - 1) {
+            int floor = Math.max(bottom + 7, pit);
+            if (biomes.apply(p.set(x, floor, z)).is(Biomes.DEEP_DARK)) return;
+            // Keep the aquifer and any blocks belonging to other features intact.
+            for (int k = surface; k > floor; k--) {
+                BlockState block = read(k);
+                if (!block.getFluidState().isEmpty()) break;
+                if (ground(block) || block.is(SNOW) || block.is(COBBLESTONE)) set(k, CAVE_AIR);
+            }
+        }
         if (span == null || span.column()) return;
         // Ease the last part of the ascending passage onto the hillside.
         double slope = (x - caves.cx()) * caves.cos() + (z - caves.cz()) * caves.sin();
@@ -266,7 +416,7 @@ public final class WildSurface {
         // Preserve aquifers, bedrock, ores, geodes and unfamiliar mod blocks.
         for (int k = floor + 1; k <= roof; k++) {
             BlockState old = read(k);
-            if (stone(old) || portal && ground(old)) set(k, CAVE_AIR);
+            if (stone(old) || portal && (ground(old) || epic && (old.is(SNOW) || old.is(COBBLESTONE)))) set(k, CAVE_AIR);
         }
         int h = roof - floor;
         boolean base = stone(read(floor)), cap = stone(read(roof + 1));
