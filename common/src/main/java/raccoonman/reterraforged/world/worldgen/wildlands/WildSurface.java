@@ -26,6 +26,7 @@ public final class WildSurface {
     private final Landforms.Basin lake;
     private final Caverns caves;
     private final boolean epic;
+    private final int level;
     private final raccoonman.reterraforged.data.worldgen.preset.settings.MiscellaneousSettings.SnowLine snow;
     private final Badlands formation;
     private final Sinkhole sink;
@@ -54,6 +55,7 @@ public final class WildSurface {
         int ox = cp.getBlockX(0), oz = cp.getBlockZ(0);
         lake = map.landforms().basin(map, ox, oz);
         epic = ctx.preset.miscellaneous().epic();
+        level = ctx.preset.miscellaneous().epicScale;
         snow = ctx.preset.miscellaneous().snowLine;
         caves = Caverns.at(seed, sea, bottom, ox, oz, epic);
         sink = epic && ctx.preset.caves().cheeseCaveProbability > 0 ? sinkhole(map) : null;
@@ -205,8 +207,11 @@ public final class WildSurface {
         double aridity = mix(mix(dry[0], dry[1], tx), mix(dry[2], dry[3], tx), tz);
         boolean river = b == Province.RIVER || cell.terrain.isLake() || cell.riverMask < 0.44;
         boolean shore = b == Province.SEA || b == Province.BEACH || cell.terrain.isCoast();
-        boolean mesa = b == Province.MESA;
-        boolean desert = b == Province.DESERT || mesa;
+        boolean desert = b == Province.DESERT || b == Province.MESA;
+        // Continue the red beds into the adjoining arid canyon, including the cut face.
+        boolean plateau = cell.terrain == raccoonman.reterraforged.world.worldgen.cell.terrain.TerrainType.BADLANDS;
+        boolean mesa = b == Province.MESA || desert && (plateau || Relief.redBeds(seed, x, z, level) > 0.46 + patch * 0.13);
+        boolean alpine = h > Math.max(58, (snow.height - sea) * (0.59 + patch * 0.08));
         Block skin, base;
         int depth = 2;
         boolean bands = false;
@@ -221,7 +226,7 @@ public final class WildSurface {
                 skin = patch < -0.41 ? CLAY : patch > 0.08 ? GRAVEL : SAND;
                 base = skin == SAND ? SANDSTONE : STONE;
             } else {
-                skin = patch > 0.54 ? GRAVEL : SAND;
+                skin = patch > 0.65 && slope > 0.16 ? GRAVEL : SAND;
                 base = skin == SAND ? SANDSTONE : STONE;
             }
         } else if (h < 0) return;
@@ -229,13 +234,13 @@ public final class WildSurface {
             skin = SNOW_BLOCK;
             base = STONE;
         } else if (h < (snow.height - sea) * 0.85 && !river && !shore &&
-                (desert || b == Province.SAVANNA || b == Province.OPEN || b == Province.MEADOW)
+                !alpine && (desert || b == Province.SAVANNA || b == Province.OPEN || b == Province.MEADOW || b == Province.WOOD)
                 && aridity > 0.01 && aridity < 0.99 && slope < 0.45) {
             // The same continuous transition on both sides of the biome boundary.
             double dryEdge = aridity + patch * 0.26 + 0.12 * noise(seed + 140, x, z, 13);
             skin = dryEdge > 0.6 ? SAND : dryEdge > 0.43 ? COARSE_DIRT : GRASS_BLOCK;
             base = skin == SAND ? SANDSTONE : DIRT;
-        } else if (desert && bed < snow.height) {
+        } else if (desert && !alpine && bed < snow.height) {
             // Continuous sand sheets. Expose bedrock only on steep faces and in cut banks.
             if (mesa) {
                 bands = slope > 0.39 + 0.13 * patch;
@@ -247,7 +252,7 @@ public final class WildSurface {
                 base = SANDSTONE;
                 depth = 3;
             }
-        } else if (h > 6 && (slope > 0.45 + patch * 0.12 || bed > snow.height - 14)) {
+        } else if (h > 6 && (slope > 0.45 + patch * 0.12 || bed > snow.height - 14 || alpine && desert)) {
             double seam = noise(seed - 192, x + bed * 0.29, z - bed * 0.17, 61)
                 + 0.21 * noise(seed + 61, x - bed * 0.34, z, 11);
             base = seam < -0.38 ? DEEPSLATE : STONE;

@@ -9,9 +9,17 @@ with ZipFile(f"run/server-{loader}/reterraforged-preset.zip") as pack:
     assert any(isinstance(v, dict) and v.get("miscellaneous", {}).get("wildlands") and
                v["miscellaneous"].get("enhancedTreeLibrary") for v in configs), "Wrong terrain or tree profile"
 heights = Path(f"run/heights-{loader}.txt").read_text().splitlines()
-land = [int(row.split()[3]) for row in heights if row.startswith("base ")]
+original = [int(row.split()[3]) for row in heights if row.startswith("base ")]
+wide = [int(row.split()[3]) for row in heights if row.startswith("survey ")]
+assert len(original) == 1089 and len(wide) >= 1681
+print(f"Origin grid from {min(original)} to {max(original)}")
+land = original + wide
 assert min(land) < 63 and max(land) > 125, (min(land), max(land))
-print(f"Wildlands {loader} sampled {len(land)} base columns from {min(land)} to {max(land)}")
+print(f"Wildlands {loader} sampled {len(land)} columns from {min(land)} to {max(land)}")
+coords = next(row.split()[1:] for row in heights if row.startswith("summit "))
+x, z, y = map(int, coords)
+print(f"Generated peak sample at X {x}, Y {y}, Z {z}")
+assert y > 125, "No elevated peak in the generated chunks"
 report = Path(f"run/streamsflow-{loader}.txt").read_text().splitlines()[0]
 print(report)
 for test in ("flow", "push on an item after 20 ticks"):

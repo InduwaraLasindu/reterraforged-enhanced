@@ -27,11 +27,11 @@ public final class Relief {
             double mass = 0.5 + 0.5 * noise(seed - 109, u, v, 380);
             double fold = noise(seed + 215, u, v, 143);
             double ridge = 1 - Math.abs(fold);
-            double peak = ramp(25, 152, h);
+            double peak = ramp(24, 132, h);
             double face = ramp(0.46, 0.77, noise(seed + 529, u, v, 232)) * ramp(62, 136, h);
             double scarp = face * (ramp(-0.012, 0.013, fold) - 0.45);
             double rib = Math.abs(noise(seed + 173, u, v, 45));
-            double uplift = peak * (0.39 + 0.23 * mass + 0.19 * ridge * ridge + 0.15 * scarp);
+            double uplift = peak * (0.43 + 0.26 * mass + 0.25 * ridge * ridge + 0.16 * scarp);
             double summit = ground + (relief - 133) * uplift + peak * (16 * (ridge - 0.6)
                 + (6 + 1.8 * k) * (0.43 - rib) + 1.5 * noise(seed + 57, x, z, 16));
             // The source cone already contains its crater. Keep its profile and its central pipe.
@@ -56,6 +56,15 @@ public final class Relief {
         double margin = relief - limit;
         if (land > limit) land = limit + margin * -Math.expm1((limit - land) / margin);
         return mix(coast, land, ramp(0, 4, h));
+    }
+
+    /** Shared with the surface pass. Warped coordinates match the canyon shelves above. */
+    public static double redBeds(long seed, double x, double z, int level) {
+        double k = 1 + (level - 1) * 0.39;
+        double u = x / k, v = z / k;
+        u += 32 * noise(seed + 101, u, v, 166);
+        v += 26 * noise(seed - 135, u, v, 121);
+        return ramp(0.06, 0.52, noise(seed - 41, u, v, 574));
     }
 
     public static double stands(long seed, int x, int z, boolean forest) {

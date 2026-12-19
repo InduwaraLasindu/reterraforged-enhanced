@@ -10,7 +10,7 @@ mods=
 case "$PROFILE" in
     limits)
         for scale in 1 10; do
-            PRESET="wildlands:$scale" PREVIEWMAPS="level$scale wildlands:$scale" EXTREMES=1 bash tools/servertest.sh fabric
+            PRESET="wildlands:$scale" PREVIEWMAP_ZOOM=$((14 + 2 * scale)) PREVIEWMAPS="level$scale wildlands:$scale" EXTREMES=1 bash tools/servertest.sh fabric
             python3 tools/epic-check.py fabric "$scale"
             mkdir -p "run/epic/level-$scale"
             cp -r run/server-fabric/{console.log,export.log,reterraforged-preset.zip} run/previewmap-fabric run/heights-fabric.txt "run/epic/level-$scale/"
@@ -40,12 +40,15 @@ if [[ "$PROFILE" == c2me || "$PROFILE" == streams ]]; then
 else
     bash tools/servertest.sh fabric
     sudo apt-get update -qq
-    sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libopenal1
-    export LIBGL_ALWAYS_SOFTWARE=1
+    sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libopenal1 libflite1
+    export LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null
     driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
     export VK_DRIVER_FILES="$driver"
-    export JDK_JAVA_OPTIONS="${JDK_JAVA_OPTIONS:-} -Drenderpearl.vulkan.allowcpudevice=true"
+    export JDK_JAVA_OPTIONS="${JDK_JAVA_OPTIONS:-} -Drenderpearl.vulkan.allowcpudevice=true -Drtf.epicPreview=true"
     export BIOMES=minecraft:badlands,minecraft:forest,minecraft:beach
+    # Use the measured peak in the world just saved as an extra camera target.
+    export SPOTS=$(awk '$1=="summit" {print $2 "," $3 ",165,18"}' run/heights-fabric.txt)
+    test -n "$SPOTS"
     export MODS="$mods"
     xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash tools/clienttest.sh fabric world
     ls fabric/run/mods > run/epic/installed.txt

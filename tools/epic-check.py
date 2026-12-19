@@ -26,6 +26,13 @@ with ZipFile(path / 'reterraforged-preset.zip') as z:
     assert preset['caves']['ravineCarverProbability'] == 0
     assert preset['caves']['entranceCaveProbability'] == 0
 data = (root / f"heights-{loader}.txt").read_text().splitlines()
-heights = [int(line.split()[3]) for line in data if line.startswith('base ')]
+heights = [int(line.split()[3]) for line in data if line.startswith(('base ', 'survey '))]
 assert heights and min(heights) >= dim['min_y'] and max(heights) < dim['min_y'] + dim['height']
-print(f"Level {requested}, {dim['height']} blocks, {len(heights)} base samples from {min(heights)} to {max(heights)}")
+print(f"Level {requested}, {dim['height']} blocks, {len(heights)} height samples from {min(heights)} to {max(heights)}")
+summit = next(line.split() for line in data if line.startswith("summit "))
+x, z, ground = map(int, summit[1:])
+print(f"Generated peak sample at X {x}, Y {ground}, Z {z}")
+assert len(heights) >= 1089 + 1681
+assert 125 < ground < dim['min_y'] + dim['height'] - 1
+if requested == 10:
+    assert ground > misc['snowLine']['height'], "Peak sample did not reach the snow line"
