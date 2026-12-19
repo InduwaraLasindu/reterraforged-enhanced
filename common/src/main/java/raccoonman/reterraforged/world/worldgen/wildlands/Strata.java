@@ -66,6 +66,10 @@ public enum Strata {
         // Samples are correlated along a tilted vein, with about one in four
         // blocks picking up a finer texture. No checkerboard dithering on faces.
         long salt = seed + ordinal() * 6739L;
+        if (key < 0) {
+            // In the new profiles use a single continuous vein for cave walls and lake beds.
+            return rock[noise(salt, x + y * 0.42, z - y * 0.23, 19) < -0.42 ? 1 : 0];
+        }
         double r = unit(salt + 53L * y, x, z);
         if (r > 0.26) {
             int band = Math.floorDiv(y + Math.floorDiv(x - z, 11), 4);

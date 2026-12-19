@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "Насколько часто встречаются болота",
   "reterraforged.gui.slider.worldDepth": "Глубина мира",
   "reterraforged.gui.slider.worldDepth.tooltip": "Наименьший уровень Y",
+  "reterraforged.gui.slider.epicScale": "Масштаб рельефа",
+  "reterraforged.gui.slider.epicScale.tooltip": "1 — обычный размер мира. 10 — от Y −2032 до 2031, требуется больше памяти. Задайте масштаб до настройки высот, биомов и рек.",
   "reterraforged.gui.slider.worldHeight": "Высота мира",
   "reterraforged.gui.slider.worldHeight.tooltip": "Высота мира",
   "reterraforged.gui.structureSettings.title": "Структуры",

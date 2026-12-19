@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "Наскільки часто трапляються болота",
   "reterraforged.gui.slider.worldDepth": "Глибина світу",
   "reterraforged.gui.slider.worldDepth.tooltip": "Найменший рівень Y",
+  "reterraforged.gui.slider.epicScale": "Масштаб рельєфу",
+  "reterraforged.gui.slider.epicScale.tooltip": "1 — звичайний розмір світу. 10 — від Y −2032 до 2031, потребує більше пам’яті. Виберіть масштаб перед налаштуванням висот, біомів і річок.",
   "reterraforged.gui.slider.worldHeight": "Висота світу",
   "reterraforged.gui.slider.worldHeight.tooltip": "Висота світу",
   "reterraforged.gui.structureSettings.title": "Споруди",

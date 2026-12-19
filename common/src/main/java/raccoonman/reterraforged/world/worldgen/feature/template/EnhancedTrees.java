@@ -3,6 +3,7 @@ package raccoonman.reterraforged.world.worldgen.feature.template;
 import java.util.List;
 import java.util.function.BiConsumer;
 
+import raccoonman.reterraforged.world.worldgen.wildlands.Relief;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.WorldGenRegion;
@@ -157,7 +158,12 @@ public final class EnhancedTrees {
         if ((Object) level.getLevel().getChunkSource().randomState() instanceof RTFRandomState state
                 && state.preset() != null && state.preset().miscellaneous().wildlands) {
             int sea = state.preset().world().properties.seaLevel - 1;
-            double limit = raccoonman.reterraforged.world.worldgen.wildlands.Field.timberline(level.getSeed(), sea, origin.getX(), origin.getZ());
+            var settings = state.preset().miscellaneous();
+            if (settings.epic()) {
+                cover = Relief.stands(level.getSeed(), origin.getX(), origin.getZ(), forest);
+            }
+            double limit = settings.epic() ? Relief.treeLine(level.getSeed(), sea, settings.snowLine.height,
+                origin.getX(), origin.getZ()) : raccoonman.reterraforged.world.worldgen.wildlands.Field.timberline(level.getSeed(), sea, origin.getX(), origin.getZ());
             cover *= raccoonman.reterraforged.world.worldgen.wildlands.Field.ramp(limit + 6, limit - 27, origin.getY());
         }
         return cover;

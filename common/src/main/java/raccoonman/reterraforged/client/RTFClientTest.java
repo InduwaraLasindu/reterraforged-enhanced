@@ -304,6 +304,6 @@ public final class RTFClientTest {
 	// a camera south of the target, raised so it looks down at it at the given angle
 	private static float[] lookAt(int x, int y, int z, int distance, float pitch) {
 		float height = distance * Mth.sin(pitch * Mth.DEG_TO_RAD) / Mth.cos(pitch * Mth.DEG_TO_RAD);
-		return new float[] { x + 0.5F, Math.min(y + height, 310), z + distance, 180, pitch };
+		return new float[] { x + 0.5F, y + height, z + distance, 180, pitch };
 	}
 }
