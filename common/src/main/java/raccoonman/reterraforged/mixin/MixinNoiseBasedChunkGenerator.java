@@ -84,11 +84,11 @@ class MixinNoiseBasedChunkGenerator {
 			return;
 		}
 		// the preset's erosion decorator (no registry access here: the same settings PresetConfiguredFeatures registers)
-		if(!preset.miscellaneous().erosionDecorator) {
-			return;
+		if(preset.miscellaneous().erosionDecorator) {
+			ErodeFeature.erodeChunk(ErodeFeature.Config.of(preset), generatorContext, (NoiseBasedChunkGenerator) (Object) this, chunk, biomeManager::getBiome, null);
+			chunk.setInhabitedTime(Math.max(chunk.getInhabitedTime(), ErodeFeature.ERODED));
 		}
-		ErodeFeature.erodeChunk(ErodeFeature.Config.of(preset), generatorContext, (NoiseBasedChunkGenerator) (Object) this, chunk, biomeManager::getBiome, null);
-		chunk.setInhabitedTime(Math.max(chunk.getInhabitedTime(), ErodeFeature.ERODED));
+		// Wildlands supplies its own materials even with the erosion decorator off.
 		raccoonman.reterraforged.world.worldgen.wildlands.WildSurface.build(generatorContext, chunk, biomeManager::getBiome);
 	}
 }

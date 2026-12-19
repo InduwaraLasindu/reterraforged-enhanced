@@ -62,3 +62,9 @@ Review the [current checks](https://github.com/InduwaraLasindu/reterraforged-enh
 The [26.4 playtest](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/50423096862) found a sharp change at the forest and desert near X 5872, Z 208. A river biome could paint a dry shelf with exposed sediment. The bank pass now samples nearby water on the same grid as aridity, runs the transition through shores and only deposits the riverbed clay or gravel under water. Recreate the area in a fresh world for a direct comparison.
 
 The server test now allows extra time for a 4,064-block column survey and more memory for the second, distant chunk. The renderer check raises the camera over ridges between the camera and spawn, waits for complete terrain, honours the add-on release's declared dependencies, and handles spaces in SeedGen filenames. An unavailable add-on or failed render remains unverified.
+
+## Material pass on the earlier versions
+
+The 26.3, 1.21.11 and 1.21.1 surface hooks could return before applying Wildlands when the erosion decorator was off. The first height checks therefore passed even though the dry edge at X 5872, Z 208 stayed abrupt. The two operations now run independently as on 26.4. The Wildlands tests require a log entry after a material write and readback in a generated chunk. Compare the same forest edge in the client captures. This change requires fresh terrain to see the result.
+
+The server check allows Streams Reflowing more time to prepare a watershed before spawn. The Voxy test tries Mesa Zink on the software runner. A renderer error or a missing mod version remains unverified.

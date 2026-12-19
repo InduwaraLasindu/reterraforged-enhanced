@@ -197,7 +197,7 @@ public final class RTFClientTest {
 			RTFCommon.LOGGER.info("[RTF clienttest] {} ready after {} terrain probes", name, captureProbes + 1);
 			return true;
 		}
-		if (++captureProbes >= (Boolean.getBoolean("rtf.epicPreview") ? 180 : 60)) {
+		if (++captureProbes >= (Boolean.getBoolean("rtf.epicPreview") ? 480 : 60)) {
 			// Keep a diagnostic image, but do not certify a partial view.
 			RTFCommon.LOGGER.error("[RTF clienttest] FAIL {} did not settle ({} missing chunks, render queue empty: {})", name, missing, settled);
 			return true;
