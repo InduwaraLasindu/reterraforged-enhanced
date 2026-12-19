@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "湿地の出現しやすさ",
   "reterraforged.gui.slider.worldDepth": "ワールドの深さ",
   "reterraforged.gui.slider.worldDepth.tooltip": "最小のY座標",
+  "reterraforged.gui.slider.epicScale": "地形の規模",
+  "reterraforged.gui.slider.epicScale.tooltip": "1 はバニラと同じ高さ、10 は Y −2032～2031 で、より多くのメモリが必要です。高さ、バイオーム、川を調整する前に設定してください。",
   "reterraforged.gui.slider.worldHeight": "ワールドの高さ",
   "reterraforged.gui.slider.worldHeight.tooltip": "ワールドの高さ",
   "reterraforged.gui.structureSettings.title": "構造物の設定",

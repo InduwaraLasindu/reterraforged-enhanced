@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "Quão comuns são as áreas úmidas",
   "reterraforged.gui.slider.worldDepth": "Profundidade do mundo",
   "reterraforged.gui.slider.worldDepth.tooltip": "Controla o nível Y mínimo",
+  "reterraforged.gui.slider.epicScale": "Escala do terreno",
+  "reterraforged.gui.slider.epicScale.tooltip": "1 usa o tamanho original. 10 vai de Y −2032 a 2031 e exige mais memória. Ajuste antes das alturas, biomas e rios.",
   "reterraforged.gui.slider.worldHeight": "Altura do mundo",
   "reterraforged.gui.slider.worldHeight.tooltip": "Controla a altura do mundo",
   "reterraforged.gui.structureSettings.title": "Estruturas",

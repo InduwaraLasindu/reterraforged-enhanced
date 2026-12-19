@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "Jak często występują mokradła",
   "reterraforged.gui.slider.worldDepth": "Głębokość świata",
   "reterraforged.gui.slider.worldDepth.tooltip": "Najniższy poziom Y",
+  "reterraforged.gui.slider.epicScale": "Skala terenu",
+  "reterraforged.gui.slider.epicScale.tooltip": "1 oznacza zwykłe wymiary. 10 obejmuje Y od −2032 do 2031 i wymaga więcej pamięci. Ustaw skalę przed wysokościami, biomami i rzekami.",
   "reterraforged.gui.slider.worldHeight": "Wysokość świata",
   "reterraforged.gui.slider.worldHeight.tooltip": "Wysokość świata",
   "reterraforged.gui.structureSettings.title": "Budowle",

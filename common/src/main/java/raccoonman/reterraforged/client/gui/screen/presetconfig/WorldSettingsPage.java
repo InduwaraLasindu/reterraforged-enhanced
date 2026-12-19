@@ -1,6 +1,7 @@
 package raccoonman.reterraforged.client.gui.screen.presetconfig;
 
 import java.util.Optional;
+import raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset;
 
 import com.google.common.collect.ImmutableList;
 
@@ -169,7 +170,7 @@ public class WorldSettingsPage extends PresetEditorPage {
 			properties.spawnType = value;
 			this.regenerate();
 		});
-		this.worldHeight = PresetWidgets.createIntSlider(properties.worldHeight, 0, 1024, RTFTranslationKeys.GUI_SLIDER_WORLD_HEIGHT, (slider, value) -> {
+		this.worldHeight = PresetWidgets.createIntSlider(properties.worldHeight, 0, 2032, RTFTranslationKeys.GUI_SLIDER_WORLD_HEIGHT, (slider, value) -> {
 			int nearestMultiple = Math.max(getNearestMultiple(slider, (float) value, 16), 16);
 			properties.worldHeight = nearestMultiple;
 			this.regenerate();
@@ -178,7 +179,7 @@ public class WorldSettingsPage extends PresetEditorPage {
 		this.altitudeCooling = PresetWidgets.createToggle(properties.altitudeCoolingFollowsHeight, RTFTranslationKeys.GUI_BUTTON_ALTITUDE_COOLING, (button, value) -> {
 			properties.altitudeCoolingFollowsHeight = value;
 		});
-		this.worldDepth = PresetWidgets.createIntSlider(properties.worldDepth, 0, 1024, RTFTranslationKeys.GUI_SLIDER_WORLD_DEPTH, (slider, value) -> {
+		this.worldDepth = PresetWidgets.createIntSlider(properties.worldDepth, 0, 2032, RTFTranslationKeys.GUI_SLIDER_WORLD_DEPTH, (slider, value) -> {
 			int nearestMultiple = getNearestMultiple(slider, (float) value, 16);
 			properties.worldDepth = nearestMultiple;
 			return slider.getSliderValue(nearestMultiple);
@@ -211,6 +212,20 @@ public class WorldSettingsPage extends PresetEditorPage {
 			this.regenerate();
 		});
 		
+		if (preset.miscellaneous().epic()) {
+			this.left.addWidget(PresetWidgets.createIntSlider(preset.miscellaneous().epicScale, 1, 10,
+					"reterraforged.gui.slider.epicScale", (slider, value) -> {
+				int level = (int) slider.scaleValue(value);
+				if (level != preset.miscellaneous().epicScale) {
+					WildlandsPreset.applyScale(preset, level);
+					this.worldHeight.reflectSetting(properties.worldHeight);
+					this.worldDepth.reflectSetting(properties.worldDepth);
+					this.continentScale.reflectSetting(continent.continentScale);
+					this.regenerate();
+				}
+				return slider.getSliderValue(level);
+			}));
+		}
 		this.left.addWidget(PresetWidgets.createLabel(RTFTranslationKeys.GUI_LABEL_CONTINENT));
 		this.left.addWidget(this.continentType);
 		this.left.addWidget(this.continentShape);

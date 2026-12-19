@@ -406,6 +406,8 @@
   "reterraforged.gui.slider.wetlandChance.tooltip": "控制湿地的常见程度",
   "reterraforged.gui.slider.worldDepth": "世界深度",
   "reterraforged.gui.slider.worldDepth.tooltip": "控制最小 Y 层",
+  "reterraforged.gui.slider.epicScale": "地形规模",
+  "reterraforged.gui.slider.epicScale.tooltip": "1 为原版尺寸。10 的高度范围为 Y −2032 至 2031，需要更多内存。请先选择规模，再调整高度、生物群系和河流。",
   "reterraforged.gui.slider.worldHeight": "世界高度",
   "reterraforged.gui.slider.worldHeight.tooltip": "控制世界高度",
   "reterraforged.gui.structureSettings.title": "结构设置",
