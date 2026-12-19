@@ -81,6 +81,137 @@ jobs:
             build/libs/*.jar
           if-no-files-found: ignore
 
+  # Keep the fixed-seed gameplay check on the tree/terrain integration PRs and on manual test runs.
+  wildlands:
+    name: Wildlands (${{ matrix.loader }})
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'enhanced/custom-trees-')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [fabric, neoforge]
+    env:
+      PRESET: wildlands
+      SEED: '20261013'
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+      LOADER: ${{ matrix.loader }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.build.outputs.java }}
+      - name: Generate terrain and check the direction of water and drifting items
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          STREAMSFLOW=1 JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh "$LOADER"
+          python3 tools/checkwildlands.py "$LOADER"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Wildlands-${{ matrix.loader }}
+          path: |
+            run/server-*/console.log
+            run/server-*/export.log
+            run/server-*/reterraforged-preset.zip
+            run/streamsflow-*.txt
+            run/heights-*.txt
+          retention-days: 14
+
+  epic:
+    name: Wildlands scale and mods (${{ matrix.profile }})
+    needs: build
+    if: startsWith(github.head_ref, 'enhanced/custom-trees-') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [limits, c2me, streams, terrain, dh, voxy, dh-seed, voxy-seed]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.build.outputs.java }}
+      - name: Generate a fixed seed and record exact mod files, logs and in-game views
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: bash tools/epic-playtest.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: epic-${{ matrix.profile }}
+          path: |
+            run/epic/
+            run/heights-fabric.txt
+            run/previewmap-fabric/
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/server-fabric/reterraforged-preset.zip
+            run/streamsflow-fabric.txt
+            run/clienttest-fabric/client.log
+            run/clienttest-fabric/*.png
+          retention-days: 14
+
+  enhanced-trees:
+    name: Enhanced trees (${{ matrix.loader }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [fabric, neoforge]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.build.outputs.java }}
+      - name: Compare the same seed with the tree library off and on
+        env:
+          LOADER: ${{ matrix.loader }}
+          SKIP_SELFTEST: '1'
+          SKIP_STRUCTURES: '1'
+          FINGERPRINT: '1'
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          for mode in true false; do
+            PRESET="set:miscellaneous().customBiomeFeatures=$mode;miscellaneous().enhancedTreeLibrary=false" bash tools/servertest.sh "$LOADER"
+            cp "run/fingerprint-$LOADER.txt" "run/trees-$mode-off.txt"
+            PRESET="set:miscellaneous().customBiomeFeatures=$mode;miscellaneous().enhancedTreeLibrary=true" bash tools/servertest.sh "$LOADER"
+            cp "run/fingerprint-$LOADER.txt" "run/trees-$mode-on.txt"
+            python3 tools/checkenhancedtrees.py "run/trees-$mode-off.txt" "run/trees-$mode-on.txt"
+          done
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: enhanced-trees-${{ matrix.loader }}
+          path: |
+            run/trees-*.txt
+            run/server-*/console.log
+
   server-test:
     needs: build
     runs-on: ubuntu-24.04

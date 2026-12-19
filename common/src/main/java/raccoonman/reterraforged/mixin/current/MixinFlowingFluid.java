@@ -16,15 +16,13 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import raccoonman.reterraforged.world.current.RiverCurrent;
 import raccoonman.reterraforged.world.current.RiverCurrentClient;
-import raccoonman.reterraforged.world.current.RiverCurrentConfig;
 import raccoonman.reterraforged.world.current.RiverCurrentServer;
 
 /**
  * The river current (#47, RiverCurrent): still water in a river's bed flows downstream. Water's flow is what pushes
  * entities in it (Entity.updateFluidHeightAndDoFluidPushing) and which way flowing water is drawn; where vanilla finds
  * a flow (water running down a slope) it is kept. On the server the current of a level (RiverCurrentServer), on the
- * client what the server sent (RiverCurrentClient); a chunk mesh being built reads the client's level. With no current
- * (the default without Streams Reflowing, RiverCurrentConfig) it costs a check of a flag.
+ * client what the server sent (RiverCurrentClient); a chunk mesh being built reads the client's level. The per-level cache owns the current setting.
  */
 @Mixin(FlowingFluid.class)
 public class MixinFlowingFluid {
@@ -34,7 +32,9 @@ public class MixinFlowingFluid {
 	@Inject(method = "getFlow", at = @At("RETURN"), cancellable = true)
 	private void reterraforged$riverCurrent(BlockGetter getter, BlockPos pos, FluidState fluid, CallbackInfoReturnable<Vec3> callback) {
 		Vec3 flow = callback.getReturnValue();
-		if (flow.x != 0.0D || flow.z != 0.0D) {
+		// Keep vertical flow and water-tagged fluids supplied by Streams Reflowing and other mods.
+		if (flow.x != 0.0D || flow.y != 0.0D || flow.z != 0.0D || !fluid.isSource()
+				|| fluid.getType() != net.minecraft.world.level.material.Fluids.WATER) {
 			return;
 		}
 		int y = pos.getY(), chunkX = pos.getX() >> 4, chunkZ = pos.getZ() >> 4;
@@ -50,7 +50,7 @@ public class MixinFlowingFluid {
 					return;
 				}
 				data = RiverCurrentClient.get(level, chunkX, chunkZ);
-			} else if (level instanceof ServerLevel serverLevel && RiverCurrentConfig.enabled()) {
+			} else if (level instanceof ServerLevel serverLevel) {
 				RiverCurrentServer current = RiverCurrentServer.of(serverLevel);
 				if (current == null) {
 					return;
