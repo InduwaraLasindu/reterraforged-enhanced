@@ -41,7 +41,14 @@ else
     bash tools/servertest.sh fabric
     sudo apt-get update -qq
     sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libopenal1 libflite1
-    export LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null
+    export LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null STALL=480
+    # Use the server-tested loader in the dev client too. Some add-ons need a newer
+    # loader than the minimum used to compile the jar, especially on 1.21.1.
+    tested=$(sed -n 's/^fabric_loader_test_version=//p' gradle.properties | tr -d '[:space:]')
+    if [[ "$mc" == 1.21.1 && -n "$tested" ]]; then sed -i "s/^fabric_loader_version=.*/fabric_loader_version=$tested/" gradle.properties; fi
+    sed -i 's/^networkTimeout=.*/networkTimeout=90000/' gradle/wrapper/gradle-wrapper.properties
+    mkdir -p fabric/run
+    [[ -f fabric/run/options.txt ]] || printf 'onboardAccessibility:false\ntutorialStep:none\npauseOnLostFocus:false\nguiScale:2\nrenderDistance:16\nsimulationDistance:5\n' > fabric/run/options.txt
     driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
     export VK_DRIVER_FILES="$driver"
     export JDK_JAVA_OPTIONS="${JDK_JAVA_OPTIONS:-} -Drenderpearl.vulkan.allowcpudevice=true -Drtf.epicPreview=true"
@@ -50,9 +57,20 @@ else
     export SPOTS=$(awk '$1=="summit" {print $2 "," $3 ",165,18"}' run/heights-fabric.txt)
     test -n "$SPOTS"
     export MODS="$mods"
-    xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash tools/clienttest.sh fabric world
+    # The 26.3 OpenGL path uses SDL. Mesa llvmpipe exposes its software GLX visuals.
+    if [[ "$PROFILE" == voxy* ]]; then export SDL_VIDEO_X11_FORCE_EGL=1; fi
+    client() {
+        xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX +render -noreset' bash tools/clienttest.sh fabric world
+    }
+    if ! client; then
+        grep -Eq 'Received status code 429|Download.*(failed|timeout)|SocketTimeoutException' run/clienttest-fabric/client.log || exit 1
+        cp run/clienttest-fabric/client.log run/epic/first-download.log
+        sleep 30
+        client
+    fi
     ls fabric/run/mods > run/epic/installed.txt
     grep -F '[RTF clienttest] done' run/clienttest-fabric/client.log
+    if grep -F '[RTF clienttest] FAIL' run/clienttest-fabric/client.log; then exit 1; fi
     test -s run/clienttest-fabric/rtf-mountains.png || find run/clienttest-fabric -name '*mountains*.png' -size +10k | grep -q .
 fi
 echo "Completed $PROFILE on $mc. Review the logs and images for LOD coverage." | tee -a run/epic/status.txt "$GITHUB_STEP_SUMMARY"

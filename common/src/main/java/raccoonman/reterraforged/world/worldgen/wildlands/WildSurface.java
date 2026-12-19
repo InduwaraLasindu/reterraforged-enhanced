@@ -35,7 +35,7 @@ public final class WildSurface {
     private final long fin;
     private final double cos, sin;
     private final boolean outcrop;
-    private final double[] dry = new double[4];
+    private final double[] dry = new double[4], wet = new double[4];
 
     public static void build(GeneratorContext ctx, ChunkAccess chunk, Function<BlockPos, Holder<Biome>> biomes) {
         if (ctx == null || !ctx.preset.miscellaneous().wildlands || ctx.cache == null) return;
@@ -77,11 +77,14 @@ public final class WildSurface {
         // border. Sample climate only, never the neighbouring chunks or biomes.
         for (int jz = -1; jz <= 2; jz++) for (int ix = -1; ix <= 2; ix++) {
             map.applyColumn(anchor.reset(), ox + 16 * ix, oz + 16 * jz, true);
-            if (anchor.biome != BiomeType.DESERT) continue;
+            boolean sand = anchor.biome == BiomeType.DESERT;
+            boolean water = epic && anchor.height * scale <= sea;
+            if (!sand && !water) continue;
             for (int corner = 0; corner < 4; corner++) {
                 double wx = Math.max(0, 2 - Math.abs(ix - (corner & 1)));
                 double wz = Math.max(0, 2 - Math.abs(jz - (corner >> 1)));
-                dry[corner] += wx * wz / 16;
+                if (sand) dry[corner] += wx * wz / 16;
+                if (water) wet[corner] += wx * wz / 16;
             }
         }
         var tile = ctx.cache.provideAtChunk(ox >> 4, oz >> 4).getChunkReader(ox >> 4, oz >> 4);
@@ -216,29 +219,41 @@ public final class WildSurface {
         int depth = 2;
         boolean bands = false;
         if (h < -8) return;
-        if (h <= 2 + 2.4 * patch && (river || shore || h <= 0)) {
-            if (desert) {
-                skin = mesa ? RED_SAND : SAND;
-                base = mesa ? RED_SANDSTONE : SANDSTONE;
-            } else if (slope > 0.48) {
+        // A dry river biome is not a water surface. Keep clay and gravel on the bed.
+        // Interpolate the same neighbourhood on each side of the boundary, including
+        // the transition from a desert to a river, where the biome name changes abruptly.
+        double water = mix(mix(wet[0], wet[1], tx), mix(wet[2], wet[3], tx), tz);
+        double irregular = 0.12 * noise(seed + 140, x, z, 13) + 0.055 * noise(seed + 347, x, z, 5);
+        double edge = aridity + patch * 0.26 + irregular;
+        boolean submerged = !read(y).getFluidState().isEmpty();
+        boolean transition = aridity > 0.005 && aridity < 0.995;
+        boolean bank = !submerged && h >= 0 && h <= 2.5 + patch * 1.55 + irregular * 2.5
+                && water + irregular * 0.48 > 0.16;
+        if (submerged && h <= 0) {
+            if (slope > 0.48) {
                 skin = base = STONE;
-            } else if (river) {
+            } else if (river && edge < 0.45) {
                 skin = patch < -0.41 ? CLAY : patch > 0.08 ? GRAVEL : SAND;
                 base = skin == SAND ? SANDSTONE : STONE;
             } else {
-                skin = patch > 0.65 && slope > 0.16 ? GRAVEL : SAND;
-                base = skin == SAND ? SANDSTONE : STONE;
+                skin = mesa && edge > 0.61 ? RED_SAND : SAND;
+                base = skin == RED_SAND ? RED_SANDSTONE : SANDSTONE;
             }
         } else if (h < 0) return;
         else if (snow.enabled && bed >= snow.height + snow.variation * patch && slope < 0.78 + 0.11 * patch) {
             skin = SNOW_BLOCK;
             base = STONE;
-        } else if (h < (snow.height - sea) * 0.85 && !river && !shore &&
-                !alpine && (desert || b == Province.SAVANNA || b == Province.OPEN || b == Province.MEADOW || b == Province.WOOD)
-                && aridity > 0.01 && aridity < 0.99 && slope < 0.45) {
-            // The same continuous transition on both sides of the biome boundary.
-            double dryEdge = aridity + patch * 0.26 + 0.12 * noise(seed + 140, x, z, 13);
-            skin = dryEdge > 0.6 ? SAND : dryEdge > 0.43 ? COARSE_DIRT : GRASS_BLOCK;
+        } else if (bank && slope < 0.47 + patch * 0.11 && b != Province.MARSH) {
+            skin = mesa && edge > 0.63 ? RED_SAND : SAND;
+            base = skin == RED_SAND ? RED_SANDSTONE : SANDSTONE;
+        } else if (!alpine && !submerged && transition && slope < 0.52 + patch * 0.11 &&
+                (desert || river || shore || b == Province.SAVANNA || b == Province.OPEN ||
+                    b == Province.MEADOW || b == Province.WOOD || b == Province.JUNGLE)) {
+            skin = edge > 0.60 ? SAND : edge > 0.435 ? COARSE_DIRT : GRASS_BLOCK;
+            base = skin == SAND ? SANDSTONE : DIRT;
+        } else if (!submerged && h < 6 && slope < 0.40 && (river || shore) && b != Province.MARSH) {
+            // Above the beach, blend the old stone or clay shelf back into the bank.
+            skin = edge > 0.60 ? SAND : edge > 0.435 ? COARSE_DIRT : GRASS_BLOCK;
             base = skin == SAND ? SANDSTONE : DIRT;
         } else if (desert && !alpine && bed < snow.height) {
             // Continuous sand sheets. Expose bedrock only on steep faces and in cut banks.
