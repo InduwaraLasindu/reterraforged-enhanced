@@ -104,6 +104,12 @@ PY=$(command -v python3 >/dev/null && python3 -c '' 2>/dev/null && echo python3 
 # Fabric), the mod alone 3 GB
 # VEGETATION: the chunks of its biomes are still in memory when the self test starts (out of memory on Fabric with 3G)
 HEAP=$([ -n "$MODS$VEGETATION" ] && echo 4G || echo 3G)
+# Tall chunks, a second remote mountain, and the extended sampling grid on 1.21.x.
+height_wait=300
+if [[ "$PRESET" == wildlands* ]]; then
+    HEAP=${WILDLANDS_HEAP:-6G}
+    height_wait=1200
+fi
 PORT=${PORT:-25599}  # another port lets two checkouts test at the same time
 TAG=$(pwd | cksum | cut -d' ' -f1)  # marks this checkout's server processes (a number: MSYS rewrites path-like args)
 FAILS=0
@@ -428,7 +434,7 @@ for loader in $LOADERS; do
     # the world's shape as a file (RTFWorldChecks.heights): compared between the loaders below, and with HEIGHTS_REF
     rm -f "$dir/rtf-heights.txt" "run/heights-$loader.txt"
     echo "rtf heights" >> "$dir/console.in"
-    wait_for "$dir/console.log" 'RTF heights\]' 300 && cp "$dir/rtf-heights.txt" "run/heights-$loader.txt" 2>/dev/null
+    wait_for "$dir/console.log" 'RTF heights\]' "$height_wait" && cp "$dir/rtf-heights.txt" "run/heights-$loader.txt" 2>/dev/null
     # WEATHER=1: how much of the land snows instead of raining because of its height (RTFWorldChecks.weather)
     if [ -n "$WEATHER" ]; then
         echo "rtf weather" >> "$dir/console.in"
