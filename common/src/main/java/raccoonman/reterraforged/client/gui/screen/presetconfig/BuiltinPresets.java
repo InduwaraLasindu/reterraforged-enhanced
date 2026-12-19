@@ -18,6 +18,7 @@ public final class BuiltinPresets {
 
 	public static final List<Builtin> ALL = List.of(
 		modern("default", RTFTranslationKeys.GUI_DEFAULT_PRESET_NAME, Presets::makeDefault),
+		modern("wildlands", RTFCommon.MOD_ID + ".gui.preset.wildlands.name", raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset::create),
 		modern("archipelago", RTFTranslationKeys.GUI_ARCHIPELAGO_PRESET_NAME, Presets::makeArchipelago),
 		modern("wetlands", RTFTranslationKeys.GUI_WETLANDS_PRESET_NAME, Presets::makeWetlands),
 		modern("toweringPeaks", RTFTranslationKeys.GUI_TOWERING_PEAKS_PRESET_NAME, Presets::makeToweringPeaks),

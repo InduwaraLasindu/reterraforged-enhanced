@@ -38,11 +38,17 @@ public class MiscellaneousSettings {
 		// presets saved before have the usual amounts (#37)
 		Codec.FLOAT.optionalFieldOf("grassDensity", 1.0F).forGetter((s) -> s.grassDensity),
 		Codec.FLOAT.optionalFieldOf("treeDensity", 1.0F).forGetter((s) -> s.treeDensity),
-		Codec.FLOAT.optionalFieldOf("plantDensity", 1.0F).forGetter((s) -> s.plantDensity)
-	).apply(instance, (settings, grassDensity, treeDensity, plantDensity) -> {
+		Codec.FLOAT.optionalFieldOf("plantDensity", 1.0F).forGetter((s) -> s.plantDensity),
+		Codec.BOOL.optionalFieldOf("enhancedTreeLibrary", false).forGetter((s) -> s.enhancedTreeLibrary),
+		Codec.BOOL.optionalFieldOf("wildlands", false).forGetter((s) -> s.wildlands),
+		Codec.intRange(0, 10).optionalFieldOf("epicScale", 0).forGetter(s -> s.epicScale)
+	).apply(instance, (settings, grassDensity, treeDensity, plantDensity, enhancedTreeLibrary, wildlands, epicScale) -> {
 		settings.grassDensity = grassDensity;
 		settings.treeDensity = treeDensity;
 		settings.plantDensity = plantDensity;
+		settings.enhancedTreeLibrary = enhancedTreeLibrary;
+		settings.wildlands = wildlands;
+		settings.epicScale = epicScale;
 		return settings;
 	}));
 	public static final int SETTINGS_VERSION = 2;
@@ -59,6 +65,14 @@ public class MiscellaneousSettings {
 	public int settingsVersion = SETTINGS_VERSION;
 	public boolean naturalSnowDecorator;
 	public boolean customBiomeFeatures;
+	public boolean enhancedTreeLibrary;
+	public boolean wildlands;
+	// Absent in pre-scale Wildlands saves. Never infer this from world height.
+	public int epicScale;
+
+	public boolean epic() {
+		return wildlands && epicScale > 0;
+	}
 	// with custom biome features: 1 the usual amount, 0 none (PresetBiomeModifierData, VegetationDensity)
 	public float grassDensity = 1.0F;
 	public float treeDensity = 1.0F;
@@ -128,6 +142,9 @@ public class MiscellaneousSettings {
 		copy.grassDensity = this.grassDensity;
 		copy.treeDensity = this.treeDensity;
 		copy.plantDensity = this.plantDensity;
+		copy.enhancedTreeLibrary = this.enhancedTreeLibrary;
+		copy.wildlands = this.wildlands;
+		copy.epicScale = this.epicScale;
 		return copy;
 	}
 

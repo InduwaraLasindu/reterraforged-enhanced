@@ -458,6 +458,30 @@ public final class RTFWorldChecks {
 				}
 			}
 		}
+
+		// Keep the 4,096-block regression grid above. For large continents, also look across
+		// multiple catchments and generate a complete chunk at the best summit candidate.
+		if ((Object) rs instanceof RTFRandomState state && state.preset() != null && state.preset().miscellaneous().epic()) {
+			int stride = Math.clamp(state.preset().world().continent.continentScale / 6, 256, 2048);
+			int bx = 0, bz = 0, best = Integer.MIN_VALUE;
+			for (int step = stride; step >= 1; step /= 3) {
+				int cx = bx, cz = bz, radius = step == stride ? 20 : 2;
+				for (int i = -radius; i <= radius; i++) for (int j = -radius; j <= radius; j++) {
+					int x = cx + i * step, z = cz + j * step;
+					int h = gen.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, rs);
+					lines.add("survey " + x + " " + z + " " + h);
+					if (h > best) {
+						best = h;
+						bx = x;
+						bz = z;
+					}
+				}
+			}
+			ChunkAccess summit = full(level, bx >> 4, bz >> 4);
+			int y = summit.getHeight(Heightmap.Types.OCEAN_FLOOR, bx & 15, bz & 15);
+			lines.add("summit " + bx + " " + bz + " " + y);
+			RTFCommon.LOGGER.info("[RTF summit] generated ground x={} y={} z={}, predicted first free y={}", bx, y, bz, best);
+		}
 		for (int cx = AREA_MIN; cx <= AREA_MAX; cx++) for (int cz = AREA_MIN; cz <= AREA_MAX; cz++) {
 			ChunkAccess c = full(level, cx, cz);
 			for (int[] p : new int[][] { { 2, 2 }, { 13, 2 }, { 2, 13 }, { 13, 13 } }) {
