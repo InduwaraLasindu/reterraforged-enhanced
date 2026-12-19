@@ -36,9 +36,11 @@ public abstract class BaseRiverGenerator<T extends Continent> implements RiverGe
     protected final int gorgeChance;
     protected final T continent;
     protected final Levels levels;
+    protected final GeneratorContext guide;
     
     public BaseRiverGenerator(T continent, GeneratorContext context) {
         this.continent = continent;
+        this.guide = context.preset.miscellaneous().wildlands ? context : null;
         this.levels = context.levels;
         this.continentScale = context.preset.world().continent.continentScale;
         this.minEdgeValue = context.preset.world().controlPoints.inland;
@@ -69,7 +71,7 @@ public abstract class BaseRiverGenerator<T extends Continent> implements RiverGe
             this.generateWetlands(river, random);
         }
         Network[] networks = rivers.stream().map(Network.Builder::build).toArray(Network[]::new);
-        return new Rivermap(x, z, networks, warp);
+        return new Rivermap(x, z, networks, warp, guide);
     }
     
     public List<Network.Builder> generateRoots(int x, int z, Random random, GenWarp warp) {

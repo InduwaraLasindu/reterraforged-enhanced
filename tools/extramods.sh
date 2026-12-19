@@ -17,13 +17,26 @@ fi
 
 # newest version of a project (slug or id) for this Minecraft version and loader -> "url filename dep_id dep_id ..."
 resolve() {
-    curl -fsSL "https://api.modrinth.com/v2/project/$1/version?game_versions=%5B%22$MC%22%5D&loaders=%5B%22$LOADER%22%5D" | $PY -c '
-import json, sys
-v = json.load(sys.stdin)
-if not v: sys.exit(1)
-v = v[0]; f = next((f for f in v["files"] if f["primary"]), v["files"][0])
-deps = [d["project_id"] for d in v["dependencies"] if d["dependency_type"] == "required" and d["project_id"]]
-print(f["url"], f["filename"], *deps)' | tr -d '\r'
+    local query="https://api.modrinth.com/v2/project/${1%%@*}/version?game_versions=%5B%22$MC%22%5D&loaders=%5B%22$LOADER%22%5D"
+    if [[ "$1" == *@* ]]; then query="https://api.modrinth.com/v2/version/${1#*@}"; fi
+    curl -fsSL --retry 3 "$query" | $PY -c '
+import json,re,sys
+versions=json.load(sys.stdin)
+if not versions: sys.exit(1)
+v=versions[0] if isinstance(versions,list) else versions
+if sys.argv[1] not in v["game_versions"] or sys.argv[2] not in v["loaders"]: sys.exit(1)
+f=next((a for a in v["files"] if a["primary"]),v["files"][0])
+# The shell fields are space-delimited. SeedGen distributes jars with spaces in their names.
+name=re.sub(r"\s+", "_", f["filename"])
+if not name.endswith(".jar") or "/" in name or name.startswith("."): sys.exit(1)
+deps=[]
+for dep in v["dependencies"]:
+    if dep["dependency_type"]!="required" or not dep["project_id"]: continue
+    ident=dep["project_id"]
+    # Respect the exact release if one was specified (e.g. Voxy and Sodium).
+    if dep.get("version_id"): ident+="@"+dep["version_id"]
+    deps.append(ident)
+print(f["url"],name,*deps)' "$MC" "$LOADER" | tr -d '\r'
 }
 
 # Required dependencies that the Modrinth versions do not declare: the 26.x versions of Biomes O' Plenty list only
@@ -37,14 +50,15 @@ known_deps() {
 todo=("$@"); seen=" P7dR8mSH fabric-api "  # Fabric API: the pinned version from servertest.sh
 while [ ${#todo[@]} -gt 0 ]; do
     p=${todo[0]}; todo=("${todo[@]:1}")
-    [[ "$seen" == *" $p "* ]] && continue
-    seen="$seen$p "
+    project=${p%%@*}
+    [[ "$seen" == *" $project "* ]] && continue
+    seen="$seen$project "
     read -r url file deps < <(resolve "$p") || { echo "extramods: no $p for $MC $LOADER"; exit 1; }
     [ -n "$url" ] || { echo "extramods: no $p for $MC $LOADER"; exit 1; }
-    [ -f "run/modcache/$file" ] || curl -fsSL -o "run/modcache/$file" "$url" || exit 1
+    [ -f "run/modcache/$file" ] || curl -fsSL --retry 3 -o "run/modcache/$file" "$url" || exit 1
     cp "run/modcache/$file" "$DIR/"
     echo "$file" >> "$DIR/.extramods"
     echo "extra mod: $file"
-    for d in $deps $(known_deps "$p"); do todo+=("$d"); done
+    for d in $deps $(known_deps "$project"); do todo+=("$d"); done
 done
 exit 0

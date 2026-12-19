@@ -59,7 +59,7 @@ public final class RiverCurrent {
 		hit.depth = 0;
 		// at most twice as wide: out in the sea the carver's banks have no end (the sea is deeper anyway)
 		hit.mouth = Math.max(MOUTH_MIN, RiverCarver.getMouthModifier(cell));
-		long warped = rivermap.riverWarp().warp(x, z, 0);
+		long warped = rivermap.warp(x, z);
 		float rx = Domain.offsetX(warped), rz = Domain.offsetZ(warped);
 		for (Network network : rivermap.networks()) {
 			if (network.contains(rx, rz)) {
@@ -167,7 +167,7 @@ public final class RiverCurrent {
 	 * the column moved as Network.carve moves it; packed (PosUtil.packf)
 	 */
 	public static long channel(Rivermap rivermap, Network[] chain, float blockX, float blockZ) {
-		long warped = rivermap.riverWarp().warp(blockX, blockZ, 0);
+		long warped = rivermap.warp(blockX, blockZ);
 		float x = Domain.offsetX(warped), z = Domain.offsetZ(warped);
 		float t = 0.0F;
 		River river = null;

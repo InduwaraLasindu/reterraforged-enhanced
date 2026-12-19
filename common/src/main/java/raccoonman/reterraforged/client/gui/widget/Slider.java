@@ -81,6 +81,13 @@ public class Slider extends AbstractSliderButton {
     	return this.valueText != null ? this.valueText.apply(number) : Component.literal(number);
     }
 
+    /** Sync a linked setting without snapping again in the direction of the last mouse drag. */
+    public void reflectSetting(int setting) {
+        this.previous = this.value = this.getSliderValue(setting);
+        this.updateMessage();
+        if (this.changed != null) this.changed.run();
+    }
+
     public double getSliderValue(float value) {
     	return (Mth.clamp(value, this.min, this.max) - this.min) / (this.max - this.min);
     }

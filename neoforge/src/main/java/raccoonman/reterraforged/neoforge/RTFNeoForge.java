@@ -4,11 +4,14 @@ import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.metadata.PackMetadataGenerator;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.levelgen.material.MaterialRuleContext;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.client.data.RTFLanguageProvider;
 import raccoonman.reterraforged.client.data.RTFTranslationKeys;
@@ -21,6 +24,9 @@ public class RTFNeoForge {
     	RTFCommon.bootstrap();
 
     	if (dist == Dist.CLIENT) {
+            if (System.getProperty("architectury.main.class") != null && ModList.get().isLoaded("seedrenderer")) {
+                modEventBus.addListener(RTFNeoForge::linkSeedGenSurfaceContext);
+            }
     		modEventBus.addListener(RTFNeoForgeClient::registerPresetEditors);
     		RTFNeoForgeClient.registerEvents();
     	}
@@ -33,6 +39,13 @@ public class RTFNeoForge {
     	RegistryUtilImpl.register(modEventBus);
     	// its queued tiles are not generated ahead of the next world's (the generation threads are shared)
     	net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent event) -> raccoonman.reterraforged.world.worldgen.densityfunction.tile.TileCache.closeAll());
+    }
+
+    private static void linkSeedGenSurfaceContext(FMLCommonSetupEvent event) {
+        // The development remapper can run another chunk task while waiting for class input.
+        // Resolve the surface context during synchronous setup, before either generator starts.
+        event.enqueueWork(() -> RTFCommon.LOGGER.info("Linked {} before the SeedGen development world",
+                MaterialRuleContext.class.getName()));
     }
     
     private static String version(String modId) {
