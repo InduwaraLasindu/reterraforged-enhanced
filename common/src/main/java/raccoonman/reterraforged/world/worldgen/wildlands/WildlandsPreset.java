@@ -46,6 +46,9 @@ public final class WildlandsPreset {
         p.filters().erosion.dropletsPerChunk = 125;
         p.filters().smoothing.iterations = 2;
         p.filters().smoothing.smoothingRadius = 2.35F;
+        p.world().continent.continentJitter = 0.51F;
+        p.world().continent.continentSkipping = 0.12F;
+        p.world().continent.continentSizeVariance = 0.18F;
         applyScale(p, level);
         return p;
     }
@@ -58,7 +61,10 @@ public final class WildlandsPreset {
         var world = p.world().properties;
         world.worldHeight = scale.top();
         world.worldDepth = scale.depth();
-        p.world().continent.continentScale = 3000 + n * 770;
+        // Each tectonic cell already spans four times the continent setting. Keep the coast
+        // irregular without stretching a single offshore basin across the entire starting area.
+        var continents = p.world().continent;
+        continents.continentScale = 3000 + n * (220 + n * 29);
         var shape = p.climate().biomeShape;
         shape.biomeSize = scale.biomeSize();
         shape.biomeWarpScale = 150 + n * 37;
