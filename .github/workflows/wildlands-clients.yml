@@ -1,0 +1,87 @@
+name: Wildlands client checks
+
+on:
+  push:
+    branches: ['validation/wildlands-clients']
+    paths:
+      - '.github/workflows/wildlands-clients.yml'
+      - 'tools/epic-playtest.sh'
+      - 'tools/playtest-central.init.gradle'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  playtest:
+    runs-on: ubuntu-24.04
+    name: Fabric ${{ matrix.mc }} / ${{ matrix.profile }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mc: '1.21.11'
+            profile: voxy-seed
+            java: '21'
+            source: 'c003997a95af881c786d1eead0560a5f0a148aa7'
+            run: '50462879251'
+          - mc: '26.3'
+            profile: dh-seed
+            java: '25'
+            source: 'beae3efb2f471b3d0e7602f2260576d43ba74353'
+            run: '50462886990'
+          - mc: '1.21.11'
+            profile: voxy
+            java: '21'
+            source: 'c003997a95af881c786d1eead0560a5f0a148aa7'
+            run: '50462879251'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: checks
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/checkout@v7
+        with:
+          path: game
+          ref: ${{ matrix.source }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: jars
+          path: game
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Check the original world with the server's Fabric versions
+        working-directory: game
+        env:
+          PROFILE: ${{ matrix.profile }}
+          MC: ${{ matrix.mc }}
+        run: |
+          set -euo pipefail
+          grep -Fx "minecraft_version=$MC" gradle.properties
+          cp ../checks/tools/{epic-playtest.sh,playtest-central.init.gradle} tools/
+          mkdir -p run/epic
+          git rev-parse HEAD | tee run/epic/game-source.txt
+          sha256sum fabric/build/libs/*-fabric-"$MC".jar | tee run/epic/server-jar.txt
+          bash tools/epic-playtest.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: client-${{ matrix.mc }}-${{ matrix.profile }}-${{ github.run_attempt }}
+          path: |
+            game/run/epic/
+            game/run/heights-fabric.txt
+            game/run/server-fabric/console.log
+            game/run/server-fabric/reterraforged-preset.zip
+            game/run/clienttest-fabric/client.log
+            game/run/clienttest-fabric/*.png
+          retention-days: 14

@@ -43,10 +43,15 @@ else
     sudo apt-get update -qq
     sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libopenal1 libflite1
     export LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null STALL=480
-    # Use the server-tested loader in the dev client too. Some add-ons need a newer
-    # loader than the minimum used to compile the jar, especially on 1.21.1.
-    tested=$(sed -n 's/^fabric_loader_test_version=//p' gradle.properties | tr -d '[:space:]')
-    if [[ "$mc" == 1.21.1 && -n "$tested" ]]; then sed -i "s/^fabric_loader_version=.*/fabric_loader_version=$tested/" gradle.properties; fi
+    # Use the tested Fabric stack in this disposable client. The minimum loader
+    # for 1.21.11 brings MixinExtras 0.5.0, which fails with Voxy SeedGen.
+    for key in fabric_loader fabric_api; do
+        tested=$(sed -n "s/^${key}_test_version=//p" gradle.properties | tr -d '[:space:]')
+        if [[ -n "$tested" ]]; then
+            echo "Wildlands client $key $tested"
+            sed -i "s/^${key}_version=.*/${key}_version=$tested/" gradle.properties
+        fi
+    done
     sed -i 's/^networkTimeout=.*/networkTimeout=90000/' gradle/wrapper/gradle-wrapper.properties
     mkdir -p fabric/run
     [[ -f fabric/run/options.txt ]] || printf 'onboardAccessibility:false\ntutorialStep:none\npauseOnLostFocus:false\nguiScale:2\nrenderDistance:16\nsimulationDistance:5\n' > fabric/run/options.txt
@@ -68,15 +73,30 @@ else
     client() {
         xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX +render -noreset' bash tools/clienttest.sh fabric world
     }
-    if ! client; then
-        grep -Eq 'Received status code 429|Download.*(failed|timeout)|SocketTimeoutException' run/clienttest-fabric/client.log || exit 1
-        cp run/clienttest-fabric/client.log run/epic/first-download.log
-        sleep 30
-        client
-    fi
+    # Keep dependency failures distinct from in-game failures. Use the same
+    # Central fallback as the main playtest, only within this hosted runner.
+    log=run/clienttest-fabric/client.log
+    for attempt in 1 2 3; do
+        if client; then break; fi
+        if [[ "$attempt" == 3 || ! -f "$log" ]] || grep -qE 'Loading Minecraft|\[RTF clienttest\]' "$log"; then exit 1; fi
+        grep -Eiq 'status code (429|502|503)|Download.*(failed|timeout)|SocketTimeoutException|read timed out|connection reset' "$log" || exit 1
+        cp "$log" "run/epic/download-$attempt.log"
+        if [[ "${GITHUB_ACTIONS:-}" == true ]] && grep -qE 'repo.maven.apache.org.*429|status code 429' "$log" && grep -qF 'repo.maven.apache.org/maven2' "$log"; then
+            initdir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+            mkdir -p "$initdir"
+            cp tools/playtest-central.init.gradle "$initdir/rtf-playtest-central.init.gradle"
+            echo "Retrying dependency resolution on the alternate Maven Central endpoint."
+        fi
+        sleep $((30 * attempt))
+    done
     ls fabric/run/mods > run/epic/installed.txt
     grep -F '[RTF clienttest] done' run/clienttest-fabric/client.log
     if grep -F '[RTF clienttest] FAIL' run/clienttest-fabric/client.log; then exit 1; fi
-    test -s run/clienttest-fabric/rtf-mountains.png || find run/clienttest-fabric -name '*mountains*.png' -size +10k | grep -q .
+    for shot in preset-screen overview mountains river desert village minecraft-{badlands,beach,forest} "spot_${SPOTS%%,*}_$(cut -d, -f2 <<<"$SPOTS")"; do
+        test -s "run/clienttest-fabric/rtf-$shot.png" || { echo "Missing capture: $shot"; exit 1; }
+    done
+    if [[ "$PROFILE" == voxy* ]]; then
+        grep -Fi 'Initializing voxy instance' "$log" || { echo "No Voxy initialization in the log"; exit 1; }
+    fi
 fi
 echo "Completed $PROFILE on $mc. Review the logs and images for LOD coverage." | tee -a run/epic/status.txt "$GITHUB_STEP_SUMMARY"

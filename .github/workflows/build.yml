@@ -16,6 +16,8 @@ name: Build
 
 on:
   push:
+    # This branch replays specific clients using artifacts from the existing builds.
+    branches-ignore: ['validation/wildlands-clients']
     paths-ignore: ['**.md', 'docs/**', 'licenses/**']
   pull_request:
   workflow_dispatch:

@@ -1,0 +1,12 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// Maven Central exposes both addresses. A busy CI runner can be rate-limited at its default address.
+gradle.beforeProject { project ->
+    [project.repositories, project.buildscript.repositories].each { repositories ->
+        repositories.withType(MavenArtifactRepository).configureEach { repository ->
+            if (repository.url?.host == 'repo.maven.apache.org') {
+                repository.url = 'https://repo1.maven.org/maven2/'
+            }
+        }
+    }
+}
