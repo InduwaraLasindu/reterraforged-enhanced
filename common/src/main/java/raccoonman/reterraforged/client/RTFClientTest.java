@@ -259,6 +259,15 @@ public final class RTFClientTest {
 		float[] river = biomeSpot(level, spawn, Biomes.RIVER);
 		int sy = gen.getBaseHeight(spawn.getX(), spawn.getZ(), Heightmap.Types.WORLD_SURFACE_WG, level, rs);
 		float[] overview = { spawn.getX(), Math.min(sy + (SHOWCASE ? 40 : 80), level.getMaxBuildHeight() - 10), spawn.getZ() + 160, 180, SHOWCASE ? 12 : 30 };
+		// The camera is south of spawn and may be inside a neighbouring mountain.
+		// Clear the ridge along the line of sight, not only the target column.
+		if (Boolean.getBoolean("rtf.epicPreview")) {
+			for (int dz = 0; dz <= 160; dz += 8) {
+				int ridge = gen.getBaseHeight(spawn.getX(), spawn.getZ() + dz, Heightmap.Types.WORLD_SURFACE_WG, level, rs);
+				overview[1] = Math.max(overview[1], ridge + 58);
+			}
+			overview[4] = (float) Math.toDegrees(Math.atan2(overview[1] - sy, 160));
+		}
 		// the nearest village, from above: its houses on the terrain and its streets
 		float[] village = overview;
 		BlockPos villagePos = level.findNearestMapStructure(StructureTags.VILLAGE, spawn, 100, false);
