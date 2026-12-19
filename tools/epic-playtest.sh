@@ -17,7 +17,8 @@ case "$PROFILE" in
         done
         exit 0 ;;
     c2me) mods=c2me-fabric ;;
-    streams) mods=streams-reflowing ;;
+    # A Streams plate calculation can be quiet for minutes before spawn finishes loading.
+    streams) mods=streams-reflowing; export STALL=420 ;;
     terrain) ;;
     dh) mods=distanthorizons ;;
     voxy) mods=voxy ;;
@@ -57,8 +58,13 @@ else
     export SPOTS=$(awk '$1=="summit" {print $2 "," $3 ",165,18"}' run/heights-fabric.txt)
     test -n "$SPOTS"
     export MODS="$mods"
-    # The 26.3 OpenGL path uses SDL. Mesa llvmpipe exposes its software GLX visuals.
-    if [[ "$PROFILE" == voxy* ]]; then export SDL_VIDEO_X11_FORCE_EGL=1; fi
+    # Use a real software OpenGL implementation for Voxy. Never override the advertised GLSL version.
+    if [[ "$PROFILE" == voxy* ]]; then
+        export SDL_VIDEO_FORCE_EGL=1 SDL_VIDEO_X11_FORCE_EGL=1
+        if [[ -n "$driver" ]]; then
+            export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=true
+        fi
+    fi
     client() {
         xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX +render -noreset' bash tools/clienttest.sh fabric world
     }

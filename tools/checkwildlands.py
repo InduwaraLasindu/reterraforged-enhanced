@@ -4,6 +4,9 @@ from zipfile import ZipFile
 import sys, json, re
 
 loader = sys.argv[1]
+log = Path(f"run/server-{loader}/console.log").read_text(errors="replace")
+assert "[RTF WildSurface] painted a terrain column at scale 3" in log, "Wildlands material pass was skipped"
+print("Wildlands material pass ran in the generated world")
 with ZipFile(f"run/server-{loader}/reterraforged-preset.zip") as pack:
     configs = [json.loads(pack.read(n)) for n in pack.namelist() if n.endswith(".json") and b'"wildlands"' in pack.read(n)]
     assert any(isinstance(v, dict) and v.get("miscellaneous", {}).get("wildlands") and

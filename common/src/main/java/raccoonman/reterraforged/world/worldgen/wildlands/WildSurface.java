@@ -18,6 +18,8 @@ import static raccoonman.reterraforged.world.worldgen.wildlands.Field.*;
 
 /** Works entirely inside the terrain-stage chunk. Never requests a neighbour chunk. */
 public final class WildSurface {
+    // The fixed-seed test must exercise the actual material pass, even if the height map is correct.
+    private static final java.util.concurrent.atomic.AtomicBoolean REPORTED = new java.util.concurrent.atomic.AtomicBoolean();
     private final int sea, bottom, top, scale;
     private final long seed;
     private final ChunkAccess chunk;
@@ -278,6 +280,9 @@ public final class WildSurface {
             Block material = bands ? clay(x, bed - d, z) : d == 0 ? skin : base;
             if ((material == SAND || material == RED_SAND || material == GRAVEL) && !ground(read(bed - d - 1))) material = base;
             set(bed - d, material);
+            if (d == 0 && !REPORTED.get() && read(bed).is(material) && REPORTED.compareAndSet(false, true)) {
+                raccoonman.reterraforged.RTFCommon.LOGGER.info("[RTF WildSurface] painted a terrain column at scale {}", level);
+            }
         }
     }
 
