@@ -249,6 +249,7 @@ public final class RTFClientTest {
 	private static <T extends AbstractWidget> boolean selectFirstPreset(WidgetList<T> list) {
 		for (WidgetList.Entry<T> entry : list.children()) {
 			if (entry.getWidget() instanceof PresetEntry preset) {
+				if (Boolean.getBoolean("rtf.epicPreview") && !preset.getPreset().miscellaneous().epic()) continue;
 				list.setSelected(entry);
 				preset.onPress(PRESS);
 				return true;
