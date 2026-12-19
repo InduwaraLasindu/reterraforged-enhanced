@@ -50,7 +50,7 @@ public record CellSampler(Supplier<WorldLookup> deferredLookup, Field field) imp
 
 	@Override
 	public double maxValue() {
-		return 1.0F;
+		return this.field == Field.HEIGHT ? 8.0 : 1.0;
 	}
 
 	private static FakeWaterBiomeTarget refreshFakeWaterBiome(Cell cell, Heightmap heightmap) {

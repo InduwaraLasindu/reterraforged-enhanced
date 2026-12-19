@@ -33,6 +33,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -41,6 +42,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.nbt.*;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -91,24 +93,29 @@ public class FeatureTemplate {
         this.dimensions = new BakedDimensions(dimensions);
     }
 
-    private static <T extends TemplateContext> BlockSetter setter(LevelAccessor world, T ctx) {
+    private static <T extends TemplateContext> BlockSetter setter(LevelAccessor world, T ctx, UnaryOperator<BlockState> materials) {
     	return (pos, state, flags) -> {
-        	world.setBlock(pos, state, flags);
-        	ctx.recordState(pos, state);
+        	BlockState material = materials.apply(state);
+        	world.setBlock(pos, material, flags);
+        	ctx.recordState(pos, material);
         };
     }
     
     public <T extends TemplateContext> boolean pasteWorldGen(LevelAccessor world, T ctx, BlockPos origin, Mirror mirror, Rotation rotation, TemplatePlacement<T> placement, PasteConfig config) {
+        return pasteWorldGen(world, ctx, origin, mirror, rotation, placement, config, UnaryOperator.identity());
+    }
+
+    public <T extends TemplateContext> boolean pasteWorldGen(LevelAccessor world, T ctx, BlockPos origin, Mirror mirror, Rotation rotation, TemplatePlacement<T> placement, PasteConfig config, UnaryOperator<BlockState> materials) {
         if (config.checkBounds()) {
             ChunkAccess chunk = world.getChunk(origin);
             if (StructureUtils.hasOvergroundStructure(world.holderLookup(Registries.STRUCTURE), chunk)) {
-                return pasteChecked(world, ctx, origin, mirror, rotation, placement, config);
+                return pasteChecked(world, ctx, origin, mirror, rotation, placement, config, materials);
             }
         }
-        return this.pasteUnChecked(world, ctx, origin, mirror, rotation, placement, config);
+        return this.pasteUnChecked(world, ctx, origin, mirror, rotation, placement, config, materials);
     }
 
-    private <T extends TemplateContext> boolean pasteUnChecked(LevelAccessor world, T ctx, BlockPos origin, Mirror mirror, Rotation rotation, TemplatePlacement<T> placement, PasteConfig config) {
+    private <T extends TemplateContext> boolean pasteUnChecked(LevelAccessor world, T ctx, BlockPos origin, Mirror mirror, Rotation rotation, TemplatePlacement<T> placement, PasteConfig config, UnaryOperator<BlockState> materials) {
         boolean placed = false;
         BlockReader reader = new BlockReader();
         PasteBuffer buffer = PASTE_BUFFER.get();
@@ -121,7 +128,7 @@ public class FeatureTemplate {
         BlockPos.MutableBlockPos pos1 = new BlockPos.MutableBlockPos();
         BlockPos.MutableBlockPos pos2 = new BlockPos.MutableBlockPos();
 
-        BlockSetter setter = setter(world, ctx);
+        BlockSetter setter = setter(world, ctx, materials);
         
         BlockInfo[] blocks = this.template.get(mirror, rotation);
         for (int i = 0; i < blocks.length; i++) {
@@ -162,7 +169,7 @@ public class FeatureTemplate {
         return placed;
     }
 
-    private <T extends TemplateContext> boolean pasteChecked(LevelAccessor world, T ctx, BlockPos origin, Mirror mirror, Rotation rotation, TemplatePlacement<T> placement, PasteConfig config) {
+    private <T extends TemplateContext> boolean pasteChecked(LevelAccessor world, T ctx, BlockPos origin, Mirror mirror, Rotation rotation, TemplatePlacement<T> placement, PasteConfig config, UnaryOperator<BlockState> materials) {
         Dimensions dimensions = this.dimensions.get(mirror, rotation);
         TemplateRegion region = TEMPLATE_REGION.get().init(origin);
         TemplateBuffer buffer = TEMPLATE_BUFFER.get().init(world, origin, dimensions.min(), dimensions.max());
@@ -171,7 +178,7 @@ public class FeatureTemplate {
         BlockPos.MutableBlockPos pos2 = new BlockPos.MutableBlockPos();
         BlockInfo[] blocks = template.get(mirror, rotation);
 
-        BlockSetter setter = setter(world, ctx);
+        BlockSetter setter = setter(world, ctx, materials);
         
         // record valid BlockInfos into the buffer
         for (int i = 0; i < blocks.length; i++) {
@@ -238,6 +245,22 @@ public class FeatureTemplate {
         return null;
     }
 
+    public boolean hasTreePalette(Block log, Block leaves) {
+        boolean hasLog = false;
+        boolean hasLeaves = false;
+        for (BlockInfo info : this.template.get(Mirror.NONE, Rotation.NONE)) {
+            BlockState state = info.state();
+            if (state.is(log)) {
+                hasLog = true;
+            } else if (state.is(leaves)) {
+                hasLeaves = true;
+            } else if (!state.isAir()) {
+                return false;
+            }
+        }
+        return hasLog && hasLeaves;
+    }
+
     public Dimensions getDimensions(Mirror mirror, Rotation rotation) {
         return dimensions.get(mirror, rotation);
     }
@@ -257,7 +280,7 @@ public class FeatureTemplate {
 
 			@Override
 			public <T extends TemplateContext> boolean apply(LevelAccessor world, T ctx, BlockPos origin, Mirror mirror, Rotation rotation, TemplatePlacement<T> placement, PasteConfig config) {
-				return FeatureTemplate.this.pasteChecked(world, ctx, origin, mirror, rotation, placement, config);
+				return FeatureTemplate.this.pasteChecked(world, ctx, origin, mirror, rotation, placement, config, UnaryOperator.identity());
 			}
         };
     }
@@ -267,7 +290,7 @@ public class FeatureTemplate {
 
 			@Override
 			public <T extends TemplateContext> boolean apply(LevelAccessor world, T ctx, BlockPos origin, Mirror mirror, Rotation rotation, TemplatePlacement<T> placement, PasteConfig config) {
-				return FeatureTemplate.this.pasteUnChecked(world, ctx, origin, mirror, rotation, placement, config);
+				return FeatureTemplate.this.pasteUnChecked(world, ctx, origin, mirror, rotation, placement, config, UnaryOperator.identity());
 			}
         };
     }

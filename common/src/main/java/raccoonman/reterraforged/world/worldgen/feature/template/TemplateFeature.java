@@ -21,6 +21,7 @@ import net.minecraft.world.level.levelgen.feature.configurations.FeatureConfigur
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.server.RTFMinecraftServer;
 import raccoonman.reterraforged.world.worldgen.feature.template.TemplateFeature.Config;
+import raccoonman.reterraforged.world.worldgen.feature.template.EnhancedTrees.Placement;
 import raccoonman.reterraforged.world.worldgen.feature.template.decorator.DecoratorConfig;
 import raccoonman.reterraforged.world.worldgen.feature.template.decorator.TemplateDecorator;
 import raccoonman.reterraforged.world.worldgen.feature.template.decorator.TemplateDecorators;
@@ -29,6 +30,7 @@ import raccoonman.reterraforged.world.worldgen.feature.template.paste.Paste;
 import raccoonman.reterraforged.world.worldgen.feature.template.paste.PasteConfig;
 import raccoonman.reterraforged.world.worldgen.feature.template.paste.PasteType;
 import raccoonman.reterraforged.world.worldgen.feature.template.placement.TemplatePlacement;
+import raccoonman.reterraforged.world.worldgen.feature.template.placement.TemplatePlacements;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.Dimensions;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.FeatureTemplate;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.TemplateContext;
@@ -73,7 +75,22 @@ public class TemplateFeature extends Feature<Config<?>> {
 	
 	        Paste paste = pasteType.get(template);
 	        T buffer = placement.createContext();
-	        if (paste.apply(world, buffer, pos, mirror, rotation, placement, config.paste())) {
+	        Placement enhanced = pasteType == FeatureTemplate.WORLD_GEN && !modified && EnhancedTrees.active(world)
+	            && placement.equals(TemplatePlacements.tree())
+	            ? EnhancedTrees.placeTemplate(world, pos, templateName, template, mirror, rotation, (target, state) -> {
+	                world.setBlock(target, state, 2);
+	                buffer.recordState(target, state);
+	            }) : Placement.ORIGINAL;
+	        if (enhanced == Placement.CLEARING) {
+	            return false;
+	        }
+	        boolean placed = switch (enhanced) {
+	            case REPLACED -> true;
+	            case BARK_FALLBACK -> template.pasteWorldGen(world, buffer, pos, mirror, rotation, placement,
+	                config.paste(), EnhancedTrees::barkFallback);
+	            default -> paste.apply(world, buffer, pos, mirror, rotation, placement, config.paste());
+	        };
+	        if (placed) {
 	            ResourceLocation biome = world.getBiome(pos).unwrapKey().map(ResourceKey::location).orElse(null);
 	            for (TemplateDecorator<T> decorator : decoratorConfig.getDecorators(biome)) {
 	                decorator.apply(world, buffer, rand, modified);

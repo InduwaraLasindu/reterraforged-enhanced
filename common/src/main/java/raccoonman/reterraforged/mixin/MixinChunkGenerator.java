@@ -1,6 +1,11 @@
 package raccoonman.reterraforged.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import net.minecraft.world.level.WorldGenLevel;
+import raccoonman.reterraforged.world.worldgen.feature.template.Woodland;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -15,6 +20,11 @@ import raccoonman.reterraforged.world.worldgen.cell.heightmap.WorldLookup;
 
 @Mixin(ChunkGenerator.class)
 class MixinChunkGenerator {
+
+	@Inject(method = "applyBiomeDecoration(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/StructureManager;)V", at = @At("RETURN"))
+	private void reterraforged$woodland(WorldGenLevel level, ChunkAccess chunk, StructureManager structures, CallbackInfo ci) {
+		Woodland.decorate(level, chunk);
+	}
 
 	// the structure starts of a chunk being generated read the tiles (WorldLookup.inStructureGeneration)
 	@WrapMethod(method = "createStructures")

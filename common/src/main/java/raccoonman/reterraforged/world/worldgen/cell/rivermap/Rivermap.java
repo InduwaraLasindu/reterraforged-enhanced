@@ -8,6 +8,7 @@ import raccoonman.reterraforged.world.worldgen.cell.rivermap.river.Network;
 import raccoonman.reterraforged.world.worldgen.noise.domain.Domain;
 
 public class Rivermap implements ExpiringEntry {
+    private final raccoonman.reterraforged.world.worldgen.GeneratorContext guide;
     private final int x;
     private final int z;
     private final Domain lakeWarp;
@@ -16,6 +17,11 @@ public class Rivermap implements ExpiringEntry {
     private final long timestamp;
     
     public Rivermap(int x, int z, Network[] networks, GenWarp warp) {
+        this(x, z, networks, warp, null);
+    }
+
+    public Rivermap(int x, int z, Network[] networks, GenWarp warp, raccoonman.reterraforged.world.worldgen.GeneratorContext guide) {
+        this.guide = guide;
         this.timestamp = System.currentTimeMillis();
         this.x = x;
         this.z = z;
@@ -25,7 +31,7 @@ public class Rivermap implements ExpiringEntry {
     }
     
     public void apply(Cell cell, float x, float z) {
-        long warped = this.riverWarp.warp(x, z, 0);
+        long warped = warp(x, z);
         float rx = Domain.offsetX(warped);
         float rz = Domain.offsetZ(warped);
         float lx = this.lakeWarp.getOffsetX(rx, rz, 0);
@@ -39,6 +45,17 @@ public class Rivermap implements ExpiringEntry {
     
     public Network[] networks() {
         return this.networks;
+    }
+
+    // Shared by carving and the finite-difference current solver, including every tributary.
+    public long warp(float x, float z) {
+        if (guide != null && guide.generator != null) {
+            Heightmap map = guide.generator.getHeightmap();
+            long point = map.landforms().guide(map, x, z);
+            x = Domain.offsetX(point);
+            z = Domain.offsetZ(point);
+        }
+        return this.riverWarp.warp(x, z, 0);
     }
 
     public Domain riverWarp() {
