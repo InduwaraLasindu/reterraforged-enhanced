@@ -7,6 +7,8 @@ from zipfile import ZipFile
 loader, requested = sys.argv[1], int(sys.argv[2])
 root = Path("run")
 path = root / ("server-" + loader)
+log = (path / 'console.log').read_text(errors="replace")
+assert f"[RTF WildSurface] painted a terrain column at scale {requested}" in log, "Wildlands material pass was skipped"
 with ZipFile(path / 'reterraforged-preset.zip') as z:
     dim = json.loads(z.read('data/minecraft/dimension_type/overworld.json'))
     settings = json.loads(z.read('data/minecraft/worldgen/noise_settings/overworld.json'))

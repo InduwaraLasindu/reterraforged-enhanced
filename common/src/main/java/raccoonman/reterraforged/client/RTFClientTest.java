@@ -153,7 +153,7 @@ public final class RTFClientTest {
 					float[] spot = spots[i / 2];
 					if (i % 2 == 0) {
 						command(mc, String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f %.1f %.1f", spot[0], spot[1], spot[2], spot[3], spot[4]));
-						next(500); // chunks around the new place are generated and rendered
+						next(Boolean.getBoolean("rtf.epicPreview") ? 1100 : 500); // give the software renderer time after teleporting
 					} else {
 						shoot(mc, names[i / 2]);
 						next(20);
