@@ -1,0 +1,99 @@
+name: Wildlands 26.4 Distant Horizons distance and travel
+
+on:
+  push:
+    branches: ['validation/wildlands-clients']
+    paths:
+      - '.github/workflows/wildlands-distance.yml'
+      - 'tools/dh-distance.py'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  playtest:
+    runs-on: ubuntu-24.04
+    name: Fabric ${{ matrix.mc }} / DH ${{ matrix.radius }} chunks
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        radius: [64, 256]
+        mc: ['26.4']
+        profile: [dh]
+        java: ['25']
+        source: ['0d37b36ca522cbe7c95e21191e4df970d460ad2f']
+        run: ['50458509759']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: checks
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/checkout@v7
+        with:
+          path: game
+          ref: ${{ matrix.source }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+          name: jars
+          path: game
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
+      - name: Check the original world with the server's Fabric versions
+        working-directory: game
+        env:
+          RADIUS: ${{ matrix.radius }}
+          PROFILE: ${{ matrix.profile }}
+          MC: ${{ matrix.mc }}
+        run: |
+          set -euo pipefail
+          grep -Fx "minecraft_version=$MC" gradle.properties
+          cp ../checks/tools/{epic-playtest.sh,playtest-central.init.gradle} tools/
+          # Both Central endpoints returned HTTP 429. Use the Cloud Storage Maven Central mirror on this test runner.
+          dest="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$dest"
+          sed 's|https://repo1.maven.org/maven2/|https://maven-central.storage-download.googleapis.com/maven2/|' tools/playtest-central.init.gradle > "$dest/rtf-playtest-central.init.gradle"
+          mkdir -p fabric/run/config
+          printf '_version = 6\n[client.advanced.graphics.quality]\nlodChunkRenderDistanceRadius = %s\n' "$RADIUS" > fabric/run/config/DistantHorizons.toml
+          python3 ../checks/tools/dh-distance.py
+          git diff --check
+          git diff -- common/src/main/java/raccoonman/reterraforged/client/RTFClientTest.java
+          # The same DH 3.4.1 build as the 19 Dec control. Keep the published JAR unchanged.
+          sed -i 's/^echo "[$]mods" > run\/epic\/requested.txt/mods=distanthorizons@6z84fgxm\necho "$mods" > run\/epic\/requested.txt/' tools/epic-playtest.sh
+          grep -Fx 'mods=distanthorizons@6z84fgxm' tools/epic-playtest.sh
+          export JDK_JAVA_OPTIONS=-Drtf.revisit=true
+          mkdir -p run/epic
+          git rev-parse HEAD | tee run/epic/game-source.txt
+          sha256sum fabric/build/libs/*-fabric-"$MC".jar | tee run/epic/server-jar.txt
+          bash tools/epic-playtest.sh
+          grep -Fi 'Distant Horizons, Version: 3.4.1' run/clienttest-fabric/client.log
+          grep -F "lodChunkRenderDistanceRadius = $RADIUS" fabric/run/config/DistantHorizons.toml
+          for name in mountains-wait north-352 north-704 mountains-return travel-1536 mountains-travel; do
+            test -s "run/clienttest-fabric/rtf-$name.png"
+          done
+          find fabric/run/saves/rtf-test -type f -iname '*.sqlite*' -printf '%P %s bytes\n' > run/epic/cache.txt
+          grep -F '[RTF revisit]' run/clienttest-fabric/client.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: distance-${{ matrix.mc }}-${{ matrix.radius }}-${{ github.run_attempt }}
+          path: |
+            game/run/epic/
+            game/run/heights-fabric.txt
+            game/run/server-fabric/console.log
+            game/run/server-fabric/reterraforged-preset.zip
+            game/run/clienttest-fabric/client.log
+            game/run/clienttest-fabric/*.png
+            game/fabric/run/config/DistantHorizons.toml
+            game/fabric/run/config/voxy.json
+          retention-days: 14
