@@ -11,6 +11,13 @@ public final class WildlandsPreset {
         return create(3);
     }
 
+    public static Preset forests() {
+        Preset p = create();
+        p.miscellaneous().forestEcosystem = true;
+        p.miscellaneous().proceduralTrees = true;
+        return p;
+    }
+
     public static Preset create(int level) {
         Preset p = Presets.makeDefault();
         p.miscellaneous().wildlands = true;

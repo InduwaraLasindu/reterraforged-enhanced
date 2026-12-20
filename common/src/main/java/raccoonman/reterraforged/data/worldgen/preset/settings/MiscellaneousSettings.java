@@ -41,14 +41,33 @@ public class MiscellaneousSettings {
 		Codec.FLOAT.optionalFieldOf("plantDensity", 1.0F).forGetter((s) -> s.plantDensity),
 		Codec.BOOL.optionalFieldOf("enhancedTreeLibrary", false).forGetter((s) -> s.enhancedTreeLibrary),
 		Codec.BOOL.optionalFieldOf("wildlands", false).forGetter((s) -> s.wildlands),
-		Codec.intRange(0, 10).optionalFieldOf("epicScale", 0).forGetter(s -> s.epicScale)
-	).apply(instance, (settings, grassDensity, treeDensity, plantDensity, enhancedTreeLibrary, wildlands, epicScale) -> {
+		Codec.intRange(0, 10).optionalFieldOf("epicScale", 0).forGetter(s -> s.epicScale),
+		Codec.BOOL.optionalFieldOf("forestEcosystem", false).forGetter(s -> s.forestEcosystem),
+		Codec.BOOL.optionalFieldOf("proceduralTrees", false).forGetter(s -> s.proceduralTrees),
+		Codec.BOOL.optionalFieldOf("forestObjects", true).forGetter(s -> s.forestObjects),
+		Codec.BOOL.optionalFieldOf("forestFloor", true).forGetter(s -> s.forestFloor),
+		Codec.BOOL.optionalFieldOf("forestEdges", true).forGetter(s -> s.forestEdges),
+		Codec.intRange(0, 100).optionalFieldOf("forestClearings", 35).forGetter(s -> s.forestClearings),
+		Codec.intRange(0, 100).optionalFieldOf("forestSpacing", 45).forGetter(s -> s.forestSpacing),
+		Codec.intRange(0, 100).optionalFieldOf("forestVariation", 80).forGetter(s -> s.forestVariation),
+		Codec.intRange(0, 100).optionalFieldOf("oldGrowthRarity", 78).forGetter(s -> s.oldGrowthRarity)
+	).apply(instance, (settings, grassDensity, treeDensity, plantDensity, enhancedTreeLibrary, wildlands, epicScale,
+			forestEcosystem, proceduralTrees, forestObjects, forestFloor, forestEdges, forestClearings, forestSpacing, forestVariation, oldGrowthRarity) -> {
 		settings.grassDensity = grassDensity;
 		settings.treeDensity = treeDensity;
 		settings.plantDensity = plantDensity;
 		settings.enhancedTreeLibrary = enhancedTreeLibrary;
 		settings.wildlands = wildlands;
 		settings.epicScale = epicScale;
+		settings.forestEcosystem = forestEcosystem;
+		settings.proceduralTrees = proceduralTrees;
+		settings.forestObjects = forestObjects;
+		settings.forestFloor = forestFloor;
+		settings.forestEdges = forestEdges;
+		settings.forestClearings = forestClearings;
+		settings.forestSpacing = forestSpacing;
+		settings.forestVariation = forestVariation;
+		settings.oldGrowthRarity = oldGrowthRarity;
 		return settings;
 	}));
 	public static final int SETTINGS_VERSION = 2;
@@ -66,6 +85,17 @@ public class MiscellaneousSettings {
 	public boolean naturalSnowDecorator;
 	public boolean customBiomeFeatures;
 	public boolean enhancedTreeLibrary;
+	// Disabled in existing worlds, including saved Wildlands presets.
+	public boolean forestEcosystem = false;
+	public boolean proceduralTrees = false;
+	public boolean forestObjects = true;
+	public boolean forestFloor = true;
+	public boolean forestEdges = true;
+	public int forestClearings = 35;
+	public int forestSpacing = 45;
+	public int forestVariation = 80;
+	public int oldGrowthRarity = 78;
+
 	public boolean wildlands;
 	// Absent in pre-scale Wildlands saves. Never infer this from world height.
 	public int epicScale;
@@ -145,6 +175,15 @@ public class MiscellaneousSettings {
 		copy.enhancedTreeLibrary = this.enhancedTreeLibrary;
 		copy.wildlands = this.wildlands;
 		copy.epicScale = this.epicScale;
+		copy.forestEcosystem = this.forestEcosystem;
+		copy.proceduralTrees = this.proceduralTrees;
+		copy.forestObjects = this.forestObjects;
+		copy.forestFloor = this.forestFloor;
+		copy.forestEdges = this.forestEdges;
+		copy.forestClearings = this.forestClearings;
+		copy.forestSpacing = this.forestSpacing;
+		copy.forestVariation = this.forestVariation;
+		copy.oldGrowthRarity = this.oldGrowthRarity;
 		return copy;
 	}
 

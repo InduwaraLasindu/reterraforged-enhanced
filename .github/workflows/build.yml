@@ -204,6 +204,11 @@ jobs:
             cp "run/fingerprint-$LOADER.txt" "run/trees-$mode-on.txt"
             python3 tools/checkenhancedtrees.py "run/trees-$mode-off.txt" "run/trees-$mode-on.txt"
           done
+          PRESET='set:miscellaneous().customBiomeFeatures=true;miscellaneous().enhancedTreeLibrary=true;miscellaneous().forestEcosystem=true;miscellaneous().proceduralTrees=true' bash tools/servertest.sh "$LOADER"
+          grep -F '[RTF forest] planted' "run/server-$LOADER/console.log"
+          cp "run/fingerprint-$LOADER.txt" "run/trees-ecosystem.txt"
+          python3 tools/checkenhancedtrees.py run/trees-true-on.txt run/trees-ecosystem.txt
+          python3 tools/checkwoodland.py
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
