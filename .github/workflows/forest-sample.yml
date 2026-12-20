@@ -1,0 +1,58 @@
+name: Compare forest density
+on:
+  push:
+    branches: [validation/forest-transects]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  forests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {mc: '26.4', preset: wildlands, sha: f0381973486d25347b32e44531d1f3b9435c70bb, build: 50643106679, java: '25'}
+          - {mc: '26.4', preset: wildlands-forests, sha: f0381973486d25347b32e44531d1f3b9435c70bb, build: 50643106679, java: '25'}
+          - {mc: '1.21.1', preset: wildlands-forests, sha: d39010d6b64f635e83bef1cd1fc0b57a43a40455, build: 50643068542, java: '21'}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.sha }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          run-id: ${{ matrix.build }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Sample forest, taiga, birch, jungle and cherry trees
+        env:
+          PRESET: ${{ matrix.preset }}
+          VEGETATION_CHUNKS: '10'
+          VEGETATION: minecraft:forest minecraft:taiga minecraft:birch_forest minecraft:jungle minecraft:cherry_grove
+          SEED: '20261013'
+          SKIP_SELFTEST: '1'
+          SKIP_STRUCTURES: '1'
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh fabric
+          grep -F '[RTF vegetation]' run/server-fabric/console.log
+          test -s run/vegetation-fabric.txt
+          if grep -F '[RTF vegetation] done FAIL' run/server-fabric/console.log; then exit 1; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trees-${{ matrix.mc }}-${{ matrix.preset }}
+          path: |
+            run/vegetation-fabric/
+            run/vegetation-fabric.txt
+            run/server-fabric/console.log
+            run/heights-fabric.txt
+          retention-days: 14
