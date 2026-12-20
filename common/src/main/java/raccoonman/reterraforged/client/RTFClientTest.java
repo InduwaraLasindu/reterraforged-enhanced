@@ -50,6 +50,7 @@ public final class RTFClientTest {
 	private static final String WORLD = System.getProperty("rtf.clienttest");
 	// tools/showcase.sh (pictures for the README, with shaders): evening sun and lower cameras
 	private static final boolean SHOWCASE = Boolean.getBoolean("rtf.showcase");
+	private static final boolean TREE_GALLERY = Boolean.getBoolean("rtf.treeGallery");
 	// a button press as if made with the keyboard (Enter)
 	private static final KeyEvent PRESS = new KeyEvent(InputConstants.KEY_RETURN, 0, 0, false);
 	// tools/clienttest.sh with BIOMES="biomesoplenty:lavender_field,...": one more screenshot in each of these biomes
@@ -91,7 +92,11 @@ public final class RTFClientTest {
 		switch (step) {
 			case 0 -> {
 				if (mc.gui.screen() instanceof TitleScreen title) {
-					mc.options.renderDistance().set(16);
+					mc.options.renderDistance().set(TREE_GALLERY ? 13 : 16);
+					if (TREE_GALLERY) {
+						step = 4;
+						return;
+					}
 					CreateWorldScreen.openFresh(mc, () -> mc.gui.setScreen(title));
 					next(60);
 				} else if (mc.gui.screen() != null && mc.gui.screen().getClass().getSimpleName().equals("LoadingErrorScreen")) {
@@ -143,13 +148,13 @@ public final class RTFClientTest {
 				if (!search.isDone()) return;
 				spots = search.join();
 				command(mc, "gamemode spectator");
-				command(mc, SHOWCASE ? "time set 10500" : "time set 6000");
+				command(mc, TREE_GALLERY ? "time set 2200" : SHOWCASE ? "time set 10500" : "time set 6000");
 				command(mc, "weather clear");
 				// the time stops: doDaylightCycle up to 1.21.10, advance_time since 1.21.11 (the other one just fails)
 				command(mc, "gamerule doDaylightCycle false");
 				command(mc, "gamerule advance_time false");
 				if (!mc.gui.hud.isHidden()) mc.gui.hud.toggle();
-				mc.options.cloudStatus().set(CloudStatus.OFF);
+				if (!TREE_GALLERY) mc.options.cloudStatus().set(CloudStatus.OFF);
 				next(20);
 			}
 			default -> {
@@ -183,8 +188,12 @@ public final class RTFClientTest {
 		int depth = Math.clamp(mc.options.getEffectiveRenderDistance() - 2, 1, 12);
 		int width = Math.min(4, depth / 2);
 		int missing = 0;
-		for (int z = cz - depth; z <= cz; z++) {
-			for (int x = cx - width; x <= cx + width; x++) {
+		int forwardX = TREE_GALLERY ? Math.round(-Mth.sin(spot[3] * Mth.DEG_TO_RAD)) : 0;
+		int forwardZ = TREE_GALLERY ? Math.round(Mth.cos(spot[3] * Mth.DEG_TO_RAD)) : -1;
+		for (int forward = 0; forward <= depth; forward++) {
+			for (int side = -width; side <= width; side++) {
+				int x = cx + forwardX * forward + forwardZ * side;
+				int z = cz + forwardZ * forward - forwardX * side;
 				// ClientLevel.hasChunk always returns true in 26.4. Disable the empty chunk fallback.
 				if (mc.level == null || mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) == null) {
 					missing++;
@@ -193,11 +202,11 @@ public final class RTFClientTest {
 		}
 		boolean settled = mc.levelRenderer.hasRenderedAllSections();
 		settledProbes = missing == 0 && settled ? settledProbes + 1 : 0;
-		if (settledProbes >= 3) {
+		if (settledProbes >= (TREE_GALLERY ? 11 : 3)) {
 			RTFCommon.LOGGER.info("[RTF clienttest] {} ready after {} terrain probes", name, captureProbes + 1);
 			return true;
 		}
-		if (++captureProbes >= (Boolean.getBoolean("rtf.epicPreview") ? 180 : 60)) {
+		if (++captureProbes >= 110) {
 			// Keep a diagnostic image, but do not certify a partial view.
 			RTFCommon.LOGGER.error("[RTF clienttest] FAIL {} did not settle ({} missing chunks, render queue empty: {})", name, missing, settled);
 			return true;
@@ -247,7 +256,6 @@ public final class RTFClientTest {
 	private static <T extends AbstractWidget> boolean selectFirstPreset(WidgetList<T> list) {
 		for (WidgetList.Entry<T> entry : list.children()) {
 			if (entry.getWidget() instanceof PresetEntry preset) {
-				if (Boolean.getBoolean("rtf.epicPreview") && !preset.getPreset().miscellaneous().epic()) continue;
 				list.setSelected(entry);
 				preset.onPress(PRESS);
 				return true;
@@ -281,6 +289,7 @@ public final class RTFClientTest {
 		var gen = level.getChunkSource().getGenerator();
 		var rs = level.getChunkSource().randomState();
 		BlockPos spawn = level.getRespawnData().pos();
+		if (TREE_GALLERY) return treeGallerySpots(level, spawn);
 
 		int bestX = spawn.getX(), bestZ = spawn.getZ(), bestY = Integer.MIN_VALUE;
 		for (int x = -1536; x <= 1536; x += 64) {
@@ -299,15 +308,6 @@ public final class RTFClientTest {
 		float[] river = biomeSpot(level, spawn, Biomes.RIVER);
 		int sy = gen.getFirstFreeHeight(spawn.getX(), spawn.getZ(), Heightmap.Types.WORLD_SURFACE_WG, level, rs);
 		float[] overview = { spawn.getX(), Math.min(sy + (SHOWCASE ? 40 : 80), level.getMaxY() - 9), spawn.getZ() + 160, 180, SHOWCASE ? 12 : 30 };
-		// The camera is south of spawn and may be inside a neighbouring mountain.
-		// Clear the ridge along the line of sight, not only the target column.
-		if (Boolean.getBoolean("rtf.epicPreview")) {
-			for (int dz = 0; dz <= 160; dz += 8) {
-				int ridge = gen.getFirstFreeHeight(spawn.getX(), spawn.getZ() + dz, Heightmap.Types.WORLD_SURFACE_WG, level, rs);
-				overview[1] = Math.max(overview[1], ridge + 58);
-			}
-			overview[4] = (float) Math.toDegrees(Math.atan2(overview[1] - sy, 160));
-		}
 		// the nearest village, from above: its houses on the terrain and its streets
 		float[] village = overview;
 		BlockPos villagePos = level.findNearestMapStructure(StructureTags.VILLAGE, spawn, 100, false);
@@ -339,6 +339,58 @@ public final class RTFClientTest {
 		}
 		names = named.toArray(String[]::new);
 		return list.toArray(float[][]::new);
+	}
+
+    private static float[][] treeGallerySpots(ServerLevel level, BlockPos spawn) {
+        var source = level.getChunkSource();
+        var state = (raccoonman.reterraforged.world.worldgen.RTFRandomState) (Object) source.randomState();
+        if (!state.preset().miscellaneous().forestEcosystem) throw new IllegalStateException("Wrong forest preset");
+        List<float[]> shots = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        List<ResourceKey<Biome>> targets = List.of(Biomes.FOREST, Biomes.TAIGA, Biomes.RIVER, Biomes.BEACH,
+            Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.BIRCH_FOREST, Biomes.JUNGLE, Biomes.CHERRY_GROVE, Biomes.MEADOW,
+            Biomes.WINDSWEPT_FOREST, Biomes.FLOWER_FOREST, Biomes.DARK_FOREST, Biomes.PLAINS, Biomes.SAVANNA, Biomes.GROVE);
+        for (ResourceKey<Biome> biome : targets) {
+            if (shots.size() == 20) break;
+            Pair<BlockPos, Holder<Biome>> found = level.findClosestBiome3d(b -> b.is(biome),
+                spawn.atY(level.getSeaLevel() + 8), 7400, 40, 4096);
+            if (found == null) continue;
+            int x = found.getFirst().getX(), z = found.getFirst().getZ();
+            String name = biome.identifier().getPath().replace('_', '-');
+            level.getChunk(x >> 4, z >> 4);
+            int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            int y = source.getGenerator().getFirstFreeHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG,
+                level, source.randomState());
+            int mid = Math.max(y + 4, top - 4);
+            addTreeShot(level, shots, labels, name, x, mid, z, 0, 79, 44);
+            addTreeShot(level, shots, labels, name + "-detail", x, mid, z, -24, 0, 4);
+        }
+        while (shots.size() < 20) {
+            int i = shots.size(), x = spawn.getX() + i * 42, z = spawn.getZ() - i * 24;
+            level.getChunk(x >> 4, z >> 4);
+            int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            addTreeShot(level, shots, labels, "woodland", x, top, z, 0, 56, 24);
+        }
+        names = labels.toArray(String[]::new);
+        return shots.toArray(float[][]::new);
+    }
+
+	private static void addTreeShot(ServerLevel level, List<float[]> shots, List<String> labels, String name,
+			int x, int targetY, int z, int dx, int dz, int rise) {
+		int cameraX = x + dx;
+		int cameraZ = z + dz;
+		// A biome lookup does not load its chunks. Load the camera column before
+		// reading its real surface, so a distant shot never uses the void height.
+		level.getChunk(cameraX >> 4, cameraZ >> 4);
+		int surface = level.getHeight(Heightmap.Types.WORLD_SURFACE, cameraX, cameraZ);
+		if (surface <= level.getMinY()) throw new IllegalStateException("No camera surface at " + cameraX + ", " + cameraZ);
+		float cameraY = Math.min(level.getMaxY() - 8, Math.max(targetY + rise, surface + 2));
+		float yaw = (float) Math.toDegrees(Math.atan2(dx, -dz));
+		float pitch = (float) Math.toDegrees(Math.atan2(cameraY - targetY, Math.hypot(dx, dz)));
+		shots.add(new float[] { cameraX + 0.5F, cameraY, cameraZ + 0.5F, yaw, pitch });
+		labels.add(String.format(java.util.Locale.ROOT, "%02d-%s", shots.size(), name));
+		RTFCommon.LOGGER.info("[RTF clienttest] tree gallery {} at {} {} {} looking to {} {} {}", name,
+			cameraX, cameraY, cameraZ, x, targetY, z);
 	}
 
 	// the README pictures: the landscapes of the world, each where it is nearest to the spawn
@@ -414,6 +466,6 @@ public final class RTFClientTest {
 	// a camera south of the target, raised so it looks down at it at the given angle
 	private static float[] lookAt(int x, int y, int z, int distance, float pitch) {
 		float height = distance * Mth.sin(pitch * Mth.DEG_TO_RAD) / Mth.cos(pitch * Mth.DEG_TO_RAD);
-		return new float[] { x + 0.5F, y + height, z + distance, 180, pitch };
+		return new float[] { x + 0.5F, Math.min(y + height, 310), z + distance, 180, pitch };
 	}
 }
