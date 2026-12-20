@@ -395,6 +395,7 @@ final class TreeGeometry {
             var accents = detail ? new TreeDetails(forest, site.seed(), log, slim, false) : null;
             if (chosen.place(forest.level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage, accents)) {
                 forest.remaining -= chosen.voxels.length;
+                ForestDecoration.planted(wood, origin);
                 return true;
             }
         }

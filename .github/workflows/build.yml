@@ -3,7 +3,7 @@ name: Build
 
 on:
   push:
-    paths-ignore: ['**.md', 'docs/**', 'licenses/**']
+    paths-ignore: ['**.md', 'docs/**', 'licenses/**', '.github/workflows/publish-forest.yml']
   pull_request:
   workflow_dispatch:
 
@@ -188,6 +188,7 @@ jobs:
             python3 tools/checkenhancedtrees.py "run/trees-$mode-off.txt" "run/trees-$mode-on.txt"
           done
           PRESET='set:miscellaneous().customBiomeFeatures=true;miscellaneous().enhancedTreeLibrary=true;miscellaneous().forestEcosystem=true;miscellaneous().proceduralTrees=true' bash tools/servertest.sh "$LOADER"
+          grep -F '[RTF forest] planted' "run/server-$LOADER/console.log"
           cp "run/fingerprint-$LOADER.txt" "run/trees-ecosystem.txt"
           python3 tools/checkenhancedtrees.py run/trees-true-on.txt run/trees-ecosystem.txt
           python3 tools/checkwoodland.py
@@ -214,6 +215,56 @@ jobs:
             run/server-*/console.log
             run/clienttest-fabric/*.png
             run/clienttest-fabric/client.log
+
+  forest-mods:
+    name: Forests with ${{ matrix.profile }}
+    if: startsWith(github.ref, 'refs/heads/enhanced/forest-ecosystem-') || github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: TerraBlender
+            mods: "biomes-o-plenty@Gk4Mf9ak terrablender@H1lq3W61"
+          - profile: Lithostitched
+            mods: "lithostitched@aoNPsgHK"
+          - profile: C2ME
+            mods: "c2me-fabric@2OBXCS1e"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.build.outputs.java }}
+      - name: Generate the Wildlands Forests preset with an optional provider
+        env:
+          PRESET: wildlands-forests
+          SEED: '20261013'
+          SKIP_SELFTEST: '1'
+          SKIP_STRUCTURES: '1'
+          MODS: ${{ matrix.mods }}
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh fabric
+          grep -F '[RTF forest] planted' run/server-fabric/console.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: forest-provider-${{ matrix.profile }}
+          path: |
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/server-fabric/mods/.extramods
+            run/heights-fabric.txt
+          include-hidden-files: true
+          retention-days: 14
 
   server-test:
     needs: build

@@ -1,6 +1,7 @@
 package raccoonman.reterraforged.world.worldgen.feature.template;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -8,9 +9,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biomes;
@@ -19,6 +23,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
+import raccoonman.reterraforged.RTFCommon;
+import raccoonman.reterraforged.platform.ModLoaderUtil;
+import raccoonman.reterraforged.world.worldgen.terrablender.TBCompat;
 import raccoonman.reterraforged.data.worldgen.preset.settings.MiscellaneousSettings;
 import raccoonman.reterraforged.world.worldgen.GeneratorContext;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
@@ -32,6 +39,13 @@ import raccoonman.reterraforged.world.worldgen.wildlands.Relief;
 
 /** Minecraft adapter for one invocation of applyBiomeDecoration. Never shared across workers. */
 public final class ForestDecoration {
+    private static final TagKey<Biome> EXCLUDED = TagKey.create(Registries.BIOME,
+        Identifier.parse("reterraforged:exclude_forest_planner"));
+    private static final boolean TERRA_BLENDER = TBCompat.isEnabled();
+    private static final boolean LITHOSTITCHED = ModLoaderUtil.isLoaded("lithostitched");
+    private static final boolean TRACE = Boolean.getBoolean("rtf.selftest");
+    private static final AtomicBoolean PLANTED = new AtomicBoolean();
+    private static final AtomicBoolean MODDED = new AtomicBoolean();
     private static final ThreadLocal<ForestDecoration> CURRENT = new ThreadLocal<>();
     private static final Direction[] SIDES = {Direction.WEST, Direction.EAST, Direction.NORTH, Direction.SOUTH};
     final WorldGenRegion level;
@@ -161,6 +175,15 @@ public final class ForestDecoration {
         return mountain ? Math.min(stage, 2) : stage;
     }
 
+    static void planted(String wood, BlockPos pos) {
+        if (!TRACE) return;
+        var counter = wood.startsWith("minecraft:") ? PLANTED : MODDED;
+        if (counter.compareAndSet(false, true)) {
+            RTFCommon.LOGGER.info("[RTF forest] planted {} at {} (TerraBlender={}, Lithostitched={})",
+                wood, pos, TERRA_BLENDER, LITHOSTITCHED);
+        }
+    }
+
     private record Species(Block wood, Block leaves) {}
 
     private Species guest(Site site, BlockPos pos, Block log) {
@@ -190,6 +213,7 @@ public final class ForestDecoration {
         int best = -1, distance = 26, band = -1;
         BlockPos anchor = null;
         var biome = level.getBiome(origin);
+        if (biome.is(EXCLUDED)) return Placement.ORIGINAL;
         Block ground = level.getBlockState(origin.below()).getBlock();
         for (int i = 0; i < sites.size(); i++) {
             if ((claimed & (1 << i)) != 0) continue;
@@ -220,7 +244,23 @@ public final class ForestDecoration {
             soil, logs, foliage) ? Placement.REPLACED : Placement.CLEARING;
     }
 
-    /** A source tree gets first refusal. Only known vanilla habitats get extra trees in unclaimed slots. */
+    private void supplement(String id, Site site, BlockPos pos, BiConsumer<BlockPos, BlockState> write) {
+        var palette = ForestBiomes.resolve(id, level.getSeed(), site.x(), site.z(), TERRA_BLENDER, LITHOSTITCHED);
+        if (palette == null) return;
+        int stage = stage(site, pos, palette.abundance());
+        if (stage < 0) return;
+        var log = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(palette.log()));
+        var leaves = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(palette.leaves()));
+        if (log.isEmpty() || leaves.isEmpty()) return;
+        var trunk = log.get().defaultBlockState();
+        var crown = leaves.get().defaultBlockState();
+        var family = TreeGeometry.family(trunk, crown);
+        if (family == null) return;
+        // Keep the provider's existing soil. The same preflight and structure checks apply.
+        TreeGeometry.placePlanned(this, site, stage, family, pos, trunk, crown, true, below -> {}, write, write);
+    }
+
+    /** A source tree gets first refusal. Only known habitats get extra trees in unclaimed slots. */
     void finish() {
         BiConsumer<BlockPos, BlockState> write = (p, block) -> level.setBlock(p, block, 2);
         for (int i = 0; i < sites.size() && remaining > 0; i++) {
@@ -229,6 +269,14 @@ public final class ForestDecoration {
             var pos = surface(site);
             if (level.isOutsideBuildHeight(pos) || !level.getBlockState(pos).getFluidState().isEmpty()) continue;
             var biome = level.getBiome(pos);
+            if (biome.is(EXCLUDED)) continue;
+            if (TERRA_BLENDER || LITHOSTITCHED) {
+                var key = biome.unwrapKey().orElse(null);
+                if (key != null && !key.identifier().getNamespace().equals("minecraft")) {
+                    supplement(key.identifier().toString(), site, pos, write);
+                    continue;
+                }
+            }
             if (biome.is(Biomes.BEACH) && level.getBlockState(pos.below()).is(Blocks.SAND)) {
                 var cell = cells.getCell(site.x() & 15, site.z() & 15);
                 int distance = waterDistance(site, pos);

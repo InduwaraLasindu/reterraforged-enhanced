@@ -22,6 +22,27 @@ class TreePlacementEngineTest {
         return e.plan(i % 24 - 12, i / 24 - 12);
     }
 
+    @Test void optionalBiomesRequireAProviderAndKnownPalette() throws Exception {
+        String maple = "biomesoplenty:maple_woods";
+        assertNull(ForestBiomes.resolve(maple, 23, 0, 0, false, false));
+        assertNull(ForestBiomes.resolve("another:maple_woods", 23, 0, 0, true, true));
+        assertNull(ForestBiomes.resolve("biomesoplenty:fir_clearing", 23, 0, 0, true, true));
+        var pine = ForestBiomes.resolve("regions_unexplored:pine_taiga", 23, 0, 0, false, true);
+        assertEquals("regions_unexplored:pine_log", pine.log());
+        var sparse = ForestBiomes.resolve("regions_unexplored:sparse_redwoods", 23, 0, 0, false, true);
+        assertTrue(sparse.abundance() < ForestBiomes.resolve("regions_unexplored:redwoods", 23, 0, 0, false, true).abundance());
+        var shades = new java.util.HashSet<String>();
+        try (var data = getClass().getResourceAsStream("/reterraforged/enhanced_trees/palettes.tsv")) {
+            var table = new String(data.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            for (int x = -256; x < 256; x++) {
+                var pair = ForestBiomes.resolve(maple, 23, x, 0, true, false);
+                assertTrue(table.contains(pair.log() + "\t" + pair.leaves() + "\t"));
+                shades.add(pair.leaves());
+            }
+        }
+        assertEquals(3, shades.size());
+    }
+
     @Test void orderAndThreadsDoNotAffectOwnershipOrExclusion() {
         for (int spacing : new int[] {0, 45, 100}) {
             var e = engine(-20261013L, spacing, 35, 50);
