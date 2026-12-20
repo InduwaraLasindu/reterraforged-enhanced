@@ -84,6 +84,13 @@ final class TreeGeometry {
     boolean place(WorldGenRegion level, BlockPos origin, Mirror mirror, Rotation rotation, BlockState log, BlockState leaves,
             boolean nativeTree, Consumer<BlockPos> finishSoil, BiConsumer<BlockPos, BlockState> logSetter,
             BiConsumer<BlockPos, BlockState> leafSetter) {
+        return place(level, origin, mirror, rotation, log, leaves, nativeTree, finishSoil, logSetter, leafSetter, null);
+    }
+
+    private boolean place(WorldGenRegion level, BlockPos origin, Mirror mirror, Rotation rotation, BlockState log,
+            BlockState leaves, boolean nativeTree, Consumer<BlockPos> finishSoil, BiConsumer<BlockPos, BlockState> logSetter,
+            BiConsumer<BlockPos, BlockState> leafSetter, TreeDetails details) {
+        boolean beach = details != null && details.beach();
         int reach = this.radius + 2;
         ChunkPos center = level.getCenter();
         if (((origin.getX() - reach) >> 4) < center.x - 1 || ((origin.getX() + reach) >> 4) > center.x + 1
@@ -102,13 +109,13 @@ final class TreeGeometry {
         BlockState[] bark = new BlockState[3];
         addWood(bark, 0, allSided(log, palette.wood()), mirror, rotation);
         BlockPos[] positions = new BlockPos[this.voxels.length];
-        for (int depth = 0; depth <= ROOT_DEPTH; depth++) {
+        for (int depth = 0; depth <= (beach ? 0 : ROOT_DEPTH); depth++) {
             BlockPos anchor = origin.below(depth);
             if (level.isOutsideBuildHeight(anchor.below()) || !level.ensureCanWrite(anchor.below())
                     || !level.ensureCanWrite(anchor.above(this.height))) {
                 continue;
             }
-            if (this.preflight(level, anchor, depth, mirror, rotation, states, positions, nativeTree)) {
+            if (this.preflight(level, anchor, depth, mirror, rotation, states, positions, nativeTree, beach)) {
                 for (int index = 0; index < this.voxels.length; index++) {
                     int voxel = this.voxels[index];
                     int code = state(voxel);
@@ -117,7 +124,9 @@ final class TreeGeometry {
                         if (y(voxel) == 0) {
                             finishSoil.accept(target.below());
                         }
-                        logSetter.accept(target, this.exposedEnds.get(index) ? bark[code % 3] : states[code]);
+                        BlockState wood = this.exposedEnds.get(index) ? bark[code % 3] : states[code];
+                        if (details != null && depth == 0 && y(voxel) < details.slim()) wood = details.stem(wood);
+                        logSetter.accept(target, wood);
                     } else if (isLeaf(code)) {
                         leafSetter.accept(target, states[code]);
                     }
@@ -128,6 +137,7 @@ final class TreeGeometry {
                         level.setBlock(positions[index], states[code], 2);
                     }
                 }
+                if (details != null) details.finish(positions, anchor, height);
                 return true;
             }
         }
@@ -135,7 +145,7 @@ final class TreeGeometry {
     }
 
     private boolean preflight(WorldGenRegion level, BlockPos anchor, int depth, Mirror mirror, Rotation rotation,
-            BlockState[] states, BlockPos[] positions, boolean nativeTree) {
+            BlockState[] states, BlockPos[] positions, boolean nativeTree, boolean beach) {
         BlockPos.MutableBlockPos relative = new BlockPos.MutableBlockPos();
         for (int index = 0; index < this.voxels.length; index++) {
             int voxel = this.voxels[index];
@@ -149,7 +159,8 @@ final class TreeGeometry {
             // Only authored wood that descends below the original placement surface can enter natural ground.
             boolean embeddedRoot = isWood(code) && layer < depth && supportsRoot(level, target);
             if (states[code] == null || !current.getFluidState().isEmpty() || (!replaceable && !embeddedRoot)
-                    || (layer == 0 && isWood(code) && !supportsRoot(level, target.below()))) {
+                    || (layer == 0 && isWood(code) && !supportsRoot(level, target.below())
+                        && !(beach && level.getBlockState(target.below()).is(Blocks.SAND)))) {
                 return false;
             }
             positions[index] = target;
@@ -320,16 +331,20 @@ final class TreeGeometry {
         return best;
     }
 
-    private record FormKey(String wood, Family family, int index) {
+    private record FormKey(String wood, Family family, int index, boolean inherited) {
     }
 
     // Only the finite catalogue of supported log IDs can reach this cache.
     private static final Map<FormKey, TreeGeometry> FORMS = new ConcurrentHashMap<>();
 
     private static TreeGeometry form(String wood, Family family, int stage, RandomSource random) {
+        return form(wood, family, stage, random, false);
+    }
+
+    private static TreeGeometry form(String wood, Family family, int stage, RandomSource random, boolean inherited) {
         int index = stage * TreeForms.PER_STAGE + random.nextInt(TreeForms.PER_STAGE);
-        return FORMS.computeIfAbsent(new FormKey(wood, family, index), key -> {
-            int[] voxels = TreeForms.generate(key.wood(), key.family(), key.index());
+        return FORMS.computeIfAbsent(new FormKey(wood, family, index, inherited), key -> {
+            int[] voxels = TreeForms.generate(key.wood(), key.family(), key.index(), key.inherited());
             int height = 0;
             int radius = 0;
             for (int voxel : voxels) {
@@ -338,6 +353,94 @@ final class TreeGeometry {
             }
             return new TreeGeometry(voxels, height, radius, exposedEnds(voxels, radius));
         });
+    }
+
+    private static final int[] TARGET_HEIGHT = {3, 6, 10, 15, 21, 31};
+    private static final int[] MAX_STAGE_HEIGHT = {4, 8, 13, 18, 26, 41};
+
+    /** Select an intact shape inside the reservation. No resizing or clipping to fit a site. */
+    static boolean placePlanned(ForestDecoration forest, TreePlacementEngine.Site site, int stage,
+            Family family, BlockPos origin, BlockState log, BlockState leaves, boolean nativeTree,
+            Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs, BiConsumer<BlockPos, BlockState> foliage) {
+        if (!supports(log, leaves)) return false;
+        String wood = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
+        boolean maple = maple(log);
+        var habit = TreeForms.Habit.of(wood, family);
+        boolean specialist = habit != TreeForms.Habit.NORMAL && habit != TreeForms.Habit.FRONDS;
+        RandomSource random = RandomSource.create(site.seed() ^ ((long) wood.hashCode() << 32) ^ family.name().hashCode());
+        Mirror facing = Mirror.values()[random.nextInt(Mirror.values().length)];
+        Rotation turning = Rotation.values()[random.nextInt(Rotation.values().length)];
+        // A single smaller retry also serves an imported family with no exact height match.
+        for (int attempt = 0; attempt < 2; attempt++) {
+            int band = attempt == 0 ? stage : Math.max(0, stage - 1);
+            int maxRadius = TreePlacementEngine.crownLimit(band);
+            TreeGeometry chosen = null;
+            boolean generated = false;
+            if (forest.settings.proceduralTrees && (specialist || random.nextInt(100) < (maple ? 20 : 55))) {
+                TreeGeometry shape = form(wood, family, band, random, true);
+                if (shape.radius <= maxRadius) { chosen = shape; generated = true; }
+            }
+            if (chosen == null && (!specialist || habit == TreeForms.Habit.FLOWERING || habit == TreeForms.Habit.BOTTLE
+                    || habit == TreeForms.Habit.SPIRE || habit == TreeForms.Habit.COLUMN)) {
+                var options = family.candidates(TARGET_HEIGHT[band], maple);
+                for (int i = 0; i < 5 && !options.isEmpty(); i++) {
+                    TreeGeometry shape = options.get(random.nextInt(options.size()));
+                    if (shape.radius <= maxRadius && shape.height + 1 <= MAX_STAGE_HEIGHT[band]
+                            && (chosen == null || shape.crownCover > chosen.crownCover)) chosen = shape;
+                }
+            }
+            if (chosen == null || chosen.voxels.length + 2 > forest.remaining || !forest.safeArea(origin, chosen.radius)) continue;
+            boolean detail = forest.settings.forestObjects && habit != TreeForms.Habit.CANES && habit != TreeForms.Habit.FRONDS;
+            int slim = generated && detail && band > 0 && band <= 2 && random.nextInt(3) == 0 ? chosen.slimBase() : 0;
+            var accents = detail ? new TreeDetails(forest, site.seed(), log, slim, false) : null;
+            if (chosen.place(forest.level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage, accents)) {
+                forest.remaining -= chosen.voxels.length;
+                ForestDecoration.planted(wood, origin);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The two lowest sections of some young procedural trees can be thin posts. Require one
+    // continuous central stem with no low foliage, roots or forks and a full log immediately above.
+    private int slimBase() {
+        int layers = 3;
+        for (int v : voxels) {
+            if (y(v) < layers && (!isWood(state(v)) || x(v) != 0 || z(v) != 0)) layers = y(v);
+            if (layers < 2) return 0;
+        }
+        return layers - 1;
+    }
+
+    static void plantPalm(ForestDecoration forest, TreePlacementEngine.Site site, BlockPos pos,
+            BiConsumer<BlockPos, BlockState> write) {
+        if (site.stage() < 2) return;
+        var log = Blocks.JUNGLE_LOG.defaultBlockState();
+        var leaves = Blocks.JUNGLE_LEAVES.defaultBlockState();
+        var coconut = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("natures_spirit:coconut_log"));
+        var fronds = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("natures_spirit:coconut_leaves"));
+        if (coconut.isPresent() && fronds.isPresent()
+                && supports(coconut.get().defaultBlockState(), fronds.get().defaultBlockState())) {
+            log = coconut.get().defaultBlockState();
+            leaves = fronds.get().defaultBlockState();
+        }
+        if (!supports(log, leaves)) return;
+        RandomSource rng = RandomSource.create(site.seed());
+        int stage = Math.min(3, site.stage());
+        TreeGeometry shape;
+        if (forest.settings.proceduralTrees) {
+            shape = form(BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString(), Family.PALM, stage, rng, true);
+        } else {
+            var shapes = Family.PALM.candidates(TARGET_HEIGHT[stage], false);
+            if (shapes.isEmpty()) return;
+            shape = shapes.get(rng.nextInt(shapes.size()));
+        }
+        if (shape.radius > TreePlacementEngine.crownLimit(stage) || shape.voxels.length + 2 > forest.remaining
+                || !forest.safeArea(pos, shape.radius)) return;
+        var details = new TreeDetails(forest, site.seed(), log, 0, true);
+        if (shape.place(forest.level, pos, Mirror.NONE, Rotation.values()[rng.nextInt(4)], log, leaves, true,
+                below -> {}, write, write, details)) forest.remaining -= shape.voxels.length;
     }
 
     static boolean canShedWood(BlockState block) {

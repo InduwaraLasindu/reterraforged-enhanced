@@ -31,6 +31,15 @@ public class MiscellaneousPage extends PresetEditorPage {
 	private Slider snowLineDepthRange;
 	private CycleButton<Boolean> customBiomeFeatures;
 	private CycleButton<Boolean> enhancedTreeLibrary;
+	private CycleButton<Boolean> forestEcosystem;
+	private CycleButton<Boolean> proceduralTrees;
+	private CycleButton<Boolean> forestObjects;
+	private CycleButton<Boolean> forestFloor;
+	private CycleButton<Boolean> forestEdges;
+	private Slider forestClearings;
+	private Slider forestSpacing;
+	private Slider forestVariation;
+	private Slider oldGrowthRarity;
 	private Slider grassDensity;
 	private Slider treeDensity;
 	private Slider plantDensity;
@@ -126,6 +135,37 @@ public class MiscellaneousPage extends PresetEditorPage {
 		this.enhancedTreeLibrary = PresetWidgets.createToggle(miscellaneous.enhancedTreeLibrary, RTFTranslationKeys.GUI_BUTTON_ENHANCED_TREE_LIBRARY, (button, value) -> {
 			miscellaneous.enhancedTreeLibrary = value;
 		});
+		this.forestEcosystem = PresetWidgets.createToggle(miscellaneous.forestEcosystem, RTFTranslationKeys.GUI_BUTTON_FOREST_ECOSYSTEM, (button, value) -> {
+			miscellaneous.forestEcosystem = value;
+		});
+		this.proceduralTrees = PresetWidgets.createToggle(miscellaneous.proceduralTrees, RTFTranslationKeys.GUI_BUTTON_PROCEDURAL_TREES, (button, value) -> {
+			miscellaneous.proceduralTrees = value;
+		});
+		this.forestObjects = PresetWidgets.createToggle(miscellaneous.forestObjects, RTFTranslationKeys.GUI_BUTTON_FOREST_OBJECTS, (button, value) -> {
+			miscellaneous.forestObjects = value;
+		});
+		this.forestFloor = PresetWidgets.createToggle(miscellaneous.forestFloor, RTFTranslationKeys.GUI_BUTTON_FOREST_FLOOR, (button, value) -> {
+			miscellaneous.forestFloor = value;
+		});
+		this.forestEdges = PresetWidgets.createToggle(miscellaneous.forestEdges, RTFTranslationKeys.GUI_BUTTON_FOREST_EDGES, (button, value) -> {
+			miscellaneous.forestEdges = value;
+		});
+		this.forestClearings = PresetWidgets.createIntSlider(miscellaneous.forestClearings, 0, 100, RTFTranslationKeys.GUI_SLIDER_FOREST_CLEARINGS, (slider, value) -> {
+			miscellaneous.forestClearings = (int) slider.scaleValue(value);
+			return value;
+		});
+		this.forestSpacing = PresetWidgets.createIntSlider(miscellaneous.forestSpacing, 0, 100, RTFTranslationKeys.GUI_SLIDER_FOREST_SPACING, (slider, value) -> {
+			miscellaneous.forestSpacing = (int) slider.scaleValue(value);
+			return value;
+		});
+		this.forestVariation = PresetWidgets.createIntSlider(miscellaneous.forestVariation, 0, 100, RTFTranslationKeys.GUI_SLIDER_FOREST_VARIATION, (slider, value) -> {
+			miscellaneous.forestVariation = (int) slider.scaleValue(value);
+			return value;
+		});
+		this.oldGrowthRarity = PresetWidgets.createIntSlider(miscellaneous.oldGrowthRarity, 0, 100, RTFTranslationKeys.GUI_SLIDER_OLD_GROWTH_RARITY, (slider, value) -> {
+			miscellaneous.oldGrowthRarity = (int) slider.scaleValue(value);
+			return value;
+		});
 		this.grassDensity = PresetWidgets.createFloatSlider(miscellaneous.grassDensity, 0.0F, MiscellaneousSettings.MAX_GRASS_DENSITY, RTFTranslationKeys.GUI_SLIDER_GRASS_DENSITY, (slider, value) -> {
 			miscellaneous.grassDensity = (float) slider.scaleValue(value);
 			return value;
@@ -175,6 +215,15 @@ public class MiscellaneousPage extends PresetEditorPage {
 		this.left.addWidget(this.snowLineDepthRange);
 		this.left.addWidget(this.customBiomeFeatures);
 		this.left.addWidget(this.enhancedTreeLibrary);
+		this.left.addWidget(this.forestEcosystem);
+		this.left.addWidget(this.proceduralTrees);
+		this.left.addWidget(this.forestObjects);
+		this.left.addWidget(this.forestFloor);
+		this.left.addWidget(this.forestEdges);
+		this.left.addWidget(this.forestClearings);
+		this.left.addWidget(this.forestSpacing);
+		this.left.addWidget(this.forestVariation);
+		this.left.addWidget(this.oldGrowthRarity);
 		this.left.addWidget(this.grassDensity);
 		this.left.addWidget(this.treeDensity);
 		this.left.addWidget(this.plantDensity);
