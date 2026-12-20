@@ -1,0 +1,543 @@
+package raccoonman.reterraforged.world.worldgen.feature.template;
+
+import java.io.BufferedReader;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.zip.GZIPInputStream;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import raccoonman.reterraforged.RTFCommon;
+import raccoonman.reterraforged.world.worldgen.feature.template.template.FeatureTemplate;
+
+final class TreeGeometry {
+    private static final String RESOURCE_ROOT = "/reterraforged/enhanced_trees/";
+    private static final int FORMAT = 0x52544654; // RTFT
+    private static final int MAX_HEIGHT = 40;
+    private static final int FIRST_LEAF = 3;
+    private static final int FIRST_BARK = 9;
+    private static final int FIRST_STRIPPED = 12;
+    private static final int FIRST_VINE = 15;
+    private static final int MOSS = 19;
+    private static final int FIRST_ALTERNATE = 20;
+    private static final int STATE_COUNT = 26;
+    private static final int ROOT_DEPTH = 2;
+
+    private final int[] voxels;
+    private final BitSet exposedEnds;
+    private final double crownCover;
+    private final int height;
+    private final int radius;
+
+    private TreeGeometry(int[] voxels, int height, int radius, BitSet exposedEnds) {
+        this.voxels = voxels;
+        this.exposedEnds = exposedEnds;
+        this.crownCover = crownCover(voxels, height);
+        this.height = height;
+        this.radius = radius;
+    }
+
+    static Family family(BlockState log, BlockState leaves) {
+        Palette palette = palette(log, leaves);
+        return palette == null ? null : palette.family();
+    }
+
+    private static Palette palette(BlockState log, BlockState leaves) {
+        String key = BuiltInRegistries.BLOCK.getKey(log.getBlock()) + "\t" + BuiltInRegistries.BLOCK.getKey(leaves.getBlock());
+        return Palettes.MATERIALS.get(key);
+    }
+
+    static boolean maple(BlockState log) {
+        String id = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
+        return id.equals("biomesoplenty:maple_log") || id.equals("natures_spirit:maple_log");
+    }
+
+    static boolean supports(BlockState log, BlockState leaves) {
+        return log.is(BlockTags.LOGS) && log.hasProperty(BlockStateProperties.AXIS)
+            && leaves.is(BlockTags.LEAVES) && leaves.hasProperty(BlockStateProperties.DISTANCE)
+            && leaves.hasProperty(BlockStateProperties.PERSISTENT);
+    }
+
+    boolean place(WorldGenRegion level, BlockPos origin, Mirror mirror, Rotation rotation, BlockState log, BlockState leaves,
+            boolean nativeTree, Consumer<BlockPos> finishSoil, BiConsumer<BlockPos, BlockState> logSetter,
+            BiConsumer<BlockPos, BlockState> leafSetter) {
+        int reach = this.radius + 2;
+        ChunkPos center = level.getCenter();
+        if (((origin.getX() - reach) >> 4) < center.x - 1 || ((origin.getX() + reach) >> 4) > center.x + 1
+                || ((origin.getZ() - reach) >> 4) < center.z - 1 || ((origin.getZ() + reach) >> 4) > center.z + 1
+                || level.isOutsideBuildHeight(origin.above(this.height + 2))) {
+            return false;
+        }
+
+        Palette palette = palette(log, leaves);
+        if (palette == null) {
+            return false;
+        }
+        BlockState[] states = states(palette, log, leaves, mirror, rotation);
+        // A pale stripped end still reads as a cut from above. Use the species' bark
+        // for both types of end, preserving the source axis and interior accents.
+        BlockState[] bark = new BlockState[3];
+        addWood(bark, 0, allSided(log, palette.wood()), mirror, rotation);
+        BlockPos[] positions = new BlockPos[this.voxels.length];
+        for (int depth = 0; depth <= ROOT_DEPTH; depth++) {
+            BlockPos anchor = origin.below(depth);
+            if (level.isOutsideBuildHeight(anchor.below()) || !level.ensureCanWrite(anchor.below())
+                    || !level.ensureCanWrite(anchor.above(this.height))) {
+                continue;
+            }
+            if (this.preflight(level, anchor, depth, mirror, rotation, states, positions, nativeTree)) {
+                for (int index = 0; index < this.voxels.length; index++) {
+                    int voxel = this.voxels[index];
+                    int code = state(voxel);
+                    BlockPos target = positions[index];
+                    if (isWood(code)) {
+                        if (y(voxel) == 0) {
+                            finishSoil.accept(target.below());
+                        }
+                        logSetter.accept(target, this.exposedEnds.get(index) ? bark[code % 3] : states[code]);
+                    } else if (isLeaf(code)) {
+                        leafSetter.accept(target, states[code]);
+                    }
+                }
+                for (int index = 0; index < this.voxels.length; index++) {
+                    int code = state(this.voxels[index]);
+                    if (code >= FIRST_VINE && code < FIRST_ALTERNATE) {
+                        level.setBlock(positions[index], states[code], 2);
+                    }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean preflight(WorldGenRegion level, BlockPos anchor, int depth, Mirror mirror, Rotation rotation,
+            BlockState[] states, BlockPos[] positions, boolean nativeTree) {
+        BlockPos.MutableBlockPos relative = new BlockPos.MutableBlockPos();
+        for (int index = 0; index < this.voxels.length; index++) {
+            int voxel = this.voxels[index];
+            int code = state(voxel);
+            int layer = y(voxel);
+            relative.set(x(voxel), layer, z(voxel));
+            BlockPos target = FeatureTemplate.transform(relative, mirror, rotation).offset(anchor);
+            BlockState current = level.getBlockState(target);
+            boolean replaceable = !current.is(BlockTags.LEAVES) && (nativeTree
+                ? BlockUtils.canSaplingTreeReplace(level, target) : BlockUtils.canTreeReplace(level, target));
+            // Only authored wood that descends below the original placement surface can enter natural ground.
+            boolean embeddedRoot = isWood(code) && layer < depth && supportsRoot(level, target);
+            if (states[code] == null || !current.getFluidState().isEmpty() || (!replaceable && !embeddedRoot)
+                    || (layer == 0 && isWood(code) && !supportsRoot(level, target.below()))) {
+                return false;
+            }
+            positions[index] = target;
+        }
+        return true;
+    }
+
+    private static boolean supportsRoot(WorldGenRegion level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.getFluidState().isEmpty() && BlockUtils.isSoil(level, pos)
+            && state.isFaceSturdy(level, pos, Direction.UP);
+    }
+
+    private static boolean isWood(int code) {
+        return code < FIRST_LEAF || code >= FIRST_BARK && code < FIRST_VINE;
+    }
+
+    private static boolean isLeaf(int code) {
+        return (code >= FIRST_LEAF && code < FIRST_BARK) || code >= FIRST_ALTERNATE;
+    }
+
+    private static BlockState[] states(Palette palette, BlockState log, BlockState leaves, Mirror mirror, Rotation rotation) {
+        BlockState[] states = new BlockState[STATE_COUNT];
+        addWood(states, 0, log, mirror, rotation);
+        addWood(states, FIRST_BARK, wood(palette.wood(), log), mirror, rotation);
+        addWood(states, FIRST_STRIPPED, wood(palette.stripped(), log), mirror, rotation);
+        addLeaves(states, FIRST_LEAF, leaves);
+        BlockState alternate = palette.alternate().equals("-") ? leaves
+            : BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(palette.alternate()))
+                .map(block -> block.defaultBlockState()).orElse(null);
+        addLeaves(states, FIRST_ALTERNATE, alternate);
+        BlockState vine = Blocks.VINE.defaultBlockState();
+        states[FIRST_VINE] = vine.setValue(BlockStateProperties.EAST, true).mirror(mirror).rotate(rotation);
+        states[FIRST_VINE + 1] = vine.setValue(BlockStateProperties.WEST, true).mirror(mirror).rotate(rotation);
+        states[FIRST_VINE + 2] = vine.setValue(BlockStateProperties.SOUTH, true).mirror(mirror).rotate(rotation);
+        states[FIRST_VINE + 3] = vine.setValue(BlockStateProperties.NORTH, true).mirror(mirror).rotate(rotation);
+        states[MOSS] = Blocks.MOSS_CARPET.defaultBlockState();
+        return states;
+    }
+
+    private static void addLeaves(BlockState[] states, int start, BlockState leaves) {
+        if (leaves == null || !leaves.is(BlockTags.LEAVES) || !leaves.hasProperty(BlockStateProperties.DISTANCE)
+                || !leaves.hasProperty(BlockStateProperties.PERSISTENT)) {
+            return;
+        }
+        if (leaves.hasProperty(BlockStateProperties.WATERLOGGED)) {
+            leaves = leaves.setValue(BlockStateProperties.WATERLOGGED, false);
+        }
+        for (int distance = 1; distance <= 6; distance++) {
+            states[start + distance - 1] = leaves.setValue(BlockStateProperties.DISTANCE, distance)
+                .setValue(BlockStateProperties.PERSISTENT, false);
+        }
+    }
+
+    private static BlockState wood(String name, BlockState log) {
+        if (name.equals("-")) {
+            return log; // The add-on uses the matching log when the source profile provides no accent material.
+        }
+        return BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(name)).map(block -> block.defaultBlockState())
+            .filter(state -> state.is(BlockTags.LOGS)).orElse(null);
+    }
+
+    static BlockState barkFallback(BlockState state) {
+        if (!state.is(BlockTags.LOGS) || !state.hasProperty(BlockStateProperties.AXIS)) {
+            return state;
+        }
+        BlockState bark = allSided(state, "-");
+        return bark == state ? state : bark.setValue(BlockStateProperties.AXIS, state.getValue(BlockStateProperties.AXIS));
+    }
+
+    private static BlockState allSided(BlockState log, String knownWood) {
+        if (log == null) {
+            return null;
+        }
+        BlockState namedWood = knownWood.equals("-") ? null : wood(knownWood, log);
+        if (namedWood != null && namedWood.hasProperty(BlockStateProperties.AXIS)) {
+            return namedWood;
+        }
+        ResourceLocation key = BuiltInRegistries.BLOCK.getKey(log.getBlock());
+        String path = key.getPath();
+        if (!path.endsWith("_log")) {
+            return log;
+        }
+        return BuiltInRegistries.BLOCK.getOptional(key.withPath(path.substring(0, path.length() - 4) + "_wood"))
+            .map(block -> block.defaultBlockState())
+            .filter(state -> state.is(BlockTags.LOGS) && state.hasProperty(BlockStateProperties.AXIS))
+            .orElse(log);
+    }
+
+    private static BitSet exposedEnds(int[] voxels, int radius) {
+        BitSet occupiedByWood = new BitSet();
+        int width = radius * 2 + 3;
+        int layer = width * width;
+        for (int voxel : voxels) {
+            if (isWood(state(voxel))) {
+                occupiedByWood.set(woodIndex(voxel, radius, width, layer));
+            }
+        }
+        BitSet exposed = new BitSet();
+        Direction.Axis[] axes = Direction.Axis.values();
+        for (int index = 0; index < voxels.length; index++) {
+            int code = state(voxels[index]);
+            if (!isWood(code) || (code >= FIRST_BARK && code < FIRST_STRIPPED)) {
+                continue;
+            }
+            int stride = switch (axes[code % axes.length]) {
+                case X -> 1;
+                case Y -> layer;
+                case Z -> width;
+            };
+            int pos = woodIndex(voxels[index], radius, width, layer);
+            if (!occupiedByWood.get(pos - stride) || !occupiedByWood.get(pos + stride)) {
+                exposed.set(index);
+            }
+        }
+        return exposed;
+    }
+
+    private static int woodIndex(int voxel, int radius, int width, int layer) {
+        return (y(voxel) + 1) * layer + (z(voxel) + radius + 1) * width + x(voxel) + radius + 1;
+    }
+
+    // Measure the original canopy once at load time. A column counts as covered
+    // only when its highest leaf is above every branch in that column.
+    private static double crownCover(int[] voxels, int height) {
+        int[] top = new int[32 * 32];
+        int columns = 0;
+        int leafy = 0;
+        int leaves = 0;
+        int wood = 0;
+        for (int voxel : voxels) {
+            int code = state(voxel);
+            if (isLeaf(code)) {
+                leaves++;
+            } else if (isWood(code)) {
+                wood++;
+            } else {
+                continue;
+            }
+            // Count branch tips in the canopy, excluding the base and flared roots.
+            if (y(voxel) < height / 4) {
+                continue;
+            }
+            int column = voxel & 1023;
+            int previous = top[column];
+            int layer = y(voxel) + 1;
+            if (layer > Math.abs(previous)) {
+                if (previous == 0) columns++;
+                if (previous > 0) leafy--;
+                top[column] = isLeaf(code) ? layer : -layer;
+                if (top[column] > 0) leafy++;
+            }
+        }
+        return (double) leafy / Math.max(1, columns) + (double) leaves / (leaves + wood);
+    }
+
+    // A short random draw keeps variety within each species and height band.
+    private static int choose(List<TreeGeometry> candidates, RandomSource random, int excluded) {
+        int size = candidates.size();
+        int best = -1;
+        for (int draw = 0; draw < 4; draw++) {
+            int index = random.nextInt(excluded < 0 ? size : size - 1);
+            if (excluded >= 0 && index >= excluded) index++;
+            if (best < 0 || candidates.get(index).crownCover > candidates.get(best).crownCover) {
+                best = index;
+            }
+        }
+        return best;
+    }
+
+    private record FormKey(String wood, Family family, int index) {
+    }
+
+    // Only the finite catalogue of supported log IDs can reach this cache.
+    private static final Map<FormKey, TreeGeometry> FORMS = new ConcurrentHashMap<>();
+
+    private static TreeGeometry form(String wood, Family family, int stage, RandomSource random) {
+        int index = stage * TreeForms.PER_STAGE + random.nextInt(TreeForms.PER_STAGE);
+        return FORMS.computeIfAbsent(new FormKey(wood, family, index), key -> {
+            int[] voxels = TreeForms.generate(key.wood(), key.family(), key.index());
+            int height = 0;
+            int radius = 0;
+            for (int voxel : voxels) {
+                height = Math.max(height, y(voxel));
+                radius = Math.max(radius, Math.max(Math.abs(x(voxel)), Math.abs(z(voxel))));
+            }
+            return new TreeGeometry(voxels, height, radius, exposedEnds(voxels, radius));
+        });
+    }
+
+    static boolean canShedWood(BlockState block) {
+        String id = BuiltInRegistries.BLOCK.getKey(block.getBlock()).toString();
+        return Palettes.DEADWOOD.contains(id);
+    }
+
+    static boolean plantGrove(WorldGenRegion level, BlockPos pos, int stage, boolean birch, RandomSource random) {
+        BlockState log = (birch ? Blocks.BIRCH_LOG : Blocks.OAK_LOG).defaultBlockState();
+        BlockState leaves = (birch ? Blocks.BIRCH_LEAVES : Blocks.OAK_LEAVES).defaultBlockState();
+        if (!supports(log, leaves)) return false;
+        return plantStand(level, pos, stage, log, leaves, random);
+    }
+
+    static boolean plantStand(WorldGenRegion level, BlockPos pos, int stage, BlockState log, BlockState leaves, RandomSource random) {
+        Family family = family(log, leaves);
+        if (family == null || !supports(log, leaves)) return false;
+        String id = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
+        BiConsumer<BlockPos, BlockState> write = (p, state) -> level.setBlock(p, state, 2);
+        return form(id, family, stage, random).place(level, pos, Mirror.NONE, Rotation.NONE,
+            log, leaves, true, below -> level.setBlock(below, Blocks.DIRT.defaultBlockState(), 2), write, write);
+    }
+
+    static boolean placeVariants(Family family, int height, boolean maple, RandomSource random, WorldGenRegion level,
+            BlockPos origin, Mirror mirror, Rotation rotation, BlockState log, BlockState leaves,
+            boolean nativeTree, Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs,
+            BiConsumer<BlockPos, BlockState> foliage) {
+        Mirror facing = nativeTree ? Mirror.values()[random.nextInt(Mirror.values().length)] : mirror;
+        Rotation turning = nativeTree ? Rotation.values()[random.nextInt(Rotation.values().length)] : rotation;
+        String wood = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
+        boolean specialist = TreeForms.Habit.of(wood, family) != TreeForms.Habit.NORMAL;
+        if (specialist || random.nextInt(100) < (maple ? 35 : 85)) {
+            int stage = TreeForms.stage(height, random.nextInt(100));
+            if (form(wood, family, stage, random).place(level, origin, facing, turning, log, leaves,
+                    nativeTree, soil, logs, foliage)) {
+                return true;
+            }
+            // A blocked canopy can give way to a smaller tree. Never cut a crown to fit.
+            if (stage >= 3 && form(wood, family, 1 + random.nextInt(2), random).place(level, origin, facing,
+                    turning, log, leaves, nativeTree, soil, logs, foliage)) {
+                return true;
+            }
+        }
+        // A blocked bamboo stand must never fall through to the catalogue's round oaks.
+        if (specialist) return false;
+        List<TreeGeometry> candidates = family.candidates(height, maple);
+        if (candidates.isEmpty()) {
+            return false;
+        }
+        int first = maple ? random.nextInt(candidates.size()) : choose(candidates, random, -1);
+        if (candidates.get(first).place(level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage)) {
+            return true;
+        }
+        if (maple || candidates.size() < 2) {
+            return false;
+        }
+        int second = choose(candidates, random, first);
+        return candidates.get(second).place(level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage);
+    }
+
+    private static void addWood(BlockState[] states, int start, BlockState wood, Mirror mirror, Rotation rotation) {
+        if (wood != null && wood.hasProperty(BlockStateProperties.AXIS)) {
+            Direction.Axis[] axes = Direction.Axis.values();
+            for (int axis = 0; axis < axes.length; axis++) {
+                states[start + axis] = wood.setValue(BlockStateProperties.AXIS, axes[axis]).mirror(mirror).rotate(rotation);
+            }
+        }
+    }
+
+    private static int x(int voxel) { return (voxel & 31) - 15; }
+    private static int z(int voxel) { return ((voxel >>> 5) & 31) - 15; }
+    private static int y(int voxel) { return (voxel >>> 10) & 63; }
+    private static int state(int voxel) { return voxel >>> 16; }
+
+    enum Family {
+        BAOBAB, BLOSSOM, CONIFER, PALM, REDWOOD, ROUND, SAVANNA, SLENDER, TROPICAL, WIDE, WILLOW;
+
+        private static final Map<Family, List<List<TreeGeometry>>> SHAPES = new ConcurrentHashMap<>();
+
+        private List<TreeGeometry> candidates(int desiredHeight, boolean maple) {
+            if (desiredHeight < 0 || desiredHeight > MAX_HEIGHT) {
+                return List.of();
+            }
+            List<List<TreeGeometry>> byHeight = maple ? CleanMaple.SHAPES : SHAPES.computeIfAbsent(this,
+                family -> read(family.name().toLowerCase(Locale.ROOT) + "-natural.bin.gz"));
+            if (byHeight.isEmpty()) {
+                return List.of();
+            }
+            return byHeight.get(desiredHeight);
+        }
+
+        private static List<List<TreeGeometry>> read(String file) {
+            try (InputStream resource = open(file);
+                 DataInputStream data = new DataInputStream(new GZIPInputStream(resource))) {
+                if (data.readInt() != FORMAT || data.readUnsignedByte() != 1) {
+                    throw new IOException("Unrecognized tree geometry format");
+                }
+                int count = data.readUnsignedShort();
+                if (count < 1 || count > 200) {
+                    throw new IOException("Invalid tree variant count");
+                }
+                List<TreeGeometry> shapes = new ArrayList<>(count);
+                for (int index = 0; index < count; index++) {
+                    shapes.add(readShape(data));
+                }
+                if (data.read() != -1) {
+                    throw new IOException("Trailing tree geometry data");
+                }
+                List<List<TreeGeometry>> byHeight = new ArrayList<>(MAX_HEIGHT + 1);
+                for (int height = 0; height <= MAX_HEIGHT; height++) {
+                    int target = height;
+                    int tolerance = height <= 10 ? 2 : height <= 18 ? 3 : 5;
+                    byHeight.add(shapes.stream().filter(shape -> Math.abs(shape.height - target) <= tolerance).toList());
+                }
+                return List.copyOf(byHeight);
+            } catch (IOException e) {
+                RTFCommon.LOGGER.warn("Could not load enhanced tree geometry {}", file, e);
+                return List.of();
+            }
+        }
+
+        private static TreeGeometry readShape(DataInputStream data) throws IOException {
+            int size = data.readUnsignedShort();
+            if (size < 2 || size > 16000) {
+                throw new IOException("Invalid tree block count");
+            }
+            int[] voxels = new int[size];
+            int height = 0;
+            int radius = 0;
+            boolean anchored = false;
+            boolean hasLeaves = false;
+            for (int index = 0; index < size; index++) {
+                int voxel = (data.readUnsignedByte() << 16) | data.readUnsignedShort();
+                if (state(voxel) >= STATE_COUNT || y(voxel) > MAX_HEIGHT || Math.abs(x(voxel)) > 15 || Math.abs(z(voxel)) > 15) {
+                    throw new IOException("Invalid tree voxel");
+                }
+                voxels[index] = voxel;
+                height = Math.max(height, y(voxel));
+                radius = Math.max(radius, Math.max(Math.abs(x(voxel)), Math.abs(z(voxel))));
+                anchored |= x(voxel) == 0 && y(voxel) == 0 && z(voxel) == 0 && state(voxel) < FIRST_LEAF;
+                hasLeaves |= isLeaf(state(voxel));
+            }
+            if (!anchored || !hasLeaves) {
+                throw new IOException("Tree variant is missing its trunk anchor or canopy");
+            }
+            return new TreeGeometry(voxels, height, radius, exposedEnds(voxels, radius));
+        }
+    }
+
+    private static InputStream open(String file) throws IOException {
+        InputStream stream = TreeGeometry.class.getResourceAsStream(RESOURCE_ROOT + file);
+        if (stream == null) {
+            throw new IOException("Missing bundled data " + file);
+        }
+        return stream;
+    }
+
+    private static class CleanMaple {
+        private static final List<List<TreeGeometry>> SHAPES = Family.read("round.bin.gz");
+    }
+
+    private record Palette(Family family, String wood, String stripped, String alternate) {
+    }
+
+    private static class Palettes {
+        private static final Map<String, Palette> MATERIALS = load();
+        private static final java.util.Set<String> DEADWOOD = deadwood();
+
+        private static java.util.Set<String> deadwood() {
+            java.util.Set<String> names = new java.util.HashSet<>();
+            MATERIALS.forEach((key, palette) -> {
+                String id = key.substring(0, key.indexOf('\t'));
+                TreeForms.Habit habit = TreeForms.Habit.of(id, palette.family());
+                if (habit != TreeForms.Habit.CANES && habit != TreeForms.Habit.FRONDS) {
+                    names.add(id);
+                    if (!palette.wood().equals("-")) names.add(palette.wood());
+                }
+            });
+            return java.util.Set.copyOf(names);
+        }
+
+        private static Map<String, Palette> load() {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(open("palettes.tsv"), StandardCharsets.UTF_8))) {
+                Map<String, Palette> palettes = new LinkedHashMap<>();
+                for (String line; (line = reader.readLine()) != null; ) {
+                    String[] columns = line.split("\t", -1);
+                    if (columns.length != 6) {
+                        throw new IOException("Invalid tree material row");
+                    }
+                    String key = columns[0] + "\t" + columns[1];
+                    Family family = Family.valueOf(columns[2].toUpperCase(Locale.ROOT));
+                    if (palettes.putIfAbsent(key, new Palette(family, columns[3], columns[4], columns[5])) != null) {
+                        throw new IOException("Duplicate tree material pair " + key);
+                    }
+                }
+                return Map.copyOf(palettes);
+            } catch (IOException | IllegalArgumentException e) {
+                RTFCommon.LOGGER.warn("Could not load enhanced tree material profiles", e);
+                return Map.of();
+            }
+        }
+    }
+}

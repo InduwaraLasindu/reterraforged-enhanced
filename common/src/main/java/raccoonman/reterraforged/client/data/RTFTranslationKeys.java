@@ -107,6 +107,7 @@ public final class RTFTranslationKeys {
 	public static final String GUI_BUTTON_NATURAL_SNOW_DECORATOR = resolve("gui.button.naturalSnowDecorator");
 	public static final String GUI_BUTTON_SNOW_LINE = resolve("gui.button.snowLine");
 	public static final String GUI_BUTTON_CUSTOM_BIOME_FEATURES = resolve("gui.button.customBiomeFeatures");
+	public static final String GUI_BUTTON_ENHANCED_TREE_LIBRARY = resolve("gui.button.enhancedTreeLibrary");
 	public static final String GUI_BUTTON_GENERATION_FIXES = resolve("gui.button.generationFixes");
 	public static final String GUI_BUTTON_VANILLA_SPRINGS = resolve("gui.button.vanillaSprings");
 	public static final String GUI_BUTTON_VANILLA_LAVA_LAKES = resolve("gui.button.vanillaLavaLakes");

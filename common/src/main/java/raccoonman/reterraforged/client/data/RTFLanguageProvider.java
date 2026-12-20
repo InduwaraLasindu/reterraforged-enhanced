@@ -28,6 +28,8 @@ public final class RTFLanguageProvider {
 			this.add("reterraforged.gui.preset.riverValleys.description", "Many rivers in wide winding valleys, with gorges and lakes.");
 			this.add("reterraforged.gui.preset.lushWilds.description", "Denser forests, more grass and flowers.");
 			this.add("reterraforged.gui.preset.rollingPlains.description", "Wide, gentle plains and steppes with few mountains: room to build.");
+			this.add("reterraforged.gui.preset.wildlands.name", "Wildlands");
+			this.add("reterraforged.gui.preset.wildlands.description", "Sculpted ranges, alpine lakes, river valleys, sandstone arches, giant caverns and wildflowers in meadows and groves.");
 			this.add("reterraforged.gui.preset.ruggedHighlands.description", "Plateaus, badlands, terraced hills and volcanoes instead of plains.");
 			this.add("reterraforged.gui.preset.legacy.description", "A preset of the original TerraForged, kept for old worlds.");
 			this.add("reterraforged.gui.presetInfo.differs", "Settings that differ from Default: %s");
@@ -232,6 +234,7 @@ public final class RTFLanguageProvider {
 			this.add(RTFTranslationKeys.GUI_SLIDER_SNOW_LINE_PEAK_DEPTH, "Snow Depth on the Peaks");
 			this.add(RTFTranslationKeys.GUI_SLIDER_SNOW_LINE_DEPTH_RANGE, "Snow Depth Growth");
 			this.add(RTFTranslationKeys.GUI_BUTTON_CUSTOM_BIOME_FEATURES, "Custom Biome Features");
+			this.add(RTFTranslationKeys.GUI_BUTTON_ENHANCED_TREE_LIBRARY, "Enhanced Tree Library");
 			this.add(RTFTranslationKeys.GUI_BUTTON_VANILLA_SPRINGS, "Vanilla Springs");
 			this.add(RTFTranslationKeys.GUI_BUTTON_VANILLA_LAVA_LAKES, "Vanilla Lava Lakes");
 			this.add(RTFTranslationKeys.GUI_BUTTON_VANILLA_LAVA_SPRINGS, "Vanilla Lava Springs");
@@ -446,6 +449,7 @@ public final class RTFLanguageProvider {
 			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_SLIDER_SNOW_LINE_PEAK_DEPTH), "How deep the snow is high above the snow line (see Snow Depth Growth). More than at the line: the snow gets deeper towards the peaks; less: thinner.");
 			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_SLIDER_SNOW_LINE_DEPTH_RANGE), "Over how many blocks above the snow line the snow goes from its depth at the line to its depth on the peaks.");
 			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_BUTTON_CUSTOM_BIOME_FEATURES), "Use custom biome features in place of vanilla ones (such as trees)");
+			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_BUTTON_ENHANCED_TREE_LIBRARY), "Use more tree shapes in supported Overworld biomes. Applies to newly generated chunks.");
 			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_BUTTON_VANILLA_SPRINGS), "Allow vanilla springs (water source blocks) to generate");
 			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_BUTTON_VANILLA_LAVA_LAKES), "Allow vanilla lava-lakes to generate");
 			this.add(Tooltips.translationKey(RTFTranslationKeys.GUI_BUTTON_VANILLA_LAVA_SPRINGS), "Allow vanilla springs (lava source blocks) to generate");
