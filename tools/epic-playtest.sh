@@ -33,6 +33,16 @@ for mod in $mods; do
         exit 0
     fi
 done
+# DH SeedGen 0.9.1 expects the field layout from the 3.3 release line.
+# Pin only this pairing. Standalone DH continues to use the current release.
+if [[ "$PROFILE" == dh-seed ]]; then
+    case "$mc" in
+        1.21.11) mods='distanthorizons@oNqCUHFk distant-horizons-seedgen@Fvs32diL' ;;
+        26.3) mods='distanthorizons@TGgEbP9A distant-horizons-seedgen@7hGTqcL4' ;;
+        1.21.1) mods='distanthorizons@9w34y8ai distant-horizons-seedgen@eiUO989f' ;;
+    esac
+fi
+echo "$mods" > run/epic/requested.txt
 export PRESET=wildlands
 if [[ "$PROFILE" == c2me || "$PROFILE" == streams ]]; then
     MODS="$mods" STREAMSFLOW=1 bash tools/servertest.sh fabric
@@ -41,7 +51,7 @@ if [[ "$PROFILE" == c2me || "$PROFILE" == streams ]]; then
 else
     bash tools/servertest.sh fabric
     sudo apt-get update -qq
-    sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libopenal1 libflite1
+    sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 libgles2 libopengl0 mesa-utils libopenal1 libflite1
     export LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null STALL=480
     # Use the tested Fabric stack in this disposable client. The minimum loader
     # for 1.21.11 brings MixinExtras 0.5.0, which fails with Voxy SeedGen.
@@ -70,6 +80,9 @@ else
             export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink LIBGL_KOPPER_DRI2=true
         fi
     fi
+    if [[ "$PROFILE" == voxy* ]]; then
+        xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX' bash -c 'glxinfo -B; eglinfo -B' > run/epic/graphics.log 2>&1 || true
+    fi
     client() {
         xvfb-run -a -s '-screen 0 1920x1080x24 +extension GLX +render -noreset' bash tools/clienttest.sh fabric world
     }
@@ -90,6 +103,11 @@ else
         sleep $((30 * attempt))
     done
     ls fabric/run/mods > run/epic/installed.txt
+    if [[ "$PROFILE" == dh-seed ]]; then
+        grep -E 'seedrenderer [0-9]' "$log"
+        grep -E 'distanthorizons [0-9]' "$log"
+        if grep -Eq 'Mixin apply for mod seedrenderer failed|InvalidAccessorException' "$log"; then exit 1; fi
+    fi
     grep -F '[RTF clienttest] done' run/clienttest-fabric/client.log
     if grep -F '[RTF clienttest] FAIL' run/clienttest-fabric/client.log; then exit 1; fi
     for shot in preset-screen overview mountains river desert village minecraft-{badlands,beach,forest} "spot_${SPOTS%%,*}_$(cut -d, -f2 <<<"$SPOTS")"; do

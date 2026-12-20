@@ -21,8 +21,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - mc: '1.21.11'
+          - mc: '26.3'
+            profile: voxy
+            java: '25'
+            source: 'beae3efb2f471b3d0e7602f2260576d43ba74353'
+            run: '50462886990'
+          - mc: '26.3'
             profile: voxy-seed
+            java: '25'
+            source: 'beae3efb2f471b3d0e7602f2260576d43ba74353'
+            run: '50462886990'
+          - mc: '1.21.11'
+            profile: dh-seed
             java: '21'
             source: 'c003997a95af881c786d1eead0560a5f0a148aa7'
             run: '50462879251'
@@ -31,11 +41,11 @@ jobs:
             java: '25'
             source: 'beae3efb2f471b3d0e7602f2260576d43ba74353'
             run: '50462886990'
-          - mc: '1.21.11'
-            profile: voxy
+          - mc: '1.21.1'
+            profile: dh-seed
             java: '21'
-            source: 'c003997a95af881c786d1eead0560a5f0a148aa7'
-            run: '50462879251'
+            source: 'eac85ee10061c03e5cc906916bc10522f9750b5f'
+            run: '50462890591'
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,6 +79,9 @@ jobs:
           set -euo pipefail
           grep -Fx "minecraft_version=$MC" gradle.properties
           cp ../checks/tools/{epic-playtest.sh,playtest-central.init.gradle} tools/
+          # Prevent the known mixin error from filling the log until the job limit.
+          sed -i '/if grep -qE .*Incompatible mods found/s/Incompatible mods found/Incompatible mods found|Mixin apply for mod seedrenderer failed/' tools/clienttest.sh
+          bash -n tools/clienttest.sh
           mkdir -p run/epic
           git rev-parse HEAD | tee run/epic/game-source.txt
           sha256sum fabric/build/libs/*-fabric-"$MC".jar | tee run/epic/server-jar.txt
@@ -84,4 +97,6 @@ jobs:
             game/run/server-fabric/reterraforged-preset.zip
             game/run/clienttest-fabric/client.log
             game/run/clienttest-fabric/*.png
+            game/fabric/run/config/DistantHorizons.toml
+            game/fabric/run/config/voxy.json
           retention-days: 14
