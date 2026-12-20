@@ -1,0 +1,73 @@
+name: Wildlands Forests loader checks
+on:
+  push:
+    branches: [validation/forest-compatibility]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  check:
+    name: Fabric ${{ matrix.mc }} with ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mc: ['26.4', '1.21.11']
+        profile: [dh, voxy, dh-seed, voxy-seed, cristel]
+        exclude:
+          - { mc: '26.4', profile: voxy }
+          - { mc: '26.4', profile: dh-seed }
+          - { mc: '26.4', profile: voxy-seed }
+          - { mc: '1.21.11', profile: cristel }
+        include:
+          - mc: '26.4'
+            java: '25'
+            build: 50643106679
+            sha: f0381973486d25347b32e44531d1f3b9435c70bb
+          - mc: '1.21.11'
+            java: '21'
+            build: 50643053787
+            sha: 8d5ab586a49c7845e08991c2c8fbe2ec4ea2bb3b
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          run-id: ${{ matrix.build }}
+          github-token: ${{ github.token }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Generate the new preset in an isolated instance
+        env:
+          SEED: '20261013'
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          if [[ "$PROFILE" == cristel ]]; then
+            sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+            SKIP_SELFTEST=1 SKIP_STRUCTURES=1 PRESET=wildlands-forests MODS=cristel-lib@rWxmPrGC JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh fabric
+          else
+            sed -i 's/^export PRESET=wildlands$/export PRESET=wildlands-forests/' tools/epic-playtest.sh
+            grep '^export PRESET=wildlands-forests' tools/epic-playtest.sh
+            bash tools/epic-playtest.sh
+          fi
+          grep -F '[RTF forest] planted' run/server-fabric/console.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: forest-${{ matrix.mc }}-${{ matrix.profile }}
+          path: |
+            run/epic/
+            run/heights-fabric.txt
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/clienttest-fabric/client.log
+            run/clienttest-fabric/*.png
+          retention-days: 14
