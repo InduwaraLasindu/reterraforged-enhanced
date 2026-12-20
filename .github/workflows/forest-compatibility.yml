@@ -1,4 +1,4 @@
-name: Wildlands Forests loader checks
+name: Forests with Voxy SeedGen on server-tested Fabric Loader
 on:
   push:
     branches: [validation/forest-compatibility]
@@ -15,19 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mc: ['26.4', '1.21.11']
-        profile: [dh, voxy, dh-seed, voxy-seed, cristel]
-        exclude:
-          - { mc: '26.4', profile: voxy }
-          - { mc: '26.4', profile: dh-seed }
-          - { mc: '26.4', profile: voxy-seed }
-          - { mc: '1.21.11', profile: cristel }
         include:
-          - mc: '26.4'
-            java: '25'
-            build: 50643106679
-            sha: f0381973486d25347b32e44531d1f3b9435c70bb
           - mc: '1.21.11'
+            profile: voxy-seed
             java: '21'
             build: 50643053787
             sha: 8d5ab586a49c7845e08991c2c8fbe2ec4ea2bb3b
@@ -50,14 +40,10 @@ jobs:
           SEED: '20261013'
           PROFILE: ${{ matrix.profile }}
         run: |
-          if [[ "$PROFILE" == cristel ]]; then
-            sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
-            SKIP_SELFTEST=1 SKIP_STRUCTURES=1 PRESET=wildlands-forests MODS=cristel-lib@rWxmPrGC JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh fabric
-          else
-            sed -i 's/^export PRESET=wildlands$/export PRESET=wildlands-forests/' tools/epic-playtest.sh
-            grep '^export PRESET=wildlands-forests' tools/epic-playtest.sh
-            bash tools/epic-playtest.sh
-          fi
+          sed -i 's/^fabric_loader_version=.*/fabric_loader_version=0.19.5/' gradle.properties
+          sed -i 's/^export PRESET=wildlands$/export PRESET=wildlands-forests/' tools/epic-playtest.sh
+          grep '^export PRESET=wildlands-forests' tools/epic-playtest.sh
+          bash tools/epic-playtest.sh
           grep -F '[RTF forest] planted' run/server-fabric/console.log
       - uses: actions/upload-artifact@v7
         if: always()
