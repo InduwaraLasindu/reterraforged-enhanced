@@ -85,7 +85,7 @@ jobs:
   wildlands:
     name: Wildlands (${{ matrix.loader }})
     needs: build
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'enhanced/custom-trees-')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'enhanced/custom-trees-') || startsWith(github.ref, 'refs/heads/sync/wildlands-streams-')
     runs-on: ubuntu-24.04
     timeout-minutes: 38
     strategy:

@@ -16,11 +16,16 @@ import raccoonman.reterraforged.platform.ModLoaderUtil;
  * server operator's preference, never the first world's choice of terrain.
  */
 public final class RiverCurrentConfig {
-	private static final String STREAMS = "streamsreflowing";
+	private static final boolean STREAMS = ModLoaderUtil.isLoaded("streamsreflowing");
 	private enum Mode { ON, AUTO, OFF }
 	private static volatile Mode preference;
 
 	private RiverCurrentConfig() {
+	}
+
+	/** Mod presence is fixed for the process. The current itself remains per-world. */
+	public static boolean streamsLoaded() {
+		return STREAMS;
 	}
 
 	public static boolean enabled() {
@@ -65,7 +70,7 @@ public final class RiverCurrentConfig {
 		Mode result = switch (mode) {
 			case "on", "true" -> Mode.ON;
 			case "off", "false" -> Mode.OFF;
-			default -> ModLoaderUtil.isLoaded(STREAMS) ? Mode.ON : Mode.AUTO;
+			default -> STREAMS ? Mode.ON : Mode.AUTO;
 		};
 		RTFCommon.LOGGER.info("River current preference {} ({} outside Wildlands)", mode, result == Mode.ON ? "on" : "off");
 		return result;

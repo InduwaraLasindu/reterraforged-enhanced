@@ -38,6 +38,14 @@ if [[ "$PROFILE" == c2me || "$PROFILE" == streams ]]; then
     MODS="$mods" STREAMSFLOW=1 bash tools/servertest.sh fabric
     python3 tools/checkwildlands.py fabric
     ls run/server-fabric/mods > run/epic/installed.txt
+    if [[ "$PROFILE" == streams ]]; then
+        grep -iE '^streamsreflowing.*[.]jar$' run/epic/installed.txt
+        if grep -Fq 'ReTerraForged is installed but this build of it could not be read' run/server-fabric/console.log; then
+            echo 'FALLBACK  Streams Reflowing could not read RTF terrain. River flow passed with the mods installed. The native terrain connection is unavailable.' | tee -a run/epic/status.txt "$GITHUB_STEP_SUMMARY"
+            echo '::warning::Streams Reflowing used fallback terrain sampling'
+            exit 0
+        fi
+    fi
 else
     bash tools/servertest.sh fabric
     sudo apt-get update -qq

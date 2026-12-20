@@ -1,21 +1,27 @@
 package raccoonman.reterraforged.mixin.current;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FlowingFluid;
+import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import raccoonman.reterraforged.world.current.RiverCurrent;
 import raccoonman.reterraforged.world.current.RiverCurrentClient;
+import raccoonman.reterraforged.world.current.RiverCurrentConfig;
 import raccoonman.reterraforged.world.current.RiverCurrentServer;
 
 /**
@@ -24,7 +30,8 @@ import raccoonman.reterraforged.world.current.RiverCurrentServer;
  * a flow (water running down a slope) it is kept. On the server the current of a level (RiverCurrentServer), on the
  * client what the server sent (RiverCurrentClient); a chunk mesh being built reads the client's level. The per-level cache owns the current setting.
  */
-@Mixin(FlowingFluid.class)
+// Apply the return injection ahead of the other mixin so it can examine its fallback vector.
+@Mixin(value = FlowingFluid.class, priority = 1500)
 public class MixinFlowingFluid {
 	// a river's water from its surface (just below the sea level) down to its deepest bed
 	private static final int DEPTH = 16;
@@ -32,9 +39,12 @@ public class MixinFlowingFluid {
 	@Inject(method = "getFlow", at = @At("RETURN"), cancellable = true)
 	private void reterraforged$riverCurrent(BlockGetter getter, BlockPos pos, FluidState fluid, CallbackInfoReturnable<Vec3> callback) {
 		Vec3 flow = callback.getReturnValue();
-		// Keep vertical flow and water-tagged fluids supplied by Streams Reflowing and other mods.
-		if (flow.x != 0.0D || flow.y != 0.0D || flow.z != 0.0D || !fluid.isSource()
-				|| fluid.getType() != net.minecraft.world.level.material.Fluids.WATER) {
+		// Keep falling water, flowing blocks and custom fluids, including Streams' own water.
+		if (flow.y != 0.0D || !fluid.isSource() || fluid.getType() != Fluids.WATER) {
+			return;
+		}
+		boolean horizontal = flow.x != 0.0D || flow.z != 0.0D;
+		if (horizontal && !RiverCurrentConfig.streamsLoaded()) {
 			return;
 		}
 		int y = pos.getY(), chunkX = pos.getX() >> 4, chunkZ = pos.getZ() >> 4;
@@ -79,8 +89,50 @@ public class MixinFlowingFluid {
 		}
 		int index = RiverCurrent.index(pos.getX(), pos.getZ());
 		byte dx = data[index], dz = data[index + 1];
-		if (dx != 0 || dz != 0) {
-			callback.setReturnValue(new Vec3(dx / 127.0D, 0.0D, dz / 127.0D));
+		if (dx == 0 && dz == 0) {
+			return;
 		}
+		// Only inspect neighbours in a mapped river with a competing horizontal current.
+		// A real drop in water height still wins over the cached downstream direction.
+		if (horizontal && reterraforged$hasVanillaFlow(getter, pos, fluid)) {
+			return;
+		}
+		callback.setReturnValue(new Vec3(dx / 127.0D, 0.0D, dz / 127.0D));
+	}
+
+	// Adapted from From the Ashes #48 (rianfalltwilight-lab and Vladeezyy, 3bf015b).
+	@Unique
+	private static boolean reterraforged$hasVanillaFlow(BlockGetter getter, BlockPos pos, FluidState fluid) {
+		double d0 = 0.0D;
+		double d1 = 0.0D;
+		BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos();
+		Fluid type = fluid.getType();
+		float ownHeight = fluid.getOwnHeight();
+		for (Direction direction : Direction.Plane.HORIZONTAL) {
+			mutable.setWithOffset(pos, direction);
+			FluidState neighbor = getter.getFluidState(mutable);
+			if (neighbor.isEmpty() || neighbor.getType().isSame(type)) {
+				float height = neighbor.getOwnHeight();
+				float delta = 0.0F;
+				if (height == 0.0F) {
+					if (!getter.getBlockState(mutable).is(BlockTags.BLOCKS_FLUID_FLOW)) {
+						FluidState below = getter.getFluidState(mutable.below());
+						if (below.isEmpty() || below.getType().isSame(type)) {
+							height = below.getOwnHeight();
+							if (height > 0.0F) {
+								delta = ownHeight - (height - 0.8888889F);
+							}
+						}
+					}
+				} else if (height > 0.0F) {
+					delta = ownHeight - height;
+				}
+				if (delta != 0.0F) {
+					d0 += direction.getStepX() * delta;
+					d1 += direction.getStepZ() * delta;
+				}
+			}
+		}
+		return d0 != 0.0D || d1 != 0.0D;
 	}
 }
