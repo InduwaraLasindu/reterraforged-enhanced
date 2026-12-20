@@ -1,4 +1,5 @@
 """Run the actual canopy generator and stand field without a Minecraft installation (JDK 21+)."""
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -15,6 +16,6 @@ with tempfile.TemporaryDirectory() as tmp:
     stub = path / "TreeGeometry.java"
     stub.write_text("package " + package + "; class TreeGeometry {" + enum + "}}")
     subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-d", tmp,
-                    str(stub), str(directory / "ForestDensity.java"), str(directory / "TreeForms.java"),
+                    str(stub), str(directory / "ForestGenome.java"), str(directory / "ForestDensity.java"), str(directory / "TreeForms.java"),
                     str(Path(__file__).with_name("WoodlandCheck.java"))], check=True)
-    subprocess.run(["java", "-ea", "-Xmx512m", "-cp", tmp, package + ".WoodlandCheck", str(palette)], check=True)
+    subprocess.run(["java", "-ea", "-Xmx512m", "-cp", tmp + os.pathsep + str(root / "resources"), package + ".WoodlandCheck", str(palette)], check=True)

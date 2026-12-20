@@ -19,7 +19,7 @@ final class Understory {
     private Understory() {}
     private static final Direction[] SIDES = {Direction.WEST, Direction.NORTH, Direction.EAST, Direction.SOUTH};
 
-    static void dress(WorldGenRegion world, ChunkAccess chunk, GeneratorContext ctx) {
+    static void dress(WorldGenRegion world, ChunkAccess chunk, GeneratorContext ctx, ForestDecoration plan) {
         if (ctx == null || ctx.cache == null) return;
         var settings = ctx.preset.miscellaneous();
         int sea = ctx.levels.waterY;
@@ -31,7 +31,7 @@ final class Understory {
             int lx = i & 15, lz = i >> 4;
             int x = cp.getBlockX(lx), z = cp.getBlockZ(lz);
             double plant = unit(seed + 932, x, z), wood = unit(seed + 1147, x, z);
-            boolean candidate = settings.enhancedTreeLibrary && wood < 0.031 * settings.treeDensity;
+            boolean candidate = plan == null && settings.enhancedTreeLibrary && wood < 0.031 * settings.treeDensity;
             if (!candidate && plant > 0.43 * Math.max(settings.grassDensity, settings.plantDensity)) continue;
             var cell = tile.getCell(lx, lz);
             if (cell.gradient >= 0.79) continue;
@@ -49,7 +49,7 @@ final class Understory {
             boolean sand = base.is(SAND) || base.is(RED_SAND);
             boolean rocky = base.is(GRAVEL) || base.is(ANDESITE) || base.is(STONE) || base.is(TUFF);
             boolean bank = y <= sea + 4 || b == Province.MARSH || b == Province.RIVER;
-            if (rocky && (!settings.epic() || b != Province.MESA && b != Province.DESERT) && cell.gradient > 0.13 && plant < 0.013 && old.isAir()) {
+            if ((plan == null || settings.forestObjects) && rocky && (!settings.epic() || b != Province.MESA && b != Province.DESERT) && cell.gradient > 0.13 && plant < 0.013 && old.isAir()) {
                 world.setBlock(pos, (unit(seed + 1, x, z) < 0.4 ? COBBLESTONE : ANDESITE).defaultBlockState(), 2);
                 continue;
             }
@@ -95,7 +95,7 @@ final class Understory {
                                 RandomSource.create(local))) continue;
                 }
             }
-            if (!old.isAir()) continue;
+            if (!old.isAir() || plan != null && !settings.forestFloor) continue;
             double colour = noise(seed + 112, x, z, 18) + 0.19 * noise(seed + 328, x, z, 5);
             Block block;
             if ((bank || sand || cell.gradient < 0.18 && cell.riverMask < 0.82) && plant < 0.22 && touchesWater(world, pos)) {

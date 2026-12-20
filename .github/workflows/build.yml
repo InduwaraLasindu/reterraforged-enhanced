@@ -187,6 +187,10 @@ jobs:
             cp "run/fingerprint-$LOADER.txt" "run/trees-$mode-on.txt"
             python3 tools/checkenhancedtrees.py "run/trees-$mode-off.txt" "run/trees-$mode-on.txt"
           done
+          PRESET='set:miscellaneous().customBiomeFeatures=true;miscellaneous().enhancedTreeLibrary=true;miscellaneous().forestEcosystem=true;miscellaneous().proceduralTrees=true' bash tools/servertest.sh "$LOADER"
+          cp "run/fingerprint-$LOADER.txt" "run/trees-ecosystem.txt"
+          python3 tools/checkenhancedtrees.py run/trees-true-on.txt run/trees-ecosystem.txt
+          python3 tools/checkwoodland.py
       - name: Capture forests with the tree library enabled
         if: matrix.loader == 'fabric'
         timeout-minutes: 18

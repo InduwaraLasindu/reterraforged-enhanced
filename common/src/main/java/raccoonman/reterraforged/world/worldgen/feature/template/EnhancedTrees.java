@@ -83,6 +83,16 @@ public final class EnhancedTrees {
         if (family == null) {
             return Placement.ORIGINAL;
         }
+        ForestDecoration forest = ForestDecoration.active(level);
+        java.util.function.Consumer<BlockPos> soilSetter = below -> {
+            BlockState soil = ground.getOptionalState(level, geometryRandom, below);
+            if (soil != null) {
+                logs.accept(below, soil);
+            }
+        };
+        if (forest != null) {
+            return forest.replace(origin, family, nativeHeight + 2, log, leaves, true, soilSetter, logs, foliage);
+        }
         double retention = retention(level, origin);
         if (!ForestDensity.keepsTree(level.getSeed(), origin.getX(), origin.getZ(), retention)) {
             return Placement.CLEARING;
@@ -91,12 +101,7 @@ public final class EnhancedTrees {
         boolean maple = TreeGeometry.maple(log);
         int height = maple ? nativeHeight + 2 : standHeight(family, nativeHeight + 2, retention);
         return TreeGeometry.placeVariants(family, height, maple, geometryRandom, (WorldGenRegion) level, origin,
-            null, null, log, leaves, true, below -> {
-            BlockState soil = ground.getOptionalState(level, geometryRandom, below);
-            if (soil != null) {
-                logs.accept(below, soil);
-            }
-        }, logs, foliage) ? Placement.REPLACED : Placement.BARK_FALLBACK;
+            null, null, log, leaves, true, soilSetter, logs, foliage) ? Placement.REPLACED : Placement.BARK_FALLBACK;
     }
 
     static Placement placeTemplate(WorldGenLevel level, BlockPos origin, Identifier id, FeatureTemplate template,
@@ -134,6 +139,11 @@ public final class EnhancedTrees {
         }
         if (!TreeGeometry.supports(log, leaves) || !template.hasTreePalette(log.getBlock(), leaves.getBlock())) {
             return Placement.ORIGINAL;
+        }
+        ForestDecoration forest = ForestDecoration.active(level);
+        if (forest != null) {
+            return forest.replace(origin, family, template.getDimensions(mirror, rotation).getSizeY(),
+                log, leaves, false, below -> {}, writer, writer);
         }
         double retention = retention(level, origin);
         if (!ForestDensity.keepsTree(level.getSeed(), origin.getX(), origin.getZ(), retention)) {
