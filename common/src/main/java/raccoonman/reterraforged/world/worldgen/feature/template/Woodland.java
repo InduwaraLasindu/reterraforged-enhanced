@@ -35,7 +35,9 @@ public final class Woodland {
         if ((!settings.enhancedTreeLibrary && !settings.wildlands) || StructureUtils.hasOvergroundStructure(
                 level.holderLookup(Registries.STRUCTURE), chunk)) return;
 
-        if (settings.wildlands) Understory.dress(level, chunk, state.generatorContext());
+        ForestDecoration forestPlan = ForestDecoration.active(world);
+        if (forestPlan != null) forestPlan.finish();
+        if (settings.wildlands) Understory.dress(level, chunk, state.generatorContext(), forestPlan);
         if (!settings.enhancedTreeLibrary) return;
 
         long seed = level.getSeed();
@@ -44,7 +46,7 @@ public final class Woodland {
         SplittableRandom random = new SplittableRandom(local);
         // Reject almost all field chunks without querying any heightmaps. Up to two
         // large trees are attempted first, leaving the understory to fill gaps later.
-        int max = settings.wildlands ? 0 : (int) Math.ceil(8 * settings.treeDensity);
+        int max = settings.wildlands || forestPlan != null ? 0 : (int) Math.ceil(8 * settings.treeDensity);
         for (int i = 0; i < max; i++) {
             if (i + random.nextDouble() >= 8 * settings.treeDensity) break;
             int x = cp.getBlockX(random.nextInt(16)), z = cp.getBlockZ(random.nextInt(16));
@@ -59,8 +61,10 @@ public final class Woodland {
             TreeGeometry.plantGrove(level, pos, stage, random.nextInt(5) == 0, RandomSource.create(random.nextLong()));
         }
 
+        if (forestPlan != null && settings.forestFloor) floor(forestPlan, chunk, local);
         // Independent streams keep rocks and deadwood from moving with plant sliders.
         for (int i = 0; i < 3; i++) {
+            if (forestPlan != null && (i < 2 ? !settings.forestObjects : !settings.forestFloor)) continue;
             SplittableRandom detail = new SplittableRandom(local ^ (0x9E3779B97F4A7C15L * (i + 1)));
             int x = cp.getBlockX(detail.nextInt(16)), z = cp.getBlockZ(detail.nextInt(16));
             BlockPos pos = surface(chunk, x, z);
@@ -69,19 +73,51 @@ public final class Woodland {
             boolean forest = biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA)
                 || biome.is(BiomeTags.IS_JUNGLE) || biome.is(Biomes.CHERRY_GROVE);
             if ((!field && !forest) || !ground(level, chunk, pos)) continue;
-            double cover = field ? ForestDensity.grove(seed, x, z) : ForestDensity.retention(seed, x, z, true);
+            double cover = forestPlan != null ? forestPlan.engine.heat(x, z) : field ? ForestDensity.grove(seed, x, z) : ForestDensity.retention(seed, x, z, true);
             int relief = relief(chunk, pos);
             if (i == 0 && detail.nextDouble() < (relief >= 2 ? 0.22 : 0.033 + 0.045 * cover)) {
                 stones(level, chunk, pos, detail, forest);
             } else if (i == 1 && detail.nextDouble() < settings.treeDensity * (0.012 + 0.19 * cover)) {
                 BlockState wood = field ? Blocks.OAK_WOOD.defaultBlockState() : nearbyWood(level, chunk, pos);
                 if (wood != null) deadwood(level, chunk, pos, wood, detail);
-            } else if (i == 2 && detail.nextDouble() < 0.1 + cover * 0.72) {
-                boolean flowers = field && detail.nextInt(3) == 0;
+            } else if (i == 2 && detail.nextDouble() < (forestPlan == null ? 0.1 + cover * 0.72 : 0.68 + 0.18 * cover)) {
+                boolean flowers = (field || forestPlan != null && cover < 0.33) && detail.nextInt(3) == 0;
                 BlockState plant = (flowers ? (detail.nextBoolean() ? Blocks.OXEYE_DAISY : Blocks.CORNFLOWER)
                     : forest ? Blocks.FERN : Blocks.SHORT_GRASS).defaultBlockState();
                 scatter(level, chunk, pos, detail, plant, flowers ? settings.plantDensity : settings.grassDensity);
             }
+        }
+        if (forestPlan != null && settings.forestObjects && settings.plantDensity > 0) {
+            var rng = new SplittableRandom(local ^ 0x46D7F5BAL);
+            int x = cp.getBlockX(rng.nextInt(16)), z = cp.getBlockZ(rng.nextInt(16));
+            BlockPos p = surface(chunk, x, z);
+            if (ground(level, chunk, p) && forestPlan.engine.heat(x, z) > 0.67
+                    && level.getBlockState(p.below()).is(Blocks.PODZOL)) {
+                var mushroom = rng.nextInt(4) == 0 ? Blocks.RED_MUSHROOM : Blocks.BROWN_MUSHROOM;
+                scatter(level, chunk, p, rng, mushroom.defaultBlockState(), settings.plantDensity * 0.33F);
+            }
+        }
+    }
+
+    // Surface patches share world coordinates across chunks. Restrict replacements to bare natural soil.
+    private static void floor(ForestDecoration plan, ChunkAccess chunk, long local) {
+        var world = plan.level;
+        var cp = chunk.getPos();
+        long seed = world.getSeed();
+        var rng = new SplittableRandom(local ^ 0xFCE196DL);
+        for (int i = 0; i < 42; i++) {
+            int x = cp.getBlockX(rng.nextInt(16)), z = cp.getBlockZ(rng.nextInt(16));
+            double patch = raccoonman.reterraforged.world.worldgen.wildlands.Field.noise(seed + 517, x, z, 9);
+            if (Math.abs(patch) < 0.36 || plan.engine.heat(x, z) < 0.46) continue;
+            BlockPos p = surface(chunk, x, z);
+            if (!ground(world, chunk, p) || !world.getBlockState(p).isAir()) continue;
+            var biome = world.getBiome(p);
+            boolean taiga = biome.is(BiomeTags.IS_TAIGA);
+            if (!taiga && !biome.is(BiomeTags.IS_FOREST) && !biome.is(BiomeTags.IS_JUNGLE)) continue;
+            BlockState old = world.getBlockState(p.below());
+            if (!old.is(Blocks.GRASS_BLOCK) && !old.is(Blocks.DIRT)) continue;
+            var soil = patch < 0 ? Blocks.ROOTED_DIRT : taiga ? Blocks.PODZOL : Blocks.MOSS_BLOCK;
+            world.setBlock(p.below(), soil.defaultBlockState(), 2);
         }
     }
 

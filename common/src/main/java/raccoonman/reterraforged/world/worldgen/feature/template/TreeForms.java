@@ -17,6 +17,7 @@ final class TreeForms {
     private final int height;
     private final Family family;
     private final boolean wisteria;
+    private final ForestGenome.Growth growth;
     private final Habit habit;
 
     // Families are shared with the imported catalogue. Keep its binary layout unchanged.
@@ -50,12 +51,17 @@ final class TreeForms {
     }
 
     static int[] generate(String wood, Family family, int index) {
-        TreeForms tree = new TreeForms(wood, family, index);
+        return generate(wood, family, index, false);
+    }
+
+    static int[] generate(String wood, Family family, int index, boolean inherited) {
+        TreeForms tree = new TreeForms(wood, family, index, inherited);
         tree.grow();
         return tree.finish();
     }
 
-    private TreeForms(String wood, Family family, int index) {
+    private TreeForms(String wood, Family family, int index, boolean inherited) {
+        this.growth = inherited ? ForestGenome.sample(family.name(), ((long) wood.hashCode() << 32) ^ index ^ 0x931BF47BL) : null;
         this.random = new SplittableRandom(((long) wood.hashCode() << 32) ^ index ^ 0x4AB58BD15B781349L);
         this.family = family;
         this.habit = Habit.of(wood, family);
@@ -109,7 +115,7 @@ final class TreeForms {
         boolean flat = family == Family.SAVANNA || family == Family.BAOBAB || habit == Habit.UMBRELLA;
         int crownDepth = pine || flat ? 1 : Math.min(3, 1 + stage / 2);
         int top = height - 1 - crownDepth;
-        int fork = Math.min(top - 1, Math.max(1, (int) (top * random.nextDouble(0.33, 0.56))));
+        int fork = Math.min(top - 1, Math.max(1, (int) (top * (growth == null ? random.nextDouble(0.33, 0.56) : growth.fork()))));
         if (habit == Habit.UMBRELLA || habit == Habit.BOTTLE) fork = Math.max(1, top * 3 / 5);
         if (habit == Habit.FLOWERING) fork = Math.max(1, top / 3);
         double lean = pine ? 0 : random.nextDouble(0.1, 0.55 + stage * 0.34);
@@ -119,11 +125,12 @@ final class TreeForms {
         branch(joint, leader);
         if (stage >= 3 || (stage >= 2 && habit == Habit.STILTS)) {
             // The lower trunk flares around the anchor. Every foot is checked by the placer.
-            int feet = stage == 5 || family == Family.BAOBAB || habit == Habit.STILTS ? 4 : stage - 2;
+            int feet = stage == 5 || family == Family.BAOBAB || habit == Habit.STILTS ? 4 : growth == null ? stage - 2 : growth.roots();
             for (int i = 0; i < feet; i++) {
                 Point root = origin.offset((i + stage) * Math.PI / 2, 1, 0);
                 int rise = random.nextInt(1, stage);
-                if (stage == 5 && family != Family.SLENDER) rise += fork / 2;
+                if (stage == 5 && family != Family.SLENDER) rise += growth == null ? fork / 2 : fork / 4;
+                if (growth != null && habit != Habit.BOTTLE && habit != Habit.STILTS) rise = Math.min(rise, stage == 5 ? 4 : 2);
                 rise = Math.min(rise, fork);
                 Point trunk = along(origin, joint, rise / (double) fork);
                 branch(root, new Point(trunk.x + root.x, rise, trunk.z + root.z));
@@ -164,10 +171,11 @@ final class TreeForms {
         };
         if (habit == Habit.FLOWERING || habit == Habit.UMBRELLA) spread = 0.48;
         if (habit == Habit.LOW) spread = 0.33;
+        if (growth != null) spread *= growth.spread();
         double reach = Math.min(9.0, height * spread * random.nextDouble(0.91, 1.18));
         double size = Math.min(3.7, 1.08 + 0.5 * stage);
         double depth = size * (flat ? 0.49 : slender ? 0.92 : draped ? 0.62 : 0.74);
-        int limbs = stage + random.nextInt(2, 5);
+        int limbs = stage + (growth == null ? random.nextInt(2, 5) : growth.branches());
         if (habit == Habit.UMBRELLA) limbs += 3;
         if (habit == Habit.LOW) size *= 0.73;
         boolean forked = slender && random.nextInt(4) != 0;
@@ -199,6 +207,7 @@ final class TreeForms {
     private void conifer(int top, double angle) {
         int start = (int) (top * (family == Family.REDWOOD ? 0.44 : random.nextDouble(0.2, 0.36)));
         double base = Math.min(5.4, top * random.nextDouble(0.12, 0.21));
+        if (growth != null) base *= growth.spread();
         if (stage == 1) base = random.nextDouble(1.65, 2.6);
         if (habit == Habit.SPIRE && stage >= 2) {
             start = Math.max(2, top / 3);
@@ -212,7 +221,7 @@ final class TreeForms {
         for (int y = Math.max(2, start); y < top; y += step) {
             double length = base * (top - y) / (top - Math.max(2, start));
             Point stem = new Point(0, y, 0);
-            int branches = random.nextInt(3, 6);
+            int branches = growth == null ? random.nextInt(3, 6) : growth.branches();
             for (int i = 0; i < branches; i++) {
                 double heading = angle + i * 2 * Math.PI / branches;
                 Point tip = stem.offset(heading, length * random.nextDouble(0.7, 1.15), 0);
@@ -334,6 +343,7 @@ final class TreeForms {
     }
 
     private void tuft(Point tip, double width, double depth, boolean draped) {
+        if (growth != null) width *= growth.foliage();
         double rz = width * random.nextDouble(0.76, 1.18);
         int radius = (int) Math.ceil(Math.max(width, rz));
         int rise = (int) Math.ceil(depth);

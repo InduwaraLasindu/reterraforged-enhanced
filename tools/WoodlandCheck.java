@@ -71,6 +71,9 @@ class WoodlandCheck {
             Set<Long> hashes = new HashSet<>();
             for (int i = 0; i < TreeForms.STAGES * TreeForms.PER_STAGE; i++) {
                 int[] tree = TreeForms.generate(v[0], family, i);
+                int[] inherited = TreeForms.generate(v[0], family, i, true);
+                verify(inherited, v[0].endsWith(":bamboo_log"));
+                assert Arrays.equals(inherited, TreeForms.generate(v[0], family, i, true));
                 assert hashes.add(verify(tree, v[0].endsWith(":bamboo_log"))) : v[0] + " " + i;
             }
             assert hashes.size() > 200;
@@ -89,6 +92,6 @@ class WoodlandCheck {
         assert open > 750000 && core > 10000 && edge > core;
         assert ForestDensity.groveStage(1, 0, 99) == 5;
         assert ForestDensity.groveStage(1, 3, 99) <= 1;
-        System.out.printf("%d woods, %d forms. Plains mask %d open, %d core, %d edge%n", keys.size(), total, open, core, edge);
+        System.out.printf("%d woods, %d legacy and inherited forms each. Plains mask %d open, %d core, %d edge%n", keys.size(), total, open, core, edge);
     }
 }
