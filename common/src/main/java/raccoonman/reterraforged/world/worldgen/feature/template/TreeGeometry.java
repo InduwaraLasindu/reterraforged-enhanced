@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.FeatureTemplate;
 
-final class TreeGeometry {
+public final class TreeGeometry {
     // Only compiled by the camera harness. Flat raised test plots are disposable.
     public static int specimen(net.minecraft.server.level.ServerLevel world,int kind,int x,int z,int band,int index) {
         var style=SculptedCrown.Style.values()[kind];
@@ -58,7 +58,7 @@ final class TreeGeometry {
             states[29]=BuiltInRegistries.BLOCK.getOptional(Identifier.parse("minecraft:pink_stained_glass")).orElse(Blocks.GLASS).defaultBlockState();
             states[30]=BuiltInRegistries.BLOCK.getOptional(Identifier.parse("minecraft:purple_stained_glass_pane")).orElse(Blocks.GLASS).defaultBlockState();
             states[31]=BuiltInRegistries.BLOCK.getOptional(Identifier.parse("minecraft:magenta_stained_glass_pane")).orElse(Blocks.GLASS).defaultBlockState();
-            if (states[FIRST_BARK] == null) addWood(states,FIRST_BARK,log,mirror,rotation);
+            if (states[FIRST_BARK] == null) addWood(states,FIRST_BARK,log,Mirror.NONE,rotation);
             String key = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
             var fence = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(key.replaceFirst("_log$", "_fence")))
                 .map(block -> block.defaultBlockState())
