@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - 华丽（旧版）",
   "reterraforged.gui.preset.default.name": "默认",
   "reterraforged.gui.preset.archipelago.name": "群岛",
+  "reterraforged.gui.preset.living.name": "生机林地",
+  "reterraforged.gui.preset.living.description": "原版树木模板、更新中的森林、相连的湖泊和受侵蚀的山脊。开启程序化树木可使用雕琢树冠。请创建新世界。",
   "reterraforged.gui.preset.sculpted.name": "雕琢林地",
   "reterraforged.gui.preset.sculpted.description": "河源地形，搭配分枝白桦、橡树、热带树木、垂柳和紫藤。请在新世界中使用。",
   "reterraforged.gui.preset.headwaters.name": "河源",
