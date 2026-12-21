@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - 华丽（旧版）",
   "reterraforged.gui.preset.default.name": "默认",
   "reterraforged.gui.preset.archipelago.name": "群岛",
+  "reterraforged.gui.preset.sculpted.name": "雕琢林地",
+  "reterraforged.gui.preset.sculpted.description": "河源地形，搭配分枝白桦、橡树、热带树木、垂柳和紫藤。请在新世界中使用。",
   "reterraforged.gui.preset.headwaters.name": "河源",
   "reterraforged.gui.preset.headwaters.description": "风化山脊、蜿蜒河流与林间空地。使用原始树木库。建议在新世界中从第 3 级开始。",
   "reterraforged.gui.preset.wildlandsForests.name": "荒野森林",

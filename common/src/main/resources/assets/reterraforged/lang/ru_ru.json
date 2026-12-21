@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (старый)",
   "reterraforged.gui.preset.default.name": "По умолчанию",
   "reterraforged.gui.preset.archipelago.name": "Архипелаг",
+  "reterraforged.gui.preset.sculpted.name": "Фигурные рощи",
+  "reterraforged.gui.preset.sculpted.description": "Верховья с берёзами, дубами, тропическими деревьями, плакучими ивами и фиолетовыми глициниями. Создайте новый мир.",
   "reterraforged.gui.preset.headwaters.name": "Верховья",
   "reterraforged.gui.preset.headwaters.description": "Выветренные хребты, извилистые реки и лесные поляны. Исходные модели деревьев. Начните с масштаба 3 в новом мире.",
   "reterraforged.gui.preset.wildlandsForests.name": "Леса Диких земель",
