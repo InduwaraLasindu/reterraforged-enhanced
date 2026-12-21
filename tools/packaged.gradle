@@ -1,0 +1,18 @@
+plugins {
+    id 'java'
+    id "dev.architectury.loom-no-remap" version "1.17.495"
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    implementation("net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}") { exclude group: "net.fabricmc", module: "fabric-loader" }
+}
+loom {
+    runs {
+        client {
+            vmArg "-Drtf.clienttest=rtf-test"
+            programArgs "--width","1600","--height","900"
+        }
+    }
+}
