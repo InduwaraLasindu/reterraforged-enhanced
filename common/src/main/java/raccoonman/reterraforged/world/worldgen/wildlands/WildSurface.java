@@ -28,6 +28,10 @@ public final class WildSurface {
     private final Caverns caves;
     private final boolean epic;
     private final int level;
+    private final Headwaters profile;
+    private final boolean headwaters;
+    private final raccoonman.reterraforged.world.worldgen.cell.heightmap.Heightmap terrain;
+    private final double patchScale;
     private final raccoonman.reterraforged.data.worldgen.preset.settings.MiscellaneousSettings.SnowLine snow;
     private final Badlands formation;
     private final Sinkhole sink;
@@ -55,6 +59,10 @@ public final class WildSurface {
         top = ctx.preset.world().properties.worldHeight - 1;
         var cp = chunk.getPos();
         var map = ctx.generator.getHeightmap();
+        terrain = map;
+        profile = ctx.preset.miscellaneous().headwaters;
+        headwaters = ctx.preset.miscellaneous().watershed();
+        patchScale = profile.patchSize() / 100.0;
         int ox = cp.getBlockX(0), oz = cp.getBlockZ(0);
         lake = map.landforms().basin(map, ox, oz);
         epic = ctx.preset.miscellaneous().epic();
@@ -187,6 +195,7 @@ public final class WildSurface {
     private Sinkhole sinkhole(raccoonman.reterraforged.world.worldgen.cell.heightmap.Heightmap map) {
         Sinkhole hole = Sinkhole.at(caves);
         if (hole == null || bottom + 10 >= caves.y()) return null;
+        if (headwaters && Hillslope.hardness(seed,caves.cx(),caves.cz()) > 0.52) return null;
         Cell sample = new Cell();
         for (int i = -1; i < 16; i++) {
             double a = Math.PI * i / 8;
@@ -225,7 +234,7 @@ public final class WildSurface {
     }
 
     private Block shore(int x, int z, int h, double patch, boolean inland) {
-        double grain = Scatter.fleck(seed + 58, x, z);
+        double grain = headwaters ? Weathering.patch(seed+58,x,z,patchScale) : Scatter.fleck(seed + 58, x, z);
         double bar = 0.64 * patch + grain;
         if (h >= 1 && bar < -0.32) return h > 1 ? GRASS_BLOCK : COARSE_DIRT;
         if (inland && h < 0 && bar < -0.32) return CLAY;
@@ -235,6 +244,16 @@ public final class WildSurface {
     }
 
     private Block rock(int x, int y, int z, double steep, double grains) {
+        if (headwaters) {
+            double hardness = Hillslope.hardness(seed,x,z);
+            double layer = Weathering.stratum(seed,x,y,z);
+            double band = Math.sin(layer*0.21 + 1.2*hardness);
+            double fissure = Weathering.joint(seed,x,y,z);
+            double contrast = 0.54*band + 0.38*grains + 0.35*(hardness-0.5);
+            if (hardness > 0.54 && (contrast < -0.42 || fissure > 0.85 && steep > 1)) return DEEPSLATE;
+            if (hardness < 0.34 && fissure > 0.59 && steep < 1.16) return COBBLESTONE;
+            return contrast > 0.43 ? ANDESITE : STONE;
+        }
         double seam = noise(seed - 192, x + y * 0.29, z - y * 0.17, 61)
             + 0.28 * noise(seed + 61, x - y * 0.34, z, 11) + 0.18 * grains;
         if (seam < -0.38) return DEEPSLATE;
@@ -258,7 +277,7 @@ public final class WildSurface {
         double slope = gradient * 0.73 + 0.27 * Math.min(2.5, cell.gradient * scale / 163.0);
         double hollow = Math.clamp((east + west + north + south - 4 * sample(i, a, b)) / 9, -1, 1);
         double patch = 0.76 * noise(seed + 591, x, z, 45) + 0.24 * noise(seed + 434, x, z, 12);
-        double grains = Scatter.fleck(seed + 712, x, z);
+        double grains = headwaters ? Weathering.patch(seed+712,x,z,patchScale) : Scatter.fleck(seed + 712, x, z);
         double tx = (x & 15) / 16.0, tz = (z & 15) / 16.0;
         double water = mix(mix(wet[0], wet[1], tx), mix(wet[2], wet[3], tx), tz);
         boolean submerged = !read(y).getFluidState().isEmpty();
@@ -269,8 +288,8 @@ public final class WildSurface {
             && (water + grains * 0.12 > 0.12 || river || coast);
         // Both sides borrow from the same resolved biome field. Special biomes, caves,
         // and water never donate a terrestrial material to an unrelated column.
-        int sx = Scatter.site(seed, x, z, true) - ((x >> 4) * 2) + 2;
-        int sz = Scatter.site(seed, x, z, false) - ((z >> 4) * 2) + 2;
+        int sx = (headwaters ? Weathering.site(seed,x,z,true) : Scatter.site(seed, x, z, true)) - ((x >> 4) * 2) + 2;
+        int sz = (headwaters ? Weathering.site(seed,x,z,false) : Scatter.site(seed, x, z, false)) - ((z >> 4) * 2) + 2;
         Province other = neighbours[sz * 7 + sx];
         Province biome = switch (other) {
             case SPECIAL, SEA, BEACH, RIVER -> local;
@@ -287,12 +306,35 @@ public final class WildSurface {
         double holding = 0.86 + 0.42 * ramp(0.9, 1.6, altitude) + 0.31 * run
             + 0.24 * hollow + 0.32 * grains;
         double exposure = slope + 0.20 * patch + 0.37 * grains + 0.61 * ramp(0.50, 1.04, altitude);
+        double damp = 0.5, talus = 0, cover = 0;
+        if (headwaters) {
+            var soil = terrain.landforms().soil(terrain,x,z);
+            double wind = Math.tanh((east-west + 0.24*(south-north))/16);
+            damp = Weathering.moisture(soil,cell.regionMoisture,water,hollow,wind,profile.rainShadow()*0.01);
+            talus = Weathering.scree(soil,hollow,slope);
+            cover = 0.9*damp + 0.36*hollow + 0.45*talus - 0.45*soil.hard() - 0.18*soil.cut();
+            line += Weathering.snowBias(damp,wind,snow.height-sea);
+            if (local == Province.ICE) line -= 0.11*(snow.height-sea);
+            if (desert) line += 0.22*(snow.height-sea);
+            holding = Math.clamp(holding + 0.19*(damp-0.5) - 0.14*wind,0.42,1.28);
+            exposure += 0.055 - 0.18*cover;
+        }
         Block skin, base;
         int depth = 2;
         boolean bands = false, crag = false;
         if (submerged || bank && slope < 0.69 && local != Province.MARSH) {
             skin = desert ? (mesa ? RED_SAND : SAND)
                 : slope > 1.05 ? STONE : shore(x, z, h, patch, river || !coast);
+            if (headwaters && !desert && (submerged || h <= 1)) {
+                double energy = slope + 0.24*patch + 0.10*grains + 0.14*(1 - hollow);
+                if (coast && !river) {
+                    skin = energy > 0.85 ? ANDESITE : energy > 0.49 ? GRAVEL
+                        : damp > 0.79 && energy < 0.14 ? MUD : SAND;
+                } else if (river) {
+                    skin = energy > 0.78 ? STONE : energy > 0.38 ? GRAVEL :
+                        energy < 0.07 && damp > 0.6 ? CLAY : SAND;
+                }
+            }
             base = skin == SAND ? SANDSTONE : skin == RED_SAND ? RED_SANDSTONE
                 : skin == GRASS_BLOCK || skin == COARSE_DIRT ? DIRT : STONE;
         } else if (h < 0) return;
@@ -305,6 +347,14 @@ public final class WildSurface {
             base = mesa ? RED_SANDSTONE : SANDSTONE;
             skin = exposure > 0.86 ? base : mesa ? RED_SAND : SAND;
             depth = bands ? 14 : 3;
+        } else if (headwaters && !desert && h < 4 && damp > 0.65 && slope < 0.24
+                && (local == Province.MARSH || water > 0.27 && cell.riverMask < 0.82)) {
+            skin = patch + 0.25*grains > 0.12 ? MUD : GRASS_BLOCK;
+            base = DIRT;
+        } else if (headwaters && !desert && talus > 0.21 && altitude < 1.06) {
+            skin = talus > 0.54 || grains > 0.24 ? COBBLESTONE : GRAVEL;
+            base = ANDESITE;
+            depth = 2 + (int)(3*talus);
         } else if (exposure > 0.69 || altitude > 1.02 + 0.12 * grains) {
             skin = base = rock(x, bed, z, slope, grains);
             crag = true;
@@ -312,7 +362,12 @@ public final class WildSurface {
         } else {
             // Intermediate scree and exposed soil break up long stone/grass stair steps,
             // including cliffs that stay wholly inside a single biome.
-            double soil = Scatter.fleck(seed + 778, x, z) + patch * 0.36;
+            double soil = (headwaters ? Weathering.patch(seed+778,x,z,patchScale) : Scatter.fleck(seed + 778, x, z)) + patch * 0.36;
+            if (headwaters) {
+                depth = Math.clamp(2 + (int)Math.round(2.4*cover - 1.3*slope),1,5);
+                if (biome == Province.WOOD || biome == Province.PINE || biome == Province.JUNGLE)
+                    soil += 0.55*(0.5-damp) + 0.12*(0.5-Relief.stands(seed,x,z,true));
+            }
             base = DIRT;
             if (exposure > 0.53 && soil > -0.27) {
                 skin = soil > 0.30 ? GRAVEL : COARSE_DIRT;
@@ -423,6 +478,10 @@ public final class WildSurface {
     }
 
     private Strata band(int x, int y, int z) {
+        if (headwaters) {
+            int t = Math.floorMod((int)Math.floor(Weathering.stratum(seed,x,y,z)),47);
+            return t < 4 || t >= 26 && t < 29 ? Strata.CHALK : t < 14 || t >= 38 ? Strata.OCHRE : Strata.SIENNA;
+        }
         int strata = Math.floorMod(y + (int) Math.round(3 * noise(seed + 415, x, z, 87)
             + noise(seed + 59, x, z, 23)), 31);
         if (strata < 5 || strata >= 15 && strata < 19) return Strata.CHALK;
@@ -494,8 +553,11 @@ public final class WildSurface {
         }
         int h = roof - floor;
         boolean base = stone(read(floor)), cap = stone(read(roof + 1));
-        if (base) set(floor, palette.pick(key, seed, x, floor, z));
-        if (cap) set(roof + 1, palette.pick(key, seed, x, roof, z));
+        if (headwaters && palette == Strata.VAULT) {
+            if (base) set(floor,rock(x,floor,z,0.7,Weathering.patch(seed+712,x,z,patchScale)));
+            if (cap) set(roof+1,rock(x,roof+1,z,1.4,Weathering.patch(seed+712,x,z,patchScale)));
+        } else if (base) set(floor, palette.pick(key, seed, x, floor, z));
+        if (cap && !(headwaters && palette == Strata.VAULT)) set(roof + 1, palette.pick(key, seed, x, roof, z));
         if (h < 9) return;
         double flute = noise(caves.salt() - 57, x, z, 6);
         int count = (int) (Math.min(h * 0.32, 14) * ramp(0.31, 0.92, flute));
@@ -505,7 +567,10 @@ public final class WildSurface {
         if (base) for (int k = 1; k <= count / 2 && read(floor + k).isAir(); k++) set(floor + k, tip);
         if (base && palette == Strata.GROTTO && flute < -0.29) {
             set(floor, MOSS_BLOCK);
-            if (unit(seed + 223, x, z) < 0.065 && read(floor + 1).isAir()) set(floor + 1, SHROOMLIGHT);
+            if (headwaters && cave.is(Biomes.LUSH_CAVES) && cap && read(roof).isAir()
+                    && unit(seed + 223,x,z) < 0.047 && read(roof+1).isFaceSturdy(chunk,p.setY(roof+1),net.minecraft.core.Direction.DOWN)) {
+                chunk.setBlockState(p.setY(roof),CAVE_VINES.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.BERRIES,true));
+            } else if (!headwaters && unit(seed + 223, x, z) < 0.065 && read(floor + 1).isAir()) set(floor + 1, SHROOMLIGHT);
         }
     }
 }
