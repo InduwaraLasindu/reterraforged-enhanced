@@ -69,7 +69,7 @@ public final class ForestDecoration {
                 && (Object) world.getLevel().getChunkSource().randomState() instanceof RTFRandomState state
                 && state.preset() != null) {
             var settings = state.preset().miscellaneous();
-            if (settings.enhancedTreeLibrary && settings.forestEcosystem) {
+            if (settings.enhancedTreeLibrary && (settings.forestEcosystem || settings.watershed())) {
                 GeneratorContext context = state.generatorContext();
                 if (context != null && context.cache != null) next = new ForestDecoration(region, chunk, context);
             }
@@ -185,7 +185,14 @@ public final class ForestDecoration {
         }
         double chance = TreePlacementEngine.waterWeight(distance, suitability);
         chance *= Field.mix(1.0, TreePlacementEngine.mountainWeight(level.getSeed(), x, z), exposure);
-        var habitat = new Habitat(slope, cell.regionMoisture, interior, bank,
+        double moisture = cell.regionMoisture;
+        if (settings.watershed()) {
+            double disturbance = raccoonman.reterraforged.world.worldgen.wildlands.Weathering.disturbance(level.getSeed(),x,z);
+            chance *= 1 - 0.68*disturbance;
+            interior *= 1 - 0.90*disturbance;
+            moisture = Math.clamp(moisture + 0.20*Field.ramp(12,2,distance) - 0.11*exposure,0,1);
+        }
+        var habitat = new Habitat(slope, moisture, interior, bank,
             limit - pos.getY(), !level.getFluidState(pos.below()).isEmpty());
         int stage = engine.stage(site, habitat, chance);
         return exposure > 0.6 ? Math.min(stage, 2) : stage;
@@ -203,7 +210,7 @@ public final class ForestDecoration {
     private record Species(Block wood, Block leaves) {}
 
     private Species guest(Site site, BlockPos pos, Block log) {
-        if (!engine.guest(site.x(), site.z())) return null;
+        if (settings.watershed() || !engine.guest(site.x(), site.z())) return null;
         var biome = level.getBiome(pos);
         if (log == Blocks.SPRUCE_LOG && (biome.is(Biomes.TAIGA) || biome.is(Biomes.OLD_GROWTH_PINE_TAIGA)
                 || biome.is(Biomes.OLD_GROWTH_SPRUCE_TAIGA))) return new Species(Blocks.CHERRY_LOG, Blocks.CHERRY_LEAVES);
@@ -220,7 +227,7 @@ public final class ForestDecoration {
             boolean nativeTree, Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs,
             BiConsumer<BlockPos, BlockState> foliage) {
         String wood = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
-        if (!settings.proceduralTrees) {
+        if (settings.watershed() || !settings.proceduralTrees) {
             switch (TreeForms.Habit.of(wood, family)) {
                 case CANES, JOSHUA, UMBRELLA, LOW, STILTS -> { return Placement.ORIGINAL; }
                 default -> {}
@@ -248,6 +255,7 @@ public final class ForestDecoration {
             band = height <= 4 ? Math.min(1, stage) : stage;
         }
         if (best < 0) return Placement.CLEARING;
+        if (settings.watershed() && !safeArea(anchor,0)) return Placement.ORIGINAL;
         claimed |= 1 << best;
         Species visitor = band >= 2 ? guest(sites.get(best), anchor, log.getBlock()) : null;
         if (visitor != null && (leaves.is(Blocks.SPRUCE_LEAVES) || leaves.is(Blocks.OAK_LEAVES))) {
@@ -272,6 +280,12 @@ public final class ForestDecoration {
         var crown = leaves.get().defaultBlockState();
         var family = TreeGeometry.family(trunk, crown);
         if (family == null) return;
+        if (settings.watershed()) {
+            switch (TreeForms.Habit.of(palette.log(),family)) {
+                case CANES, JOSHUA, UMBRELLA, LOW, STILTS -> { return; }
+                default -> {}
+            }
+        }
         // Keep the provider's existing soil. The same preflight and structure checks apply.
         TreeGeometry.placePlanned(this, site, stage, family, pos, trunk, crown, true, below -> {}, write, write);
     }
