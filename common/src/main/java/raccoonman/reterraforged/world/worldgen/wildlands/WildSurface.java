@@ -118,7 +118,10 @@ public final class WildSurface {
             Cell cell = tile.getCell(x, z);
             int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x & 15, z & 15);
             if (y < bottom + 6 || y > top - 1) continue;
-            Province biome = Province.of(biomes.apply(p.set(x, y, z)), cell);
+            var owner = biomes.apply(p.set(x, y, z));
+            // The foreign surface rule has already run. Its top, filler and features are one unit.
+            if (headwaters && !owner.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) continue;
+            Province biome = Province.of(owner, cell);
             if (biome == Province.SPECIAL) continue;
             int key = epic ? -1 : Strata.recipe(seed, x, z, cell.gradient);
             boolean tarn = lake.water() > 0 && lake.distance(x, z) < 1.15;

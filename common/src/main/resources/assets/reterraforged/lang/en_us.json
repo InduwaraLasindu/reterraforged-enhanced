@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (Legacy)",
   "reterraforged.gui.preset.default.name": "Default",
   "reterraforged.gui.preset.archipelago.name": "Archipelago",
+  "reterraforged.gui.preset.sculpted.name": "Sculpted Groves",
+  "reterraforged.gui.preset.sculpted.description": "Headwaters with forked birches, layered oaks, tropical trees, weeping willows and decorative purple wisteria. Use in a new world.",
   "reterraforged.gui.preset.headwaters.name": "Headwaters",
   "reterraforged.gui.preset.headwaters.description": "Weathered ridges, winding rivers and woodland clearings. Uses the original tree library. Start with scale 3 in a new world.",
   "reterraforged.gui.preset.wildlandsForests.name": "Wildlands Forests",

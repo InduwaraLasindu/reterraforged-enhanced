@@ -49,6 +49,8 @@ jobs:
       - name: Tree shapes, landforms and biome scatter
         run: |
           python3 tools/checkwoodland.py
+          java -m jdk.compiler/com.sun.tools.javac.Main -d /tmp/check-crowns common/src/main/java/raccoonman/reterraforged/world/worldgen/feature/template/SculptedCrown.java tools/CheckCrown.java
+          java -Xmx512m -cp /tmp/check-crowns raccoonman.reterraforged.world.worldgen.feature.template.CheckCrown
           bash tools/checkhighlands.sh
       - name: Build
         run: chmod +x gradlew && { ./gradlew build --console=plain || { echo "build failed, trying again"; sleep 30; ./gradlew build --console=plain; }; }
@@ -83,7 +85,7 @@ jobs:
       matrix:
         loader: [fabric, neoforge]
     env:
-      PRESET: wildlands-headwaters
+      PRESET: sculpted
       SEED: '20261013'
       SKIP_SELFTEST: '1'
       SKIP_STRUCTURES: '1'
@@ -112,7 +114,8 @@ jobs:
           STREAMSFLOW=1 JAVA="$JAVA_HOME/bin/java" /usr/bin/time -v bash tools/servertest.sh "$LOADER"
           python3 tools/checkwildlands.py "$LOADER"
           unzip -p "run/server-$LOADER/reterraforged-preset.zip" '*preset.json' > /tmp/preset.json
-          grep -F '"headwaters"' /tmp/preset.json >/dev/null
+          python3 -c "import json; assert json.load(open('/tmp/preset.json'))['miscellaneous']['headwaters']['revision']==2"
+          grep -F '[RTF crown]' "run/server-$LOADER/console.log"
           grep -F '[RTF Highlands] Surface sampling active' "run/server-$LOADER/console.log"
       - uses: actions/upload-artifact@v7
         if: always()

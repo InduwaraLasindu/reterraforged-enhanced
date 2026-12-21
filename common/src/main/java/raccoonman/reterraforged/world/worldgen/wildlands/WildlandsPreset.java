@@ -19,6 +19,12 @@ public final class WildlandsPreset {
         return p;
     }
 
+    public static Preset sculpted() {
+        Preset p = headwaters();
+        p.miscellaneous().headwaters = new Headwaters(2,2,65,100,65,true,true,false);
+        return p;
+    }
+
     public static Preset forests() {
         Preset p = create();
         p.miscellaneous().forestEcosystem = true;
