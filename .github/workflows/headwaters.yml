@@ -72,6 +72,44 @@ jobs:
             delivery/*
           if-no-files-found: ignore
 
+  provider:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: delivery
+      - name: Check provider-owned blocks after decoration
+        env:
+          MODS: "biomes-o-plenty@Gk4Mf9ak terrablender@H1lq3W61"
+          PRESET: wildlands-headwaters
+          SKIP_SELFTEST: '1'
+          SKIP_STRUCTURES: '1'
+          SEED: '20261013'
+        run: |
+          (cd delivery && sha256sum -c SHA256SUMS)
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          mkdir -p fabric/build/libs
+          cp delivery/*-fabric-*.jar fabric/build/libs/
+          JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh fabric
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: provider
+          path: |
+            run/server-fabric/rtf-biomemods-*.txt
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/heights-fabric.txt
   # Keep the fixed-seed gameplay check on the tree/terrain integration PRs and on manual test runs.
   wildlands:
     name: Headwaters (${{ matrix.loader }})
@@ -85,7 +123,7 @@ jobs:
     env:
       PRESET: wildlands-headwaters
       SEED: '20261013'
-      SKIP_SELFTEST: '1'
+      SKIP_SELFTEST: ''
       SKIP_STRUCTURES: '1'
       LOADER: ${{ matrix.loader }}
     steps:

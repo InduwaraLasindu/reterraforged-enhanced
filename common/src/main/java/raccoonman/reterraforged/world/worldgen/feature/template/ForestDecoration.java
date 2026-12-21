@@ -237,6 +237,9 @@ public final class ForestDecoration {
         BlockPos anchor = null;
         var biome = level.getBiome(origin);
         if (biome.is(EXCLUDED)) return Placement.ORIGINAL;
+        // A mod feature can supply its own surface, trunk and root contract. Leave its palette in place.
+        if (settings.watershed() && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))
+            return Placement.ORIGINAL;
         Block ground = level.getBlockState(origin.below()).getBlock();
         for (int i = 0; i < sites.size(); i++) {
             if ((claimed & (1 << i)) != 0) continue;
@@ -300,6 +303,7 @@ public final class ForestDecoration {
             if (level.isOutsideBuildHeight(pos) || !level.getBlockState(pos).getFluidState().isEmpty()) continue;
             var biome = level.getBiome(pos);
             if (biome.is(EXCLUDED)) continue;
+            if (settings.watershed() && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) continue;
             if (TERRA_BLENDER || LITHOSTITCHED) {
                 var key = biome.unwrapKey().orElse(null);
                 if (key != null && !key.identifier().getNamespace().equals("minecraft")) {
