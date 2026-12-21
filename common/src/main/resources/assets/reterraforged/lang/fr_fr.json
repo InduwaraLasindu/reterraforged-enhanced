@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (ancien)",
   "reterraforged.gui.preset.default.name": "Par défaut",
   "reterraforged.gui.preset.archipelago.name": "Archipel",
+  "reterraforged.gui.preset.living.name": "Bosquets vivants",
+  "reterraforged.gui.preset.living.description": "Arbres du catalogue, forêts en régénération, lacs reliés et crêtes érodées. Activez les arbres procéduraux pour des cimes sculptées. Créez un nouveau monde.",
   "reterraforged.gui.preset.sculpted.name": "Bosquets sculptés",
   "reterraforged.gui.preset.sculpted.description": "Hautes sources avec bouleaux, chênes, arbres tropicaux, saules pleureurs et glycines violettes. Créez un nouveau monde.",
   "reterraforged.gui.preset.headwaters.name": "Hautes sources",

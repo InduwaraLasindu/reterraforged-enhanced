@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (старий)",
   "reterraforged.gui.preset.default.name": "Типово",
   "reterraforged.gui.preset.archipelago.name": "Архіпелаг",
+  "reterraforged.gui.preset.living.name": "Живі гаї",
+  "reterraforged.gui.preset.living.description": "Оригінальні шаблони дерев, відновлення лісів, сполучені озера й розмиті хребти. Для фігурних крон увімкніть процедурні дерева. Створіть новий світ.",
   "reterraforged.gui.preset.sculpted.name": "Фігурні гаї",
   "reterraforged.gui.preset.sculpted.description": "Верхів’я з березами, дубами, тропічними деревами, плакучими вербами й фіолетовими гліциніями. Створіть новий світ.",
   "reterraforged.gui.preset.headwaters.name": "Верхів’я",
