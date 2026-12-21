@@ -2,7 +2,7 @@ name: Headwaters forest and mountain gallery
 
 on:
   push:
-    branches: [validation/highlands-portraits-canopy]
+    branches: [validation/highlands-portraits-provider]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [specimens, forest, modded]
+        scene: [modded]
     env:
       MODS: ${{ matrix.scene == 'modded' && 'biomes-o-plenty@Gk4Mf9ak terrablender@H1lq3W61' || '' }}
       SCENE: ${{ matrix.scene }}
@@ -47,7 +47,7 @@ jobs:
         run: |
           sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
           chmod +x gradlew
-          ./gradlew :fabric:assemble --console=plain
+          ./gradlew :fabric:assemble --console=plain || { sleep 45; ./gradlew :fabric:assemble --console=plain; }
       - name: Generate Sculpted Groves on the server
         run: |
           sed -i '/RTF heights/s/ 300 / 1200 /' tools/servertest.sh
@@ -106,3 +106,4 @@ jobs:
             run/vegetation-fabric.txt
             run/server-fabric/export.log
             run/server-fabric/reterraforged-preset.zip
+
