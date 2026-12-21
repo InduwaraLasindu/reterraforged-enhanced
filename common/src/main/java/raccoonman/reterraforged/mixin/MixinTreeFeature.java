@@ -27,7 +27,7 @@ abstract class MixinTreeFeature {
     // Keep the native height and clearance checks, plus the outer decorator and leaf-update pass.
     @Inject(method = "doPlace", at = @At(value = "INVOKE", target =
         "Lnet/minecraft/world/level/levelgen/feature/trunkplacers/TrunkPlacer;placeTrunk"
-        + "(Lnet/minecraft/world/level/LevelSimulatedReader;Ljava/util/function/BiConsumer;Lnet/minecraft/util/RandomSource;"
+        + "(Lnet/minecraft/world/level/WorldGenLevel;Ljava/util/function/BiConsumer;Lnet/minecraft/util/RandomSource;"
         + "ILnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/feature/configurations/TreeConfiguration;)Ljava/util/List;"),
         cancellable = true)
     private void reterraforged$treeGeometry(WorldGenLevel level, RandomSource random, BlockPos origin,
@@ -45,7 +45,7 @@ abstract class MixinTreeFeature {
 
     @ModifyArg(method = "doPlace", at = @At(value = "INVOKE", target =
         "Lnet/minecraft/world/level/levelgen/feature/trunkplacers/TrunkPlacer;placeTrunk"
-        + "(Lnet/minecraft/world/level/LevelSimulatedReader;Ljava/util/function/BiConsumer;Lnet/minecraft/util/RandomSource;"
+        + "(Lnet/minecraft/world/level/WorldGenLevel;Ljava/util/function/BiConsumer;Lnet/minecraft/util/RandomSource;"
         + "ILnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/feature/configurations/TreeConfiguration;)Ljava/util/List;"), index = 1)
     private BiConsumer<BlockPos, BlockState> reterraforged$barkFallback(BiConsumer<BlockPos, BlockState> logs,
             @Share("bark") LocalBooleanRef bark) {
