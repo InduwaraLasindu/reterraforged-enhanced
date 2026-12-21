@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful（旧版）",
   "reterraforged.gui.preset.default.name": "デフォルト",
   "reterraforged.gui.preset.archipelago.name": "群島",
+  "reterraforged.gui.preset.living.name": "息づく森",
+  "reterraforged.gui.preset.living.description": "元の樹木テンプレート、再生する森、連なる湖、侵食された尾根。造形された樹冠を使うには手続き型の樹木を有効にしてください。新しいワールドで始めてください。",
   "reterraforged.gui.preset.sculpted.name": "造形の森",
   "reterraforged.gui.preset.sculpted.description": "白樺、オーク、熱帯樹、しだれ柳、紫の藤が生える源流域。新しいワールドで使用してください。",
   "reterraforged.gui.preset.headwaters.name": "源流域",
