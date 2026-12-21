@@ -114,7 +114,13 @@ final class TreeGeometry {
             states[29]=BuiltInRegistries.BLOCK.getOptional(Identifier.parse("minecraft:pink_stained_glass")).orElse(Blocks.GLASS).defaultBlockState();
             states[30]=BuiltInRegistries.BLOCK.getOptional(Identifier.parse("minecraft:purple_stained_glass_pane")).orElse(Blocks.GLASS).defaultBlockState();
             states[31]=BuiltInRegistries.BLOCK.getOptional(Identifier.parse("minecraft:magenta_stained_glass_pane")).orElse(Blocks.GLASS).defaultBlockState();
-            var fence=(log.is(Blocks.BIRCH_LOG)?Blocks.BIRCH_FENCE:Blocks.OAK_FENCE).defaultBlockState();
+            if (states[FIRST_BARK] == null) addWood(states,FIRST_BARK,log,mirror,rotation);
+            String key = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
+            var fence = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(key.replaceFirst("_log$", "_fence")))
+                .map(block -> block.defaultBlockState())
+                .filter(block -> block.hasProperty(BlockStateProperties.EAST) && block.hasProperty(BlockStateProperties.WEST)
+                    && block.hasProperty(BlockStateProperties.NORTH) && block.hasProperty(BlockStateProperties.SOUTH))
+                .orElse(Blocks.OAK_FENCE.defaultBlockState());
             states[32]=fence.setValue(BlockStateProperties.EAST,true).setValue(BlockStateProperties.WEST,true).rotate(rotation);
             states[33]=fence.setValue(BlockStateProperties.NORTH,true).setValue(BlockStateProperties.SOUTH,true).rotate(rotation);
         }
@@ -373,12 +379,12 @@ final class TreeGeometry {
     private static final int[] MAX_STAGE_HEIGHT = {4, 8, 13, 18, 26, 41};
 
     /** Select an intact shape inside the reservation. No resizing or clipping to fit a site. */
-    private record CrownKey(SculptedCrown.Style style, int band, int variant) {}
+    private record CrownKey(String wood, SculptedCrown.Style style, int band, int variant) {}
     private static final java.util.concurrent.ConcurrentMap<CrownKey,TreeGeometry> CROWNS = new java.util.concurrent.ConcurrentHashMap<>();
-    private static final java.util.Set<SculptedCrown.Style> SEEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private static TreeGeometry shaped(SculptedCrown.Style style, int band, int variant) {
-        return CROWNS.computeIfAbsent(new CrownKey(style,band,variant), k -> {
-            int[] a=SculptedCrown.grow(style,band,variant);
+    private static final java.util.Set<String> SEEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static TreeGeometry shaped(String wood, SculptedCrown.Style style, int band, int variant) {
+        return CROWNS.computeIfAbsent(new CrownKey(wood,style,band,variant), k -> {
+            int[] a=SculptedCrown.grow(style,band,variant,wood);
             int height=0, radius=0;
             for (int v:a) {
                 height=Math.max(height,y(v));
@@ -400,29 +406,28 @@ final class TreeGeometry {
         boolean library = forest.settings.watershed();
         Mirror facing = library ? Mirror.NONE : Mirror.values()[random.nextInt(Mirror.values().length)];
         Rotation turning = Rotation.values()[random.nextInt(Rotation.values().length)];
-        if (library && forest.settings.headwaters.revision()==2 && !maple) {
-            var biome = forest.level.getBiome(origin);
-            var style=log.is(Blocks.BIRCH_LOG) ? SculptedCrown.Style.BIRCH
-                :log.is(Blocks.JUNGLE_LOG) ? SculptedCrown.Style.TROPICAL
-                :log.is(Blocks.CHERRY_LOG) ? SculptedCrown.Style.WISTERIA
-                :log.is(Blocks.OAK_LOG) ? (biome.is(net.minecraft.world.level.biome.Biomes.SWAMP)
-                   || biome.is(net.minecraft.world.level.biome.Biomes.RIVER)
-                   || forest.waterDistance(site,origin)<=6 ? SculptedCrown.Style.WILLOW : SculptedCrown.Style.BROAD)
-                :null;
-            if (style!=null) {
-                for (int i=0;i<3;i++) {
-                    int band=Math.max(0,stage-(i==2 ? 1:0));
-                    int index=random.nextInt(SculptedCrown.VARIANTS);
-                    var tree=shaped(style,band,index);
-                    if(tree.voxels.length+2>forest.remaining || !forest.safeArea(origin,tree.radius))continue;
-                    if(tree.place(forest.level,origin,Mirror.NONE,turning,log,leaves,nativeTree,soil,logs,foliage,null)) {
-                        forest.remaining-=tree.voxels.length;
-                        ForestDecoration.planted(wood,origin);
-                        if(SEEN.add(style))RTFCommon.LOGGER.info("[RTF crown] {} tier {} variant {} at {}",style,band,index,origin);
-                        return true;
-                    }
+        if (library && forest.settings.headwaters.revision()==2) {
+            var style = SculptedCrown.style(wood,family.name());
+            if (log.is(Blocks.OAK_LOG)) {
+                var biome = forest.level.getBiome(origin);
+                if (biome.is(net.minecraft.world.level.biome.Biomes.SWAMP)
+                        || biome.is(net.minecraft.world.level.biome.Biomes.RIVER)
+                        || forest.waterDistance(site,origin)<=6) style=SculptedCrown.Style.WILLOW;
+            }
+            for (int i=0;i<3;i++) {
+                int band=Math.max(0,stage-(i==2 ? 1:0));
+                int index=random.nextInt(SculptedCrown.VARIANTS);
+                var tree=shaped(wood,style,band,index);
+                if(tree.voxels.length+2>forest.remaining || !forest.safeArea(origin,tree.radius))continue;
+                if(tree.place(forest.level,origin,Mirror.NONE,turning,log,leaves,nativeTree,soil,logs,foliage,null)) {
+                    forest.remaining-=tree.voxels.length;
+                    ForestDecoration.planted(wood,origin);
+                    if(SEEN.add(wood+"/"+style))RTFCommon.LOGGER.info("[RTF crown] {} {} tier {} variant {} at {}",wood,style,band,index,origin);
+                    return true;
                 }
             }
+            // A blocked niche cannot turn a clump of canes into an oak or replace provider roots.
+            if (specialist || !wood.startsWith("minecraft:")) return false;
         }
         // A single smaller retry also serves an imported family with no exact height match.
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -484,7 +489,10 @@ final class TreeGeometry {
         RandomSource rng = RandomSource.create(site.seed());
         int stage = Math.min(3, site.stage());
         TreeGeometry shape;
-        if (!forest.settings.watershed() && forest.settings.proceduralTrees) {
+        if (forest.settings.watershed() && forest.settings.headwaters.revision()==2) {
+            shape=shaped(BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString(), SculptedCrown.Style.PALM,
+                stage, rng.nextInt(SculptedCrown.VARIANTS));
+        } else if (!forest.settings.watershed() && forest.settings.proceduralTrees) {
             shape = form(BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString(), Family.PALM, stage, rng, true);
         } else {
             var shapes = Family.PALM.candidates(TARGET_HEIGHT[stage], false);
