@@ -1,0 +1,73 @@
+name: Headwaters standard clients
+on:
+  push:
+    branches: [validation/highlands-client-headwaters]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profiles:
+    timeout-minutes: 48
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {mc: '26.2', profile: terrain, java: '25', ref: f8ef68d93a8f9cc84e90b9faa511b9a7e917a996, run: 50783390457}
+          - {mc: '26.3', profile: terrain, java: '25', ref: c9dfea6e2373450cbc05396080deb80f9cb0fbd3, run: 50781973693}
+          - {mc: '1.21.1', profile: terrain, java: '21', ref: 68888f8fd9e26d4552d63c1f77a8ed182e0cccce, run: 50782000144}
+          - {mc: '1.21.11', profile: terrain, java: '21', ref: d0584e5f571d52909f2d56737acbd083f75e4e22, run: 50781987816}
+          - {mc: '26.1.2', profile: terrain, java: '25', ref: 6633be2bf86af20b400c97852389dc224e7da0b3, run: 50783385539}
+    env:
+      PROFILE: ${{ matrix.profile }}
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+      SEED: '20261013'
+      PRESET: wildlands-headwaters
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: delivery
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+      - name: Verify artifacts and generate isolated worlds
+        run: |
+          (cd delivery && sha256sum -c SHA256SUMS && grep -Fx ${{ matrix.ref }} REVISION)
+          mkdir -p fabric/build/libs
+          cp delivery/*-fabric-*.jar fabric/build/libs/
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          export JAVA="$JAVA_HOME/bin/java"
+          sed -i 's/^export PRESET=wildlands$/export PRESET=wildlands-headwaters/' tools/epic-playtest.sh
+          mkdir -p fabric/run/mods
+          bash tools/epic-playtest.sh
+      - name: Save versioned manifests
+        if: always()
+        run: |
+          mkdir -p run/epic
+          find run/server-fabric/mods fabric/run/mods -name '*.jar' -exec sha256sum {} + > run/epic/hashes.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: profile-${{ matrix.mc }}-${{ matrix.profile }}
+          path: |
+            run/epic/*.txt
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/server-fabric/reterraforged-preset.zip
+            run/heights-*.txt
+            run/vegetation-*.txt
+            run/streamsflow-*.txt
+            run/clienttest-fabric/client.log
+            run/clienttest-fabric/rtf-*.png
+          retention-days: 14
