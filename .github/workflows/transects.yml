@@ -1,0 +1,68 @@
+name: Full chunk order checks
+on:
+  push:
+    branches: [validation/living-groves-order-26.4]
+permissions:
+  contents: read
+jobs:
+  transects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [reference, reference-reverse, living, reverse, native, crowns]
+    env:
+      SKIP_STRUCTURES: '1'
+      SKIP_SELFTEST: '1'
+      SEED: '20261013'
+      PRESET: living
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        if: startsWith(matrix.scene, 'reference')
+        with:
+          persist-credentials: false
+          ref: b90a1a270f0c8c54ba77e7ccc08bdbf1d89feadd
+          path: baseline
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Rebuild the matching version with the same probe
+        run: |
+          if [ -d baseline ]; then
+            src=common/src/main/java/raccoonman/reterraforged/server/RTFWorldChecks.java
+            cp "$src" "baseline/$src"
+            cd baseline
+          fi
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          chmod +x gradlew
+          ./gradlew :fabric:assemble --console=plain
+      - name: Sample 4800 ten-block elevation changes and 18432 generated surface columns
+        run: |
+          if [ -d baseline ]; then cd baseline; export PRESET=sculpted; fi
+          if [[ "${{ matrix.scene }}" == native ]]; then export PRESET=living:native; fi
+          if [[ "${{ matrix.scene }}" == crowns ]]; then export PRESET=living:crowns; fi
+          export JAVA_TOOL_OPTIONS="-Dmax.bg.threads=1"
+          if [[ "${{ matrix.scene }}" == *reverse ]]; then export JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTIONS -Drtf.reverseSurvey=true"; fi
+          lscpu | head -24
+          /usr/bin/time -v bash tools/servertest.sh fabric
+          grep -F '[Groves requested chunks]' run/server-fabric/console.log
+          sha256sum run/server-fabric/rtf-{states,profile,area}.txt
+          cat run/server-fabric/rtf-states.txt
+          grep -F '[Highlands transect]' run/server-fabric/console.log
+          grep -F '[Highlands materials]' run/server-fabric/console.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: terrain-${{ matrix.scene }}
+          path: |
+            **/run/server-fabric/console.log
+            **/run/server-fabric/rtf-profile.txt
+            **/run/server-fabric/rtf-states.txt
+            **/run/server-fabric/rtf-area.txt
+            **/run/server-fabric/rtf-heights.txt
