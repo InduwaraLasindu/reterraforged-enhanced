@@ -1,0 +1,107 @@
+name: Highlands forest and mountain gallery
+
+on:
+  push:
+    branches: [validation/highlands-26.4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [forest, alpine]
+    env:
+      SCENE: ${{ matrix.scene }}
+      ALSOFT_DRIVERS: 'null'
+      RTF_CLIENT_WIDTH: '3840'
+      RTF_CLIENT_HEIGHT: '2160'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+      JAVA_TOOL_OPTIONS: '-Djava.awt.headless=true'
+      PRESET: 'wildlands-forests'
+      SEED: '20261013'
+      SKIP_STRUCTURES: '1'
+      SKIP_SELFTEST: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Install the virtual display and Vulkan software rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libgl1-mesa-dri libglx-mesa0 libopenal1 libflite1
+      - name: Verify 81 species and grove distribution
+        run: python tools/checkwoodland.py
+      - name: Build Minecraft 26.4 Fabric
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          chmod +x gradlew
+          ./gradlew :fabric:assemble --console=plain
+      - name: Generate Wildlands Forests on the server
+        run: |
+          sed -i '/RTF heights/s/ 300 / 1200 /' tools/servertest.sh
+          if [ "$SCENE" = forest ]; then
+            export VEGETATION="minecraft:forest minecraft:taiga minecraft:old_growth_pine_taiga minecraft:birch_forest minecraft:cherry_grove minecraft:jungle" VEGETATION_CHUNKS=8
+          fi
+          bash tools/servertest.sh fabric
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("run/server-fabric/reterraforged-preset.zip") as z:
+              assert any(b'"forestEcosystem"' in z.read(n) for n in z.namelist() if n.endswith('.json'))
+          PY
+      - name: Capture ten native 4K landscapes
+        env:
+          STALL: '300'
+        run: |
+          driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -n "$driver"
+          export VK_DRIVER_FILES="$driver"
+          read -r x z <<<"$(awk '$1=="summit" {print $2,$3}' run/heights-fabric.txt)"
+          test -n "$x"
+          export JDK_JAVA_OPTIONS="-Drenderpearl.vulkan.allowcpudevice=true -Drtf.treeGallery=true -Drtf.gallery=$SCENE -Drtf.peakX=$x -Drtf.peakZ=$z -Drtf.showcase.wait=90"
+          xvfb-run -a -s '-screen 0 4096x2304x24 +extension GLX' bash tools/clienttest.sh fabric world
+          ! grep -F '[RTF clienttest] FAIL' run/clienttest-fabric/client.log
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib, struct
+          directory = Path("run/clienttest-fabric")
+          files = sorted(directory.glob("rtf-[0-9][0-9]-*.png"))
+          assert len(files) == 10, (len(files), [p.name for p in files])
+          hashes = set()
+          for number, p in zip([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], files, strict=True):
+              data = p.read_bytes()
+              assert p.name.startswith(f"rtf-{number:02d}-"), p.name
+              assert data[:8] == b"\x89PNG\r\n\x1a\n"
+              assert struct.unpack_from(">II", data, 16) == (3840, 2160), p.name
+              hashes.add(hashlib.sha256(data).digest())
+          assert len(hashes) == 10, "Duplicate screenshots"
+          PY
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: Highlands-${{ matrix.scene }}-4K
+          path: run/clienttest-fabric/rtf-[0-9][0-9]-*.png
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gallery-${{ matrix.scene }}-diagnostics
+          path: |
+            run/clienttest-fabric/client.log
+            run/server-fabric/console.log
+            run/heights-fabric.txt
+            run/vegetation-fabric.txt
+            run/server-fabric/export.log
+            run/server-fabric/reterraforged-preset.zip
