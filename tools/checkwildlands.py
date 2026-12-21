@@ -26,4 +26,9 @@ for test in ("flow", "push on an item after 20 ticks"):
     m = re.search(re.escape(test) + r": downstream (\d+), upstream (\d+), sideways (\d+), none (\d+)", report)
     assert m, test
     along, against, side, still = map(int, m.groups())
-    assert along > 0 and along >= 4 * (against + side + still), (test, m.groups())
+    if "--streams" in sys.argv:
+        assert along > 0 and along >= 4 * (against + side + still), (test, m.groups())
+    else:
+        assert still > 0 and still >= 9 * (along + against + side), (test, m.groups())
+        log = Path(f"run/server-{loader}/console.log").read_text()
+        assert "Streams installed false, RTF current false" in log

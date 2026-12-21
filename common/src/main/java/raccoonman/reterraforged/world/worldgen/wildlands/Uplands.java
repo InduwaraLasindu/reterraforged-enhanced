@@ -9,14 +9,15 @@ import raccoonman.reterraforged.world.worldgen.cell.terrain.TerrainType;
 /** Smooth the underlying terrain and climate together. No tile or river lookup from the node sampler. */
 final class Uplands {
     private final long seed;
-    private final int level, step, top;
+    private final int level, step, span, top;
     private record Node(int i, int j, double y, boolean dry, boolean mesa, boolean cone) {}
     private final AtomicReferenceArray<Node> nodes = new AtomicReferenceArray<>(16384);
 
     Uplands(long seed, int level, int top) {
         this.seed = seed;
         this.level = level;
-        this.step = 10 + 2 * level;
+        this.step = 18 + 3 * level;
+        this.span = 64 + top / 4;
         this.top = top;
     }
 
@@ -40,6 +41,31 @@ final class Uplands {
         return t < 0.5 ? 0.75 - t * t : 0.5 * (1.5 - t) * (1.5 - t);
     }
 
+    // A tall ridge must never inherit the gradient of a single steep source column.
+    // Average five source sites per large node before interpolating its regional relief.
+    private record Range(int i, int j, double inland, double high, double volcanic) {}
+    private final AtomicReferenceArray<Range> ranges = new AtomicReferenceArray<>(2048);
+
+    private Range range(Heightmap map, int i, int j) {
+        int slot = (int) Field.hash(seed + 31, i, j) & (ranges.length() - 1);
+        Range r = ranges.get(slot);
+        if (r != null && r.i == i && r.j == j) return r;
+        double inland = 0, high = 0, volcanic = 0;
+        Cell c = new Cell();
+        int d = span / 3;
+        for (int k = 0; k < 5; k++) {
+            map.applySource(c.reset(), i * span + (k == 1 ? d : k == 2 ? -d : 0),
+                j * span + (k == 3 ? d : k == 4 ? -d : 0));
+            double h = c.height * map.levels().worldHeight - map.levels().waterY;
+            inland += 0.2 * Field.ramp(-2, 12, h);
+            high += 0.2 * Field.ramp(12, 106, h);
+            if (c.terrain.isVolcano()) volcanic += 0.2 * Field.ramp(8, 145, h);
+        }
+        r = new Range(i, j, inland, high, volcanic);
+        ranges.set(slot, r);
+        return r;
+    }
+
     void shape(Heightmap map, Cell cell, float x, float z) {
         var levels = map.levels();
         double u = (double) x / step, v = (double) z / step;
@@ -51,15 +77,31 @@ final class Uplands {
             for (int dx = -1; dx <= 1; dx++) {
                 double w = wz * weight(u - i - dx);
                 Node n = sample(map, i + dx, j + dz);
-                height += w * n.y;
+                double local = n.y - levels.waterY;
+                height += w * (local <= 0 ? local : 57 * Math.tanh(local / 57));
                 if (n.dry) dry += w;
                 if (n.mesa) mesa += w;
                 if (n.cone) cone += w;
             }
         }
+        u = (double) x / span;
+        v = (double) z / span;
+        i = (int) Math.floor(u + 0.5);
+        j = (int) Math.floor(v + 0.5);
+        double inland = 0, high = 0, volcanic = 0;
+        for (int dz = -1; dz <= 1; dz++) {
+            double wz = weight(v - j - dz);
+            for (int dx = -1; dx <= 1; dx++) {
+                double w = wz * weight(u - i - dx);
+                Range r = range(map, i + dx, j + dz);
+                inland += w * r.inland;
+                high += w * r.high;
+                volcanic += w * r.volcanic;
+            }
+        }
         int sea = levels.waterY;
         double h = Relief.shape(seed, x, z, level, top - sea, cell.height * levels.worldHeight - sea,
-            height - sea, dry, mesa, cone);
+            height, dry, mesa, cone, inland, high, volcanic);
         cell.height = (float) ((h + sea) * levels.unit);
     }
 }

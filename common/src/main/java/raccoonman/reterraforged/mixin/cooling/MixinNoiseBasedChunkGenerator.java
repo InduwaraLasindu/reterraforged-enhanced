@@ -38,7 +38,11 @@ class MixinNoiseBasedChunkGenerator {
                     (NoiseBasedChunkGenerator) (Object) this, terrain, terrain::getBiome, null);
                 terrain.setInhabitedTime(Math.max(terrain.getInhabitedTime(), ErodeFeature.ERODED));
             }
-            raccoonman.reterraforged.world.worldgen.wildlands.WildSurface.build(context, terrain, terrain::getBiome);
+            if (context != null && context.preset.miscellaneous().wildlands) {
+                var source = ((NoiseBasedChunkGenerator) (Object) this).getBiomeSource().createUncachedResolver(randomState);
+                raccoonman.reterraforged.world.worldgen.wildlands.WildSurface.build(context, terrain, terrain::getBiome,
+                    pos -> source.getNoiseBiome(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2));
+            }
             return terrain;
         } finally {
             AltitudeCooling.exit(previous);

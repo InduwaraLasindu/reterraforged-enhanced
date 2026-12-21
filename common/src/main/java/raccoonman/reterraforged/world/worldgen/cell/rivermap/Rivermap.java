@@ -30,7 +30,15 @@ public class Rivermap implements ExpiringEntry {
         this.riverWarp = warp.river();
     }
     
+    // A river ends at the continental beach. The same cutoff is used by the
+    // direction field, including branches whose warped centreline overshoots.
+    public boolean offshore(Cell cell) {
+        return cell.continentEdge <= (guide == null ? 0.327F : guide.preset.world().controlPoints.beach);
+    }
+
     public void apply(Cell cell, float x, float z) {
+        if (guide != null && cell.height <= guide.levels.water &&
+                (offshore(cell) || cell.terrain.isDeepOcean() || cell.terrain.isShallowOcean())) return;
         long warped = warp(x, z);
         float rx = Domain.offsetX(warped);
         float rz = Domain.offsetZ(warped);

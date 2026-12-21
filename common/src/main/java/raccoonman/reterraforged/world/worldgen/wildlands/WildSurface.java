@@ -18,6 +18,7 @@ import static raccoonman.reterraforged.world.worldgen.wildlands.Field.*;
 
 /** Works entirely inside the terrain-stage chunk. Never requests a neighbour chunk. */
 public final class WildSurface {
+    private static final java.util.concurrent.atomic.AtomicBoolean HIGHLANDS = new java.util.concurrent.atomic.AtomicBoolean();
     private final int sea, bottom, top, scale;
     private final long seed;
     private final ChunkAccess chunk;
@@ -37,12 +38,14 @@ public final class WildSurface {
     private final boolean outcrop;
     private final double[] dry = new double[4], wet = new double[4];
 
-    public static void build(GeneratorContext ctx, ChunkAccess chunk, Function<BlockPos, Holder<Biome>> biomes) {
+    public static void build(GeneratorContext ctx, ChunkAccess chunk, Function<BlockPos, Holder<Biome>> biomes,
+            Function<BlockPos, Holder<Biome>> climate) {
         if (ctx == null || !ctx.preset.miscellaneous().wildlands || ctx.cache == null) return;
-        new WildSurface(ctx, chunk, biomes);
+        new WildSurface(ctx, chunk, biomes, climate);
     }
 
-    private WildSurface(GeneratorContext ctx, ChunkAccess chunk, Function<BlockPos, Holder<Biome>> biomes) {
+    private WildSurface(GeneratorContext ctx, ChunkAccess chunk, Function<BlockPos, Holder<Biome>> biomes,
+            Function<BlockPos, Holder<Biome>> climate) {
         this.chunk = chunk;
         this.biomes = biomes;
         sea = ctx.levels.waterY;
@@ -86,6 +89,20 @@ public final class WildSurface {
                 if (sand) dry[corner] += wx * wz / 16;
                 if (water) wet[corner] += wx * wz / 16;
             }
+        }
+        if (epic) {
+            // No reads from neighbouring chunks. Use the biome source and the same global
+            // height field on both sides, even if one chunk was decorated much earlier.
+            for (int dz = -2; dz <= 4; dz++) for (int dx = -2; dx <= 4; dx++) {
+                int x = ox + 8 * dx, z = oz + 8 * dz;
+                int index = (dz + 2) * 7 + dx + 2;
+                map.applyColumn(anchor.reset(), x, z, true);
+                heights[index] = anchor.height * scale;
+                int y = Math.clamp(Math.round(heights[index]), sea, top);
+                neighbours[index] = Province.of(climate.apply(p.set(x, y, z)), anchor);
+            }
+            if (HIGHLANDS.compareAndSet(false, true))
+                raccoonman.reterraforged.RTFCommon.LOGGER.info("[RTF Highlands] Surface sampling active at scale {}", level);
         }
         var tile = ctx.cache.provideAtChunk(ox >> 4, oz >> 4).getChunkReader(ox >> 4, oz >> 4);
         for (int z = oz; z < oz + 16; z++) for (int x = ox; x < ox + 16; x++) {
@@ -139,6 +156,7 @@ public final class WildSurface {
             if (!old.isAir() && !ground(old) && !old.is(WATER) && !old.is(SNOW)) continue;
             if (k < bed) set(k, k == bed - 2 ? STONE : ANDESITE);
             else if (k == bed) set(k, bed > water + 1 && cell.gradient < 0.4 ? GRASS_BLOCK
+                : epic ? shore(x, z, bed - water, noise(seed + 82, x, z, 24), true)
                 : Strata.TARN.pick(key, seed, x, k, z));
             else set(k, k <= water ? WATER : AIR);
         }
@@ -199,83 +217,119 @@ public final class WildSurface {
         };
     }
 
-    private void surface(int x, int y, int z, Province b, Cell cell) {
+    private final Province[] neighbours = new Province[49];
+    private final double[] heights = new double[49];
+
+    private double sample(int i, double a, double b) {
+        return mix(mix(heights[i], heights[i + 1], a), mix(heights[i + 7], heights[i + 8], a), b);
+    }
+
+    private Block shore(int x, int z, int h, double patch, boolean inland) {
+        double grain = Scatter.fleck(seed + 58, x, z);
+        double bar = 0.64 * patch + grain;
+        if (h >= 1 && bar < -0.32) return h > 1 ? GRASS_BLOCK : COARSE_DIRT;
+        if (inland && h < 0 && bar < -0.32) return CLAY;
+        if (bar > 0.56) return h >= 0 && grain > 0.25 ? MOSSY_COBBLESTONE : ANDESITE;
+        if (bar > (inland ? -0.13 : 0.21)) return GRAVEL;
+        return SAND;
+    }
+
+    private Block rock(int x, int y, int z, double steep, double grains) {
+        double seam = noise(seed - 192, x + y * 0.29, z - y * 0.17, 61)
+            + 0.28 * noise(seed + 61, x - y * 0.34, z, 11) + 0.18 * grains;
+        if (seam < -0.38) return DEEPSLATE;
+        if (steep < 1.12 && grains + 0.25 * seam > 0.32) return COBBLESTONE;
+        return seam > 0.46 ? ANDESITE : STONE;
+    }
+
+    private void surface(int x, int y, int z, Province local, Cell cell) {
         int bed = y;
-        while (bed > y - 12 && bed > bottom + 6 && (read(bed).is(WATER) || read(bed).is(SNOW))) bed--;
+        while (bed > y - 16 && bed > bottom + 6 && (read(bed).is(WATER) || read(bed).is(SNOW))) bed--;
         if (!ground(read(bed))) return;
         int h = bed - sea;
-        double slope = cell.gradient;
-        double patch = 0.79 * noise(seed + 591, x, z, 45) + 0.21 * noise(seed + 434, x, z, 12);
+        if (h < -15) return;
+        int ix = (x & 15) / 8, iz = (z & 15) / 8;
+        int i = 16 + iz * 7 + ix;
+        double a = (x & 7) * 0.125, b = (z & 7) * 0.125;
+        double east = sample(i + 1, a, b), west = sample(i - 1, a, b);
+        double north = sample(i - 7, a, b), south = sample(i + 7, a, b);
+        // Blocks per block, independent of the preset's vertical scale.
+        double gradient = Math.hypot(east - west, north - south) / 16.0;
+        double slope = gradient * 0.73 + 0.27 * Math.min(2.5, cell.gradient * scale / 163.0);
+        double hollow = Math.clamp((east + west + north + south - 4 * sample(i, a, b)) / 9, -1, 1);
+        double patch = 0.76 * noise(seed + 591, x, z, 45) + 0.24 * noise(seed + 434, x, z, 12);
+        double grains = Scatter.fleck(seed + 712, x, z);
         double tx = (x & 15) / 16.0, tz = (z & 15) / 16.0;
-        double aridity = mix(mix(dry[0], dry[1], tx), mix(dry[2], dry[3], tx), tz);
-        boolean river = b == Province.RIVER || cell.terrain.isLake() || cell.riverMask < 0.44;
-        boolean shore = b == Province.SEA || b == Province.BEACH || cell.terrain.isCoast();
-        boolean desert = b == Province.DESERT || b == Province.MESA;
-        // Continue the red beds into the adjoining arid canyon, including the cut face.
-        boolean plateau = cell.terrain == raccoonman.reterraforged.world.worldgen.cell.terrain.TerrainType.BADLANDS;
-        boolean mesa = b == Province.MESA || desert && (plateau || Relief.redBeds(seed, x, z, level) > 0.46 + patch * 0.13);
-        boolean alpine = h > Math.max(58, (snow.height - sea) * (0.59 + patch * 0.08));
+        double water = mix(mix(wet[0], wet[1], tx), mix(wet[2], wet[3], tx), tz);
+        boolean submerged = !read(y).getFluidState().isEmpty();
+        if (submerged && !read(y).is(WATER)) return;
+        boolean river = local == Province.RIVER || cell.terrain.isLake() || cell.riverMask < 0.44;
+        boolean coast = local == Province.SEA || local == Province.BEACH || cell.terrain.isCoast();
+        boolean bank = h >= 0 && h <= 2.1 + patch * 1.9 + grains * 2.1
+            && (water + grains * 0.12 > 0.12 || river || coast);
+        // Both sides borrow from the same resolved biome field. Special biomes, caves,
+        // and water never donate a terrestrial material to an unrelated column.
+        int sx = Scatter.site(seed, x, z, true) - ((x >> 4) * 2) + 2;
+        int sz = Scatter.site(seed, x, z, false) - ((z >> 4) * 2) + 2;
+        Province other = neighbours[sz * 7 + sx];
+        Province biome = switch (other) {
+            case SPECIAL, SEA, BEACH, RIVER -> local;
+            default -> other;
+        };
+        boolean desert = biome == Province.DESERT || biome == Province.MESA;
+        boolean mesa = biome == Province.MESA || desert && Relief.redBeds(seed, x, z, level) + grains * 0.14 > 0.5;
+        double altitude = h / (double) Math.max(1, snow.height - sea);
+        double size = Math.max(0.68, (top + 1 - sea) / 510.0);
+        double run = Relief.gully(seed, x / size, z / size);
+        double shade = Math.clamp((south - north) / 16, -1, 1);
+        double line = snow.height + snow.variation * (patch + 0.63 * grains - 0.52 * shade)
+            - (snow.height - sea) * (0.17 * run + 0.105 * hollow);
+        double holding = 0.86 + 0.42 * ramp(0.9, 1.6, altitude) + 0.31 * run
+            + 0.24 * hollow + 0.32 * grains;
+        double exposure = slope + 0.20 * patch + 0.37 * grains + 0.61 * ramp(0.50, 1.04, altitude);
         Block skin, base;
         int depth = 2;
-        boolean bands = false;
-        if (h < -8) return;
-        // A dry river biome is not a water surface. Keep clay and gravel on the bed.
-        // Interpolate the same neighbourhood on each side of the boundary, including
-        // the transition from a desert to a river, where the biome name changes abruptly.
-        double water = mix(mix(wet[0], wet[1], tx), mix(wet[2], wet[3], tx), tz);
-        double irregular = 0.12 * noise(seed + 140, x, z, 13) + 0.055 * noise(seed + 347, x, z, 5);
-        double edge = aridity + patch * 0.26 + irregular;
-        boolean submerged = !read(y).getFluidState().isEmpty();
-        boolean transition = aridity > 0.005 && aridity < 0.995;
-        boolean bank = !submerged && h >= 0 && h <= 2.5 + patch * 1.55 + irregular * 2.5
-                && water + irregular * 0.48 > 0.16;
-        if (submerged && h <= 0) {
-            if (slope > 0.48) {
-                skin = base = STONE;
-            } else if (river && edge < 0.45) {
-                skin = patch < -0.41 ? CLAY : patch > 0.08 ? GRAVEL : SAND;
-                base = skin == SAND ? SANDSTONE : STONE;
-            } else {
-                skin = mesa && edge > 0.61 ? RED_SAND : SAND;
-                base = skin == RED_SAND ? RED_SANDSTONE : SANDSTONE;
-            }
+        boolean bands = false, crag = false;
+        if (submerged || bank && slope < 0.69 && local != Province.MARSH) {
+            skin = desert ? (mesa ? RED_SAND : SAND)
+                : slope > 1.05 ? STONE : shore(x, z, h, patch, river || !coast);
+            base = skin == SAND ? SANDSTONE : skin == RED_SAND ? RED_SANDSTONE
+                : skin == GRASS_BLOCK || skin == COARSE_DIRT ? DIRT : STONE;
         } else if (h < 0) return;
-        else if (snow.enabled && bed >= snow.height + snow.variation * patch && slope < 0.78 + 0.11 * patch) {
+        else if (snow.enabled && bed >= line && slope < holding) {
             skin = SNOW_BLOCK;
-            base = STONE;
-        } else if (bank && slope < 0.47 + patch * 0.11 && b != Province.MARSH) {
-            skin = mesa && edge > 0.63 ? RED_SAND : SAND;
-            base = skin == RED_SAND ? RED_SANDSTONE : SANDSTONE;
-        } else if (!alpine && !submerged && transition && slope < 0.52 + patch * 0.11 &&
-                (desert || river || shore || b == Province.SAVANNA || b == Province.OPEN ||
-                    b == Province.MEADOW || b == Province.WOOD || b == Province.JUNGLE)) {
-            skin = edge > 0.60 ? SAND : edge > 0.435 ? COARSE_DIRT : GRASS_BLOCK;
-            base = skin == SAND ? SANDSTONE : DIRT;
-        } else if (!submerged && h < 6 && slope < 0.40 && (river || shore) && b != Province.MARSH) {
-            // Above the beach, blend the old stone or clay shelf back into the bank.
-            skin = edge > 0.60 ? SAND : edge > 0.435 ? COARSE_DIRT : GRASS_BLOCK;
-            base = skin == SAND ? SANDSTONE : DIRT;
-        } else if (desert && !alpine && bed < snow.height) {
-            // Continuous sand sheets. Expose bedrock only on steep faces and in cut banks.
-            if (mesa) {
-                bands = slope > 0.39 + 0.13 * patch;
-                skin = RED_SAND;
-                base = RED_SANDSTONE;
-                depth = bands ? 14 : 3;
-            } else {
-                skin = slope > 0.61 + patch * 0.18 ? SANDSTONE : SAND;
-                base = SANDSTONE;
-                depth = 3;
-            }
-        } else if (h > 6 && (slope > 0.45 + patch * 0.12 || bed > snow.height - 14 || alpine && desert)) {
-            double seam = noise(seed - 192, x + bed * 0.29, z - bed * 0.17, 61)
-                + 0.21 * noise(seed + 61, x - bed * 0.34, z, 11);
-            base = seam < -0.38 ? DEEPSLATE : STONE;
-            skin = slope < 0.74 && patch > 0.42 ? COBBLESTONE : base;
-            depth = 3 + (int) (slope * 10);
-        } else return;
+            base = rock(x, bed, z, slope, grains);
+            depth = 3;
+        } else if (desert && altitude + grains * 0.12 < 0.78) {
+            bands = mesa && exposure > 0.54;
+            base = mesa ? RED_SANDSTONE : SANDSTONE;
+            skin = exposure > 0.86 ? base : mesa ? RED_SAND : SAND;
+            depth = bands ? 14 : 3;
+        } else if (exposure > 0.69 || altitude > 1.02 + 0.12 * grains) {
+            skin = base = rock(x, bed, z, slope, grains);
+            crag = true;
+            depth = 3 + (int) Math.min(13, 4 * slope);
+        } else {
+            // Intermediate scree and exposed soil break up long stone/grass stair steps,
+            // including cliffs that stay wholly inside a single biome.
+            double soil = Scatter.fleck(seed + 778, x, z) + patch * 0.36;
+            base = DIRT;
+            if (exposure > 0.53 && soil > -0.27) {
+                skin = soil > 0.30 ? GRAVEL : COARSE_DIRT;
+                if (skin == GRAVEL) base = ANDESITE;
+            } else skin = switch (biome) {
+                case PINE -> soil < -0.12 ? PODZOL : soil > 0.47 ? COARSE_DIRT : GRASS_BLOCK;
+                case WOOD -> soil > 0.46 ? ROOTED_DIRT : soil < -0.51 ? MOSS_BLOCK : GRASS_BLOCK;
+                case JUNGLE, MARSH -> soil < -0.22 ? MOSS_BLOCK : soil > 0.49 ? ROOTED_DIRT : GRASS_BLOCK;
+                case SAVANNA -> soil > 0.26 ? COARSE_DIRT : GRASS_BLOCK;
+                case ICE -> snow.enabled && soil < -0.07 && altitude > 0.48 ? SNOW_BLOCK : GRASS_BLOCK;
+                default -> GRASS_BLOCK;
+            };
+        }
+        if (read(y).is(SNOW) && crag) set(y, AIR);
         for (int d = 0; d < depth && ground(read(bed - d)); d++) {
-            Block material = bands ? clay(x, bed - d, z) : d == 0 ? skin : base;
+            Block material = bands ? clay(x, bed - d, z) : d == 0 ? skin
+                : crag ? rock(x, bed - d, z, slope, grains) : base;
             if ((material == SAND || material == RED_SAND || material == GRAVEL) && !ground(read(bed - d - 1))) material = base;
             set(bed - d, material);
         }

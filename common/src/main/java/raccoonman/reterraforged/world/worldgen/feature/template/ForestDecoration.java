@@ -166,13 +166,29 @@ public final class ForestDecoration {
                 if (!level.getBiome(pos.relative(side, 5)).equals(biome)) interior = Math.min(interior, 0.44);
             }
         }
-        boolean mountain = biome.is(BiomeTags.IS_MOUNTAIN) || pos.getY() > sea + (limit - sea) * 0.63;
+        // A high, sheltered bench can still be a forest. Test exposure separately from elevation.
+        boolean woods = biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA)
+            || biome.is(Biomes.CHERRY_GROVE) || biome.is(Biomes.GROVE);
+        double height = (pos.getY() - sea) / Math.max(1, limit - sea);
+        double exposure = Field.ramp(0.70, 1.0, height);
+        if (biome.is(BiomeTags.IS_MOUNTAIN) && !woods)
+            exposure = Math.max(exposure, 0.55 + 0.45 * Field.ramp(0.10, 0.40, cell.gradient));
+        double slope = cell.gradient;
+        if (woods && slope > 0.12) {
+            int min = pos.getY(), max = min;
+            for (Direction d : SIDES) {
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + d.getStepX() * 2, z + d.getStepZ() * 2);
+                min = Math.min(min, y);
+                max = Math.max(max, y);
+            }
+            slope = Math.min(slope, 0.10 * (max - min));
+        }
         double chance = TreePlacementEngine.waterWeight(distance, suitability);
-        if (mountain) chance *= TreePlacementEngine.mountainWeight(level.getSeed(), x, z);
-        var habitat = new Habitat(cell.gradient, cell.regionMoisture, interior, bank,
+        chance *= Field.mix(1.0, TreePlacementEngine.mountainWeight(level.getSeed(), x, z), exposure);
+        var habitat = new Habitat(slope, cell.regionMoisture, interior, bank,
             limit - pos.getY(), !level.getFluidState(pos.below()).isEmpty());
         int stage = engine.stage(site, habitat, chance);
-        return mountain ? Math.min(stage, 2) : stage;
+        return exposure > 0.6 ? Math.min(stage, 2) : stage;
     }
 
     static void planted(String wood, BlockPos pos) {
@@ -224,7 +240,7 @@ public final class ForestDecoration {
             BlockPos pos = surface(site);
             if (Math.abs(pos.getY() - origin.getY()) > 2 || !level.getBiome(pos).equals(biome)
                     || !level.getBlockState(pos.below()).is(ground)) continue;
-            int stage = stage(site, pos, 0.74);
+            int stage = stage(site, pos, 0.88);
             if (stage < 0) continue;
             best = i;
             distance = d;
@@ -300,7 +316,7 @@ public final class ForestDecoration {
             if (!mountain && !river && !plains && !birch && !spruce && !dark && !cherry && !acacia && !jungle
                     && !biome.is(Biomes.FOREST) && !biome.is(Biomes.FLOWER_FOREST) && !biome.is(Biomes.WINDSWEPT_FOREST)) continue;
             double suitability = plains ? ForestDensity.grove(level.getSeed(), site.x(), site.z())
-                : acacia || biome.is(Biomes.SPARSE_JUNGLE) ? 0.23 : 0.84;
+                : acacia || biome.is(Biomes.SPARSE_JUNGLE) ? 0.23 : 0.95;
             if (mountain) suitability = 0.19;
             if (river) suitability = 0.48;
             if (suitability == 0 && waterDistance(site, pos) >= 16) continue;

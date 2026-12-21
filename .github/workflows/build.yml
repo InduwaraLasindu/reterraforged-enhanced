@@ -3,6 +3,7 @@ name: Build
 
 on:
   push:
+    branches-ignore: [enhanced/highlands-*, validation/highlands-*, release/highlands-*]
     paths-ignore: ['**.md', 'docs/**', 'licenses/**', '.github/workflows/publish-forest.yml']
   pull_request:
   workflow_dispatch:
