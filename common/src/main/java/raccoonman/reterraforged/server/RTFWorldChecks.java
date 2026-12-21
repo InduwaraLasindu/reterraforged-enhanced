@@ -523,7 +523,7 @@ public final class RTFWorldChecks {
                             var pos=point.set(ca*16+ix,iy,cb*16+iz);
                             int code=net.minecraft.world.level.block.Block.getId(c.getBlockState(pos));
                             crc.update(code);crc.update(code>>>8);crc.update(code>>>16);crc.update(code>>>24);
-                            if (((ix|iy|iz)&3)==0) crc.update(c.getNoiseBiome(pos.getX()>>2,iy>>2,pos.getZ()>>2).getRegisteredName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                            if (((ix|iy|iz)&3)==0) crc.update(level.getBiome(pos).getRegisteredName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                         }
                         int yh=c.getHeight(Heightmap.Types.WORLD_SURFACE,ix,iz);
                         crc.update(yh); crc.update(yh>>>8);
