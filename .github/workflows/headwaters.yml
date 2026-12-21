@@ -49,6 +49,7 @@ jobs:
       - name: Tree shapes, landforms and biome scatter
         run: |
           python3 tools/checkwoodland.py
+          bash tools/check-headwaters.sh
           bash tools/checkhighlands.sh
       - name: Build
         run: chmod +x gradlew && { ./gradlew build --console=plain || { echo "build failed, trying again"; sleep 30; ./gradlew build --console=plain; }; }
@@ -121,7 +122,7 @@ jobs:
       matrix:
         loader: [fabric, neoforge]
     env:
-      PRESET: wildlands-headwaters
+      PRESET: ${{ matrix.loader == 'neoforge' && 'wildlands-headwaters:outposts' || 'wildlands-headwaters' }}
       SEED: '20261013'
       SKIP_SELFTEST: ''
       SKIP_STRUCTURES: '1'

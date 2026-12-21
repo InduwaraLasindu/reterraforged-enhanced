@@ -55,6 +55,8 @@ final class Waystation {
                 if (!old.isAir() && !old.is(SHORT_GRASS) && !old.is(FERN)) return;
             }
         }
+        var yard = Courtyard.plan(floor,highest,sand,cold,ruin);
+        if (yard == null) return;
         Block stone = sand ? SANDSTONE : COBBLESTONE;
         Block planks = cold ? SPRUCE_PLANKS : sand ? CUT_SANDSTONE : OAK_PLANKS;
         Block post = cold ? SPRUCE_LOG : sand ? SMOOTH_SANDSTONE : OAK_LOG;
@@ -88,14 +90,28 @@ final class Waystation {
             if (!ruin && u>=2 && u<=10 && v>=2 && v<=10)
                 set(world,p.above(sand ? 4 : Math.max(3,7-Math.abs(u-6))),roof);
             if (!ruin && u>=10 && u<=13 && v>=3 && v<=9) set(world,p.above(3),roof);
-            // Short worn path to the work yard. Raise only where needed for an accessible step.
-            if (v>=11 && v<=13 && u>=5 && u<=12) {
-                int target = Math.max(h, highest-1);
-                if (target>h) set(world,p.offset(0,h-highest,0),stone);
-                Block tread = v==12 || u==6 ? (sand ? SANDSTONE : COARSE_DIRT) : (sand ? SAND : GRAVEL);
-                set(world,p.offset(0,target-highest,0),tread);
-                set(world,p.above(target-highest+1),AIR);
-                if (u==12 && v==12 && !ruin) set(world,p.above(target-highest+1),STONECUTTER);
+            if (v<11) continue;
+            int id = Courtyard.key(u,v);
+            int uses = yard.wear[id];
+            if (uses==0) {
+                // Only disturb the original soil on the immediate shoulder of a busy track.
+                if (yard.wear[id-1]+yard.wear[id+1]+yard.wear[id-16]+yard.wear[id+16]>=2)
+                    set(world,p.offset(0,h-highest,0),sand ? SAND : GRAVEL);
+                continue;
+            }
+            int target = yard.grades[id];
+            if (target>h) set(world,p.offset(0,h-highest,0),stone);
+            var tread = p.offset(0,target-highest,0);
+            set(world,tread,sand ? SANDSTONE : uses>1 ? COARSE_DIRT : GRAVEL);
+            set(world,tread.above(),AIR);
+            switch(yard.uses[id]) {
+                case WORK -> set(world,tread.above(),STONECUTTER);
+                case GARDEN -> {
+                    set(world,tread,DIRT);
+                    set(world,tread.above(),SWEET_BERRY_BUSH);
+                }
+                case STORE -> set(world,tread.above(),COMPOSTER);
+                case NONE -> {}
             }
         }
     }
