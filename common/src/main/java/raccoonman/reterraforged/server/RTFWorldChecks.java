@@ -481,6 +481,54 @@ public final class RTFWorldChecks {
 			int y = summit.getHeight(Heightmap.Types.OCEAN_FLOOR, bx & 15, bz & 15);
 			lines.add("summit " + bx + " " + bz + " " + y);
 			RTFCommon.LOGGER.info("[RTF summit] generated ground x={} y={} z={}, predicted first free y={}", bx, y, bz, best);
+            // Validation only. Real generator heights, then generated top material on the highest candidate.
+            java.util.List<Integer> deltas = new java.util.ArrayList<>();
+            java.util.List<String> profile = new java.util.ArrayList<>();
+            int worst = 0, wx = 0, wz = 0;
+            for (int pass = 0; pass < 12; pass++) {
+                int last = 0;
+                for (int d = -2000; d <= 2000; d += 10) {
+                    int x = (pass < 6 ? bx : 6000) + (pass % 2 == 0 ? d : (pass % 6 - 3) * 177);
+                    int z = (pass < 6 ? bz : 240) + (pass % 2 == 1 ? d : (pass % 6 - 2) * 177);
+                    int row = gen.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, rs);
+                    profile.add(pass+" "+d+" "+x+" "+z+" "+row);
+                    if (d > -2000) {
+                        int difference = Math.abs(row-last);
+                        deltas.add(difference);
+                        if (difference > worst) { worst=difference; wx=x; wz=z; }
+                    }
+                    last = row;
+                }
+            }
+            java.util.Collections.sort(deltas);
+            RTFCommon.LOGGER.info("[Highlands transect] N={} p50={} p95={} p99={} worst={} at x={} z={}",deltas.size(),
+                    deltas.get(2400),deltas.get(4560),deltas.get(4752),worst,wx,wz);
+            java.util.List<String> area = new java.util.ArrayList<>();
+            int[][] spots = {{bx,bz}, {bx+120,bz}, {bx,bz+200}, {6048,192}, {7736,-4624}, {536,2056}};
+            for (int idx = 0; idx < spots.length; idx++) {
+                int cx = spots[idx][0] >> 4, cz = spots[idx][1] >> 4;
+                java.util.Map<String,Integer> totals = new java.util.TreeMap<>();
+                for (int a = cx - 1; a <= cx + 1; a++) for (int b = cz - 1; b <= cz + 1; b++) {
+                    ChunkAccess c = full(level, a,b);
+                    for (int u=0;u<16;u++) for (int v=0;v<16;v++) {
+                        int h = c.getHeight(Heightmap.Types.WORLD_SURFACE, u, v);
+                        int x = a*16+u, z=b*16+v;
+                        BlockState surface = c.getBlockState(new BlockPos(x,h,z));
+                        while (h>minY(level) && (surface.isAir() || surface.is(BlockTags.LEAVES) || surface.is(BlockTags.LOGS)
+                                || surface.canBeReplaced() && surface.getFluidState().isEmpty()))
+                            surface = c.getBlockState(new BlockPos(x,--h,z));
+                        String type = surface.getBlock().toString().replace("Block{minecraft:","").replace("}","");
+                        totals.merge(type,1,Integer::sum);
+                        area.add(idx+" "+x+" "+z+" "+h+" "+type);
+                    }
+                }
+                RTFCommon.LOGGER.info("[Highlands materials] {},{} {}",spots[idx][0], spots[idx][1],totals);
+            }
+            try {
+                Files.write(server.getServerDirectory().resolve("rtf-profile.txt"),profile);
+                Files.write(server.getServerDirectory().resolve("rtf-area.txt"),area);
+            } catch (IOException e) { throw new RuntimeException(e); }
+
 		}
 		for (int cx = AREA_MIN; cx <= AREA_MAX; cx++) for (int cz = AREA_MIN; cz <= AREA_MAX; cz++) {
 			ChunkAccess c = full(level, cx, cz);
