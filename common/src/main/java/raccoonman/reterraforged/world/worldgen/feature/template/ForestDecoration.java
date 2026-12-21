@@ -39,7 +39,7 @@ import raccoonman.reterraforged.world.worldgen.wildlands.Relief;
 
 /** Minecraft adapter for one invocation of applyBiomeDecoration. Never shared across workers. */
 public final class ForestDecoration {
-    private static final TagKey<Biome> EXCLUDED = TagKey.create(Registries.BIOME,
+    static final TagKey<Biome> EXCLUDED = TagKey.create(Registries.BIOME,
         Identifier.parse("reterraforged:exclude_forest_planner"));
     private static final boolean TERRA_BLENDER = TBCompat.isEnabled();
     private static final boolean LITHOSTITCHED = ModLoaderUtil.isLoaded("lithostitched");
@@ -58,6 +58,7 @@ public final class ForestDecoration {
     private final byte[] structures = new byte[9];
     private static final int[] WATER_RINGS = {1, 2, 4, 7, 10, 14};
     private final byte[] distances = new byte[16];
+    private final int[] surfaceY = new int[16];
     private int claimed;
     int remaining = 12000;
 
@@ -130,7 +131,16 @@ public final class ForestDecoration {
     // Sample only visible water within the writable neighborhood, including high alpine lakes.
     int waterDistance(Site site, BlockPos pos) {
         int index = ((site.x() & 15) >> 2) + (site.z() & 12);
-        if (distances[index] != 0) return distances[index];
+        // The planner has exactly one candidate per four-block cell. Recheck only
+        // when an earlier feature changed the evaluation height of the same site.
+        if (distances[index] == 0 || settings.headwaters.living() && surfaceY[index] != pos.getY()) {
+            surfaceY[index] = pos.getY();
+            distances[index] = (byte)probeWater(site,pos);
+        }
+        return distances[index];
+    }
+
+    private int probeWater(Site site, BlockPos pos) {
         for (int r : WATER_RINGS) {
             for (Direction side : SIDES) {
                 int x = site.x() + side.getStepX() * r, z = site.z() + side.getStepZ() * r;
@@ -138,12 +148,10 @@ public final class ForestDecoration {
                 int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
                 if (Math.abs(y - pos.getY()) <= 2 + r / 3
                         && level.getFluidState(new BlockPos(x, y, z)).is(FluidTags.WATER)) {
-                    distances[index] = (byte) r;
                     return r;
                 }
             }
         }
-        distances[index] = 16;
         return 16;
     }
 
@@ -186,7 +194,14 @@ public final class ForestDecoration {
         double chance = TreePlacementEngine.waterWeight(distance, suitability);
         chance *= Field.mix(1.0, TreePlacementEngine.mountainWeight(level.getSeed(), x, z), exposure);
         double moisture = cell.regionMoisture;
-        if (settings.watershed()) {
+        int cap = 5;
+        if (settings.watershed() && settings.headwaters.living()) {
+            var stand = raccoonman.reterraforged.world.worldgen.wildlands.Succession.stand(
+                level.getSeed(),x,z,site.heat(),moisture,slope,exposure,interior,distance);
+            moisture = stand.moisture();
+            chance *= stand.retention();
+            cap = stand.ceiling();
+        } else if (settings.watershed()) {
             double disturbance = raccoonman.reterraforged.world.worldgen.wildlands.Weathering.disturbance(level.getSeed(),x,z);
             chance *= 1 - 0.68*disturbance;
             interior *= 1 - 0.90*disturbance;
@@ -194,7 +209,7 @@ public final class ForestDecoration {
         }
         var habitat = new Habitat(slope, moisture, interior, bank,
             limit - pos.getY(), !level.getFluidState(pos.below()).isEmpty());
-        int stage = engine.stage(site, habitat, chance);
+        int stage = Math.min(cap,engine.stage(site, habitat, chance));
         return exposure > 0.6 ? Math.min(stage, 2) : stage;
     }
 
@@ -227,8 +242,10 @@ public final class ForestDecoration {
             boolean nativeTree, Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs,
             BiConsumer<BlockPos, BlockState> foliage) {
         String wood = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
-        boolean sculpted = settings.watershed() && settings.headwaters.revision()==2;
-        boolean provider = sculpted && !wood.startsWith("minecraft:");
+        boolean living = settings.watershed() && settings.headwaters.living();
+        boolean sculpted = settings.watershed() && (settings.headwaters.revision()==2 || living && settings.proceduralTrees);
+        boolean mapped = living || sculpted;
+        boolean provider = mapped && !wood.startsWith("minecraft:");
         if (!sculpted && (settings.watershed() || !settings.proceduralTrees)) {
             switch (TreeForms.Habit.of(wood, family)) {
                 case CANES, JOSHUA, UMBRELLA, LOW, STILTS -> { return Placement.ORIGINAL; }
@@ -241,11 +258,11 @@ public final class ForestDecoration {
         if (biome.is(EXCLUDED)) return Placement.ORIGINAL;
         // Only accept a provider's own registered log/leaf pair in a foreign biome.
         // EnhancedTrees already rejects custom root placers, decorators and nonstandard soil.
-        if (sculpted && !biome.unwrapKey().map(k -> {
+        if (mapped && !biome.unwrapKey().map(k -> {
             String namespace=k.identifier().getNamespace();
             return namespace.equals("minecraft") || wood.startsWith(namespace+":");
         }).orElse(false)) return Placement.ORIGINAL;
-        if (settings.watershed() && settings.headwaters.revision()!=2 && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))
+        if (settings.watershed() && settings.headwaters.revision()==1 && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))
             return Placement.ORIGINAL;
         Block ground = level.getBlockState(origin.below()).getBlock();
         for (int i = 0; i < sites.size(); i++) {
@@ -275,7 +292,7 @@ public final class ForestDecoration {
             band = Math.min(3, band);
         }
         return TreeGeometry.placePlanned(this, sites.get(best), band, family, anchor, log, leaves, nativeTree,
-            soil, logs, foliage) ? Placement.REPLACED : provider ? Placement.ORIGINAL : Placement.CLEARING;
+            soil, logs, foliage) ? Placement.REPLACED : provider || living ? Placement.ORIGINAL : Placement.CLEARING;
     }
 
     private void supplement(String id, Site site, BlockPos pos, BiConsumer<BlockPos, BlockState> write) {
@@ -290,7 +307,7 @@ public final class ForestDecoration {
         var crown = leaves.get().defaultBlockState();
         var family = TreeGeometry.family(trunk, crown);
         if (family == null) return;
-        if (settings.watershed() && settings.headwaters.revision()!=2) {
+        if (settings.watershed() && (settings.headwaters.revision()==1 || settings.headwaters.living() && !settings.proceduralTrees)) {
             switch (TreeForms.Habit.of(palette.log(),family)) {
                 case CANES, JOSHUA, UMBRELLA, LOW, STILTS -> { return; }
                 default -> {}
@@ -310,7 +327,7 @@ public final class ForestDecoration {
             if (level.isOutsideBuildHeight(pos) || !level.getBlockState(pos).getFluidState().isEmpty()) continue;
             var biome = level.getBiome(pos);
             if (biome.is(EXCLUDED)) continue;
-            if (settings.watershed() && settings.headwaters.revision()!=2 && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) continue;
+            if (settings.watershed() && settings.headwaters.revision()==1 && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) continue;
             if (TERRA_BLENDER || LITHOSTITCHED) {
                 var key = biome.unwrapKey().orElse(null);
                 if (key != null && !key.identifier().getNamespace().equals("minecraft")) {
@@ -329,7 +346,7 @@ public final class ForestDecoration {
             }
             boolean mountain = biome.is(Biomes.WINDSWEPT_HILLS) || biome.is(Biomes.WINDSWEPT_GRAVELLY_HILLS)
                 || biome.is(Biomes.STONY_PEAKS);
-            boolean river = biome.is(Biomes.RIVER) || settings.headwaters.revision()==2 && biome.is(Biomes.SWAMP);
+            boolean river = biome.is(Biomes.RIVER) || settings.headwaters.revision()>=2 && biome.is(Biomes.SWAMP);
             boolean plains = biome.is(Biomes.PLAINS) || biome.is(Biomes.SUNFLOWER_PLAINS) || biome.is(Biomes.MEADOW);
             boolean birch = biome.is(Biomes.BIRCH_FOREST) || biome.is(Biomes.OLD_GROWTH_BIRCH_FOREST);
             boolean spruce = biome.is(Biomes.TAIGA) || biome.is(Biomes.SNOWY_TAIGA) || biome.is(Biomes.GROVE)
@@ -348,7 +365,7 @@ public final class ForestDecoration {
             int stage = stage(site, pos, suitability);
             if (stage < 0) continue;
             if (mountain) spruce = true;
-            if (river) stage = Math.min(stage, settings.headwaters.revision()==2 ? 4 : 2);
+            if (river) stage = Math.min(stage, settings.headwaters.revision()>=2 ? 4 : 2);
             if (plains) birch = Field.unit(site.seed(), 1, 5) < 0.13;
             Block log = birch ? Blocks.BIRCH_LOG : spruce ? Blocks.SPRUCE_LOG : dark ? Blocks.DARK_OAK_LOG
                 : cherry ? Blocks.CHERRY_LOG : acacia ? Blocks.ACACIA_LOG : jungle ? Blocks.JUNGLE_LOG : Blocks.OAK_LOG;

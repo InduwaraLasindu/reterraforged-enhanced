@@ -48,6 +48,7 @@ jobs:
       # exception during request", maven.fabricmc.net, 2026-10-23)
       - name: Tree shapes, landforms and biome scatter
         run: |
+          bash tools/check-living.sh
           python3 tools/checkwoodland.py
           java -m jdk.compiler/com.sun.tools.javac.Main -d /tmp/check-crowns common/src/main/java/raccoonman/reterraforged/world/worldgen/feature/template/SculptedCrown.java tools/CheckCrown.java
           java -Xmx512m -cp /tmp/check-crowns raccoonman.reterraforged.world.worldgen.feature.template.CheckCrown
@@ -85,7 +86,7 @@ jobs:
       matrix:
         loader: [fabric, neoforge]
     env:
-      PRESET: sculpted
+      PRESET: living
       SEED: '20261013'
       SKIP_SELFTEST: '1'
       SKIP_STRUCTURES: '1'
@@ -114,8 +115,8 @@ jobs:
           STREAMSFLOW=1 JAVA="$JAVA_HOME/bin/java" /usr/bin/time -v bash tools/servertest.sh "$LOADER"
           python3 tools/checkwildlands.py "$LOADER"
           unzip -p "run/server-$LOADER/reterraforged-preset.zip" '*preset.json' > /tmp/preset.json
-          python3 -c "import json; assert json.load(open('/tmp/preset.json'))['miscellaneous']['headwaters']['revision']==2"
-          grep -F '[RTF crown]' "run/server-$LOADER/console.log"
+          python3 -c "import json; assert json.load(open('/tmp/preset.json'))['miscellaneous']['headwaters']['revision']==3"
+          grep -F '[RTF grove]' "run/server-$LOADER/console.log"
           grep -F '[RTF Highlands] Surface sampling active' "run/server-$LOADER/console.log"
       - uses: actions/upload-artifact@v7
         if: always()

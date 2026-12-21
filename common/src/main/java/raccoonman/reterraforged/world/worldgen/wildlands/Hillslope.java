@@ -123,7 +123,10 @@ public final class Hillslope {
 
     public double shape(double x, double z, double h, double room, double arid, double volcanic) {
         if (h <= 1 || room < 32) return h;
-        Soil s = sample(x,z);
+        return shape(x,z,h,room,arid,volcanic,sample(x,z));
+    }
+
+    double shape(double x,double z,double h,double room,double arid,double volcanic,Soil s) {
         double elevation = h / room;
         double cold = ramp(0.39, 0.73, elevation) * (1 - arid) * ramp(-0.38,0.33,noise(seed + 8,x,z,607));
         double glacial = cold * ramp(0.75, 2.3, s.flow) * ramp(1.5,0.42,s.slope);
