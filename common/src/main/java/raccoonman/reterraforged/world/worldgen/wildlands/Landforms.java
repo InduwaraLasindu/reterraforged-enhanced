@@ -13,12 +13,14 @@ public final class Landforms {
     private final Uplands uplands;
     private final Levels levels;
     private final int ceiling;
+    private final double poolScale;
     private final AtomicReferenceArray<Gradient> slopes = new AtomicReferenceArray<>(4096);
     private final AtomicReferenceArray<Basin> bowls = new AtomicReferenceArray<>(1024);
 
     public Landforms(long seed, Levels levels, int worldHeight, int level) {
         this.uplands = level == 0 ? null : new Uplands(seed, level, worldHeight);
         this.seed = seed;
+        this.poolScale = level > 0 ? 1 + (level - 1) * 0.013 : 1;
         this.levels = levels;
         this.ceiling = worldHeight - 18;
     }
@@ -123,7 +125,8 @@ public final class Landforms {
         long salt = hash(seed + 235, i, j);
         int cx = i * REGION + 86 + (int) (unit(salt, 0, 5) * 52);
         int cz = j * REGION + 86 + (int) (unit(salt, 1, 4) * 52);
-        double rx = 23 + unit(salt, 5, 6) * 16, rz = 17 + unit(salt, 2, 1) * 14;
+        // Keep the largest perturbed ellipse inside the region's 84-block margin.
+        double rx = (23 + unit(salt, 5, 6) * 16) * poolScale, rz = (17 + unit(salt, 2, 1) * 14) * poolScale;
         int water = -1;
         Cell sample = new Cell();
         double low = Double.POSITIVE_INFINITY, high = -low, total = 0;

@@ -8,37 +8,26 @@ public final class Relief {
 
     public static double shape(long seed, double x, double z, int level, double headroom,
                                double raw, double smooth, double arid, double badlands, double cone) {
+        return shape(seed, x, z, level, headroom, raw, smooth, arid, badlands, cone,
+            ramp(-2, 12, smooth), ramp(12, 106, smooth), cone * ramp(8, 145, smooth));
+    }
+
+    static double shape(long seed, double x, double z, int level, double headroom, double raw,
+                        double smooth, double arid, double badlands, double cone,
+                        double inland, double high, double volcanic) {
         double k = 1 + (level - 1) * 0.39;
         double relief = Math.max(1, headroom - 16);
-        double h = mix(smooth, raw, 0.12 + 0.22 * cone);
-        if (h < -12 || headroom <= 20) return Math.min(raw, headroom - 3);
-        // A narrow shore belt keeps gentle inclines without replacing low land with a flat shelf.
-        double coast = mix(raw, h, ramp(-12, -2, h));
-        if (h <= 0) return coast;
+        if (headroom <= 20) return Math.min(raw, headroom - 3);
+        // Small hills and coastal inlets have their own amplitude budget, independent of summit height.
+        double h = smooth + Math.clamp(raw - smooth, -8.0, 8.0) * 0.08;
+        double coast = mix(Math.min(0, raw), h, ramp(-24, -3, h));
         double u = x / k, v = z / k;
         double bend = noise(seed + 101, u, v, 166);
         u += 32 * bend;
         v += 26 * noise(seed - 135, u, v, 121);
-        double ground = 0.62 * h + 0.38 * h * ramp(5, 64, h);
-        double plain = ground + ramp(3, 30, h) * (2.6 * bend + 0.48 * noise(seed + 203, x, z, 42));
-        double land = plain;
-        if (h > 16) {
-            // Buttresses grow out of broad shoulders. Only a few upper ridges get a steep scarp.
-            double mass = 0.5 + 0.5 * noise(seed - 109, u, v, 380);
-            double fold = noise(seed + 215, u, v, 143);
-            double ridge = 1 - Math.abs(fold);
-            double peak = ramp(24, 132, h);
-            double face = ramp(0.46, 0.77, noise(seed + 529, u, v, 232)) * ramp(62, 136, h);
-            double scarp = face * (ramp(-0.012, 0.013, fold) - 0.45);
-            double rib = Math.abs(noise(seed + 173, u, v, 45));
-            double uplift = peak * (0.43 + 0.26 * mass + 0.25 * ridge * ridge + 0.16 * scarp);
-            double summit = ground + (relief - 133) * uplift + peak * (16 * (ridge - 0.6)
-                + (6 + 1.8 * k) * (0.43 - rib) + 1.5 * noise(seed + 57, x, z, 16));
-            // The source cone already contains its crater. Keep its profile and its central pipe.
-            double volcano = h + Math.max(0, relief - 159) * Math.pow(Math.min(h / 169, 1.11), 1.35);
-            land = mix(plain, mix(summit, volcano, cone), ramp(16, 53, h));
-        }
-        double dry = Math.max(arid, badlands) * (1 - cone) * ramp(1, 14, h) * ramp(114, 57, h);
+        double plain = h * 0.63 + ramp(3, 30, h) * (3.6 * bend + 0.72 * noise(seed + 203, x, z, 42));
+        double land = mix(coast, plain, ramp(0, 5, h));
+        double dry = Math.max(arid, badlands) * (1 - cone) * ramp(2, 23, h);
         if (dry > 0) {
             // Wind-aligned dunes with asymmetric lee slopes. Flat desert floors separate the fields.
             double field = ramp(-0.22, 0.61, noise(seed + 612, u, v, 255));
@@ -52,10 +41,46 @@ public final class Relief {
             double canyon = 4 + plain * 0.35 + bench * (34 + k * 28) + dunes * (1 - bench) * 0.48;
             land = mix(land, mix(basin, canyon, mesa), dry);
         }
+        // Long, connected spines above rolling benches. No multiplication of a local
+        // height threshold or a biome label by hundreds of blocks of vertical gain.
+        double interior = ramp(0.50, 0.99, inland);
+        if (interior > 0) {
+            double size = Math.max(0.68, headroom / 510);
+            double a = x / size, b = z / size;
+            double p = a + 96 * noise(seed + 82, a, b, 407) + 22 * noise(seed + 145, a, b, 131);
+            double q = b + 108 * noise(seed - 408, a, b, 469) + 17 * noise(seed + 73, a, b, 119);
+            double spine = noise(seed + 215, p, q, 556) + 0.19 * noise(seed + 217, p, q, 228);
+            double distance = Math.min(1, Math.abs(spine));
+            double ridge = 1 - distance;
+            double shoulder = ramp(0.12, 0.94, ridge);
+            double crest = ridge * ridge * ridge;
+            double weather = noise(seed - 109, a, b, 831);
+            double belt = ramp(-0.47, 0.83, 0.72 * weather + 0.92 * high);
+            double upland = ramp(-0.16, 0.64, noise(seed - 331, a, b, 647));
+            double saddle = noise(seed + 70, p, q, 240);
+            double ribs = 0.43 - Math.abs(noise(seed + 173, p, q, 118));
+            double hollow = gully(seed, a, b);
+            double folds = 0.115 * ribs - 0.069 * hollow + 0.027 * noise(seed + 58, a, b, 51);
+            double foothills = 0.038 * upland + 0.08 * high + 0.078 * upland * (1 - belt);
+            double mountain = belt * (0.086 + 0.34 * shoulder + 0.425 * crest
+                + shoulder * (folds + 0.118 * saddle));
+            double gain = (relief - 31) * (foothills + mountain);
+            double summit = land + interior * gain;
+            // Keep the vent locally legible, without scaling the crater wall with world height.
+            double volcano = land + (relief - 43) * Math.min(1.12, volcanic * 1.42);
+            land = mix(summit, volcano, ramp(0, 0.58, volcanic))
+                + cone * Math.clamp(raw - smooth, -25.0, 25.0) * 0.4;
+        }
         double limit = relief * 0.855;
         double margin = relief - limit;
         if (land > limit) land = limit + margin * -Math.expm1((limit - land) / margin);
-        return mix(coast, land, ramp(0, 4, h));
+        return land;
+    }
+
+    /** Concave runs in the ridge field collect snow farther downhill. */
+    static double gully(long seed, double a, double b) {
+        double run = noise(seed + 399, a, b, 184) + 0.125 * noise(seed - 21, a, b, 58);
+        return ramp(0.28, 0.008, Math.abs(run));
     }
 
     /** Shared with the surface pass. Warped coordinates match the canyon shelves above. */
