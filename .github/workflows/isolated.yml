@@ -1,0 +1,90 @@
+name: Headwaters packaged game check
+on:
+  push:
+    branches: [validation/highlands-isolated-sculpted]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profiles:
+    timeout-minutes: 48
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        profile: [terrain, dh]
+    env:
+      PROFILE: ${{ matrix.profile }}
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+      SEED: '20261013'
+      PRESET: sculpted
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Wait for the verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in {1..70}; do
+            n=$(gh api repos/${{ github.repository }}/actions/runs/50857121759/artifacts --jq '[.artifacts[] | select(.name=="jars")] | length')
+            if [ "$n" = 1 ]; then exit 0; fi
+            sleep 15
+          done
+          exit 1
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: delivery
+          github-token: ${{ github.token }}
+          run-id: 50857121759
+      - name: Verify artifacts and generate isolated worlds
+        run: |
+          (cd delivery && sha256sum -c SHA256SUMS && grep -Fx 45c331f04c5703d0967f6c3129a69d65546a90e3 REVISION)
+          mkdir -p fabric/build/libs
+          cp delivery/*-fabric-*.jar fabric/build/libs/
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          export JAVA="$JAVA_HOME/bin/java"
+          # Use a separate empty project to run the SHA-checked JAR. No compiled classes from this checkout.
+          mkdir -p packaged/fabric/run/mods
+          cp delivery/*-fabric-*.jar packaged/fabric/run/mods/
+          cp -R gradlew gradle gradle.properties tools packaged/
+          sed '/^include(/,$d' settings.gradle > packaged/settings.gradle
+          echo 'include("fabric")' >> packaged/settings.gradle
+          echo 'rootProject.name = "PackagedTest"' >> packaged/settings.gradle
+          cp tools/packaged.gradle packaged/fabric/build.gradle
+          cd packaged
+          mkdir -p fabric/build/libs
+          cp fabric/run/mods/*.jar fabric/build/libs/
+          sed -i 's/^export PRESET=wildlands$/export PRESET=sculpted/' tools/epic-playtest.sh
+          bash tools/epic-playtest.sh
+          if grep -E 'Minecraft Crash Report|client did not exit|BUILD FAILED|Game crashed' run/clienttest-fabric/client.log; then exit 1; fi
+          grep -F 'BUILD SUCCESSFUL' run/clienttest-fabric/client.log
+      - name: Save versioned manifests
+        if: always()
+        run: |
+          cd packaged
+          mkdir -p run/epic
+          find run/server-fabric/mods fabric/run/mods -name '*.jar' -exec sha256sum {} + > run/epic/hashes.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: profile-${{ matrix.profile }}
+          path: |
+            packaged/run/epic/*.txt
+            packaged/run/server-fabric/console.log
+            packaged/run/server-fabric/export.log
+            packaged/run/server-fabric/reterraforged-preset.zip
+            packaged/run/heights-*.txt
+            packaged/run/vegetation-*.txt
+            packaged/run/streamsflow-*.txt
+            packaged/run/clienttest-fabric/client.log
+            packaged/run/clienttest-fabric/rtf-*.png
+          retention-days: 14
