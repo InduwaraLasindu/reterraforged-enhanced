@@ -1,0 +1,72 @@
+name: Headwaters seed scout
+on:
+  push:
+    branches: [validation/highlands-atlas-headwaters]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profiles:
+    timeout-minutes: 48
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        profile: ['20261013', '0', '1', '-987654321', '9223372036854775807']
+    env:
+      PROFILE: ${{ matrix.profile }}
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+      SEED: ${{ matrix.profile }}
+      PRESET: wildlands-headwaters
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: delivery
+          github-token: ${{ github.token }}
+          run-id: 50781805507
+      - name: Verify artifacts and generate isolated worlds
+        run: |
+          (cd delivery && sha256sum -c SHA256SUMS && grep -Fx 808e109be764ebef1cc21cb2d6541888ec9d15ca REVISION)
+          mkdir -p fabric/build/libs
+          cp delivery/*-fabric-*.jar fabric/build/libs/
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          export JAVA="$JAVA_HOME/bin/java"
+          if [[ "$PROFILE" == 20261013 ]]; then
+            export VEGETATION=minecraft:forest VEGETATION_CHUNKS=6
+            export PREVIEWMAPS='current wildlands-headwaters|reference wildlands-forests'
+          fi
+          /usr/bin/time -v bash tools/servertest.sh fabric
+          grep -Fx "# seed $SEED" run/heights-fabric.txt
+      - name: Save versioned manifests
+        if: always()
+        run: |
+          mkdir -p run/epic
+          find run/server-fabric/mods fabric/run/mods -name '*.jar' -exec sha256sum {} + > run/epic/hashes.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: atlas-${{ matrix.profile }}
+          path: |
+            run/epic/*.txt
+            run/previewmap-fabric/*
+            run/vegetation-fabric/*
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/server-fabric/reterraforged-preset.zip
+            run/heights-*.txt
+            run/vegetation-*.txt
+            run/streamsflow-*.txt
+            run/clienttest-fabric/client.log
+            run/clienttest-fabric/rtf-*.png
+          retention-days: 14
