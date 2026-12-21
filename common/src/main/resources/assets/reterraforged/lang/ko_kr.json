@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (이전)",
   "reterraforged.gui.preset.default.name": "기본",
   "reterraforged.gui.preset.archipelago.name": "군도",
+  "reterraforged.gui.preset.headwaters.name": "발원지",
+  "reterraforged.gui.preset.headwaters.description": "풍화된 능선, 굽이치는 강과 숲속 공터. 기존 나무 라이브러리를 사용합니다. 새 세계에서 크기 3으로 시작해 보세요.",
   "reterraforged.gui.preset.wildlandsForests.name": "야생의 숲",
   "reterraforged.gui.preset.wildlandsForests.description": "다양한 나이의 나무, 강변 숲, 탁 트인 호숫가, 산속 작은 숲과 드문 야자수.",
   "reterraforged.gui.preset.wildlands.name": "야생의 땅",

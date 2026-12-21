@@ -13,7 +13,11 @@ final class Uplands {
     private record Node(int i, int j, double y, boolean dry, boolean mesa, boolean cone) {}
     private final AtomicReferenceArray<Node> nodes = new AtomicReferenceArray<>(16384);
 
-    Uplands(long seed, int level, int top) {
+    private final Headwaters profile;
+    private volatile Hillslope slopes;
+
+    Uplands(long seed, int level, int top, Headwaters profile) {
+        this.profile = profile;
         this.seed = seed;
         this.level = level;
         this.step = 18 + 3 * level;
@@ -66,7 +70,26 @@ final class Uplands {
         return r;
     }
 
+    Hillslope transport(Heightmap map) {
+        Hillslope current = slopes;
+        if (current != null) return current;
+        synchronized (this) {
+            if (slopes == null) slopes = new Hillslope(seed, (x,z) -> {
+                Cell src = new Cell();
+                map.applySource(src, x, z);
+                // Do not call applyTerrain here. It would request its own erosion result.
+                return elevation(map, src, x, z, false);
+            }, level, profile.quality(), profile.erosion() * 0.01);
+            return slopes;
+        }
+    }
+
     void shape(Heightmap map, Cell cell, float x, float z) {
+        double h = elevation(map, cell, x, z, profile.enabled());
+        cell.height = (float)((h + map.levels().waterY) * map.levels().unit);
+    }
+
+    private double elevation(Heightmap map, Cell cell, float x, float z, boolean erode) {
         var levels = map.levels();
         double u = (double) x / step, v = (double) z / step;
         int i = (int) Math.floor(u + 0.5), j = (int) Math.floor(v + 0.5);
@@ -102,6 +125,6 @@ final class Uplands {
         int sea = levels.waterY;
         double h = Relief.shape(seed, x, z, level, top - sea, cell.height * levels.worldHeight - sea,
             height, dry, mesa, cone, inland, high, volcanic);
-        cell.height = (float) ((h + sea) * levels.unit);
+        return erode ? transport(map).shape(x,z,h,top-sea,dry,cone) : h;
     }
 }

@@ -17,12 +17,16 @@ public final class Landforms {
     private final AtomicReferenceArray<Gradient> slopes = new AtomicReferenceArray<>(4096);
     private final AtomicReferenceArray<Basin> bowls = new AtomicReferenceArray<>(1024);
 
-    public Landforms(long seed, Levels levels, int worldHeight, int level) {
-        this.uplands = level == 0 ? null : new Uplands(seed, level, worldHeight);
+    public Landforms(long seed, Levels levels, int worldHeight, int level, Headwaters profile) {
+        this.uplands = level == 0 ? null : new Uplands(seed, level, worldHeight, profile);
         this.seed = seed;
         this.poolScale = level > 0 ? 1 + (level - 1) * 0.013 : 1;
         this.levels = levels;
         this.ceiling = worldHeight - 18;
+    }
+
+    public Hillslope.Soil soil(Heightmap map, int x, int z) {
+        return uplands.transport(map).sample(x, z);
     }
 
     // First sculpt the ranges. Everything here can subsequently be cut by the drainage network.

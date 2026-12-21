@@ -91,6 +91,8 @@ final class TreeGeometry {
             BlockState leaves, boolean nativeTree, Consumer<BlockPos> finishSoil, BiConsumer<BlockPos, BlockState> logSetter,
             BiConsumer<BlockPos, BlockState> leafSetter, TreeDetails details) {
         boolean beach = details != null && details.beach();
+        var plan = ForestDecoration.active(level);
+        boolean original = plan != null && plan.settings.watershed();
         int reach = this.radius + 2;
         ChunkPos center = level.getCenter();
         if (((origin.getX() - reach) >> 4) < center.x - 1 || ((origin.getX() + reach) >> 4) > center.x + 1
@@ -124,7 +126,7 @@ final class TreeGeometry {
                         if (y(voxel) == 0) {
                             finishSoil.accept(target.below());
                         }
-                        BlockState wood = this.exposedEnds.get(index) ? bark[code % 3] : states[code];
+                        BlockState wood = !original && this.exposedEnds.get(index) ? bark[code % 3] : states[code];
                         if (details != null && depth == 0 && y(voxel) < details.slim()) wood = details.stem(wood);
                         logSetter.accept(target, wood);
                     } else if (isLeaf(code)) {
@@ -137,7 +139,7 @@ final class TreeGeometry {
                         level.setBlock(positions[index], states[code], 2);
                     }
                 }
-                if (details != null) details.finish(positions, anchor, height);
+                if (details != null && !original) details.finish(positions, anchor, height);
                 return true;
             }
         }
@@ -368,7 +370,8 @@ final class TreeGeometry {
         var habit = TreeForms.Habit.of(wood, family);
         boolean specialist = habit != TreeForms.Habit.NORMAL && habit != TreeForms.Habit.FRONDS;
         RandomSource random = RandomSource.create(site.seed() ^ ((long) wood.hashCode() << 32) ^ family.name().hashCode());
-        Mirror facing = Mirror.values()[random.nextInt(Mirror.values().length)];
+        boolean library = forest.settings.watershed();
+        Mirror facing = library ? Mirror.NONE : Mirror.values()[random.nextInt(Mirror.values().length)];
         Rotation turning = Rotation.values()[random.nextInt(Rotation.values().length)];
         // A single smaller retry also serves an imported family with no exact height match.
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -376,7 +379,7 @@ final class TreeGeometry {
             int maxRadius = TreePlacementEngine.crownLimit(band);
             TreeGeometry chosen = null;
             boolean generated = false;
-            if (forest.settings.proceduralTrees && (specialist || random.nextInt(100) < (maple ? 15 : 90))) {
+            if (!library && forest.settings.proceduralTrees && (specialist || random.nextInt(100) < (maple ? 15 : 90))) {
                 TreeGeometry shape = form(wood, family, band, random, true);
                 if (shape.radius > maxRadius) shape = form(wood, family, band, random, true);
                 if (shape.radius <= maxRadius) { chosen = shape; generated = true; }
@@ -391,7 +394,7 @@ final class TreeGeometry {
                 }
             }
             if (chosen == null || chosen.voxels.length + 2 > forest.remaining || !forest.safeArea(origin, chosen.radius)) continue;
-            boolean detail = forest.settings.forestObjects && habit != TreeForms.Habit.CANES && habit != TreeForms.Habit.FRONDS;
+            boolean detail = !library && forest.settings.forestObjects && habit != TreeForms.Habit.CANES && habit != TreeForms.Habit.FRONDS;
             int slim = generated && detail && band > 0 && band <= 2 && random.nextInt(8) == 0 ? chosen.slimBase() : 0;
             var accents = detail ? new TreeDetails(forest, site.seed(), log, slim, false) : null;
             if (chosen.place(forest.level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage, accents)) {
@@ -430,7 +433,7 @@ final class TreeGeometry {
         RandomSource rng = RandomSource.create(site.seed());
         int stage = Math.min(3, site.stage());
         TreeGeometry shape;
-        if (forest.settings.proceduralTrees) {
+        if (!forest.settings.watershed() && forest.settings.proceduralTrees) {
             shape = form(BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString(), Family.PALM, stage, rng, true);
         } else {
             var shapes = Family.PALM.candidates(TARGET_HEIGHT[stage], false);
