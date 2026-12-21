@@ -48,6 +48,10 @@ class MixinNoiseBasedChunkGenerator {
 			chunk.setInhabitedTime(Math.max(chunk.getInhabitedTime(), ErodeFeature.ERODED));
 		}
 		// Wildlands supplies its own materials even with the erosion decorator off.
-		raccoonman.reterraforged.world.worldgen.wildlands.WildSurface.build(generatorContext, chunk, biomes::getBiome);
+		if (generatorContext.preset.miscellaneous().wildlands) {
+			var source = ((NoiseBasedChunkGenerator) (Object) this).getBiomeSource();
+			raccoonman.reterraforged.world.worldgen.wildlands.WildSurface.build(generatorContext, chunk, biomes::getBiome,
+				pos -> source.getNoiseBiome(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2, randomState.sampler()));
+		}
 	}
 }

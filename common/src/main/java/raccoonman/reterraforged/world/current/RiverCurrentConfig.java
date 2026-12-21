@@ -12,12 +12,12 @@ import raccoonman.reterraforged.platform.ConfigUtil;
 import raccoonman.reterraforged.platform.ModLoaderUtil;
 
 /**
- * Auto enables currents in Wildlands and worlds with Streams Reflowing. Cache the
+ * Currents require Streams Reflowing, including in Wildlands. Cache the
  * server operator's preference, never the first world's choice of terrain.
  */
 public final class RiverCurrentConfig {
 	private static final String STREAMS = "streamsreflowing";
-	private enum Mode { ON, AUTO, OFF }
+	private enum Mode { ON, OFF }
 	private static volatile Mode preference;
 
 	private RiverCurrentConfig() {
@@ -30,7 +30,9 @@ public final class RiverCurrentConfig {
 	public static boolean enabled(boolean wildlands) {
 		Mode mode = preference;
 		if (mode == null) mode = initialize();
-		return mode == Mode.ON || mode == Mode.AUTO && wildlands;
+		// Keep the boolean overload for API compatibility. A preset or an old "on"
+		// setting must never opt a standalone installation into flowing rivers.
+		return mode == Mode.ON;
 	}
 
 	private static synchronized Mode initialize() {
@@ -53,21 +55,17 @@ public final class RiverCurrentConfig {
 				Files.createDirectories(path.getParent());
 				Files.writeString(path, """
 					# ReTerraForged rivers
-					# riverCurrent: auto, on or off. With a current, the water of ReTerraForged's rivers pushes items, boats,
-					#   mobs and players downstream towards the river's mouth, and is drawn as flowing water. auto (the
-					#   default): in Wildlands or with Streams Reflowing installed. An explicit off also applies to Wildlands.
+					# With Streams Reflowing installed, auto and on enable river directions.
+					# off disables RTF currents. Water stays still without Streams Reflowing.
 					riverCurrent=auto
 					""");
 			} catch (IOException e) {
 				RTFCommon.LOGGER.error("Could not write {}", path, e);
 			}
 		}
-		Mode result = switch (mode) {
-			case "on", "true" -> Mode.ON;
-			case "off", "false" -> Mode.OFF;
-			default -> ModLoaderUtil.isLoaded(STREAMS) ? Mode.ON : Mode.AUTO;
-		};
-		RTFCommon.LOGGER.info("River current preference {} ({} outside Wildlands)", mode, result == Mode.ON ? "on" : "off");
+		boolean installed = ModLoaderUtil.isLoaded(STREAMS);
+		Mode result = installed && !mode.equals("off") && !mode.equals("false") ? Mode.ON : Mode.OFF;
+		RTFCommon.LOGGER.info("[RTF Highlands] River current {} (Streams Reflowing installed {}, preference {})", result, installed, mode);
 		return result;
 	}
 }
