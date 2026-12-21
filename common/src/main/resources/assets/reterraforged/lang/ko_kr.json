@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (이전)",
   "reterraforged.gui.preset.default.name": "기본",
   "reterraforged.gui.preset.archipelago.name": "군도",
+  "reterraforged.gui.preset.living.name": "살아 있는 숲",
+  "reterraforged.gui.preset.living.description": "원본 나무 형태와 다시 자라는 숲, 연결된 호수, 침식된 능선이 생성됩니다. 조각된 수관을 쓰려면 절차적 나무를 켜세요. 새 월드에서 시작하세요.",
   "reterraforged.gui.preset.sculpted.name": "조각 숲",
   "reterraforged.gui.preset.sculpted.description": "자작나무, 참나무, 열대 나무, 수양버들, 보랏빛 등나무가 자라는 발원지입니다. 새 세계에서 사용하세요.",
   "reterraforged.gui.preset.headwaters.name": "발원지",
