@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (이전)",
   "reterraforged.gui.preset.default.name": "기본",
   "reterraforged.gui.preset.archipelago.name": "군도",
+  "reterraforged.gui.preset.sculpted.name": "조각 숲",
+  "reterraforged.gui.preset.sculpted.description": "자작나무, 참나무, 열대 나무, 수양버들, 보랏빛 등나무가 자라는 발원지입니다. 새 세계에서 사용하세요.",
   "reterraforged.gui.preset.headwaters.name": "발원지",
   "reterraforged.gui.preset.headwaters.description": "풍화된 능선, 굽이치는 강과 숲속 공터. 기존 나무 라이브러리를 사용합니다. 새 세계에서 크기 3으로 시작해 보세요.",
   "reterraforged.gui.preset.wildlandsForests.name": "야생의 숲",

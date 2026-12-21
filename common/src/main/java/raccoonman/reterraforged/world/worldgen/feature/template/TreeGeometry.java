@@ -108,12 +108,12 @@ final class TreeGeometry {
         BlockState[] states = states(palette, log, leaves, mirror, rotation);
         if (original && plan.settings.headwaters.revision()==2) {
             states=java.util.Arrays.copyOf(states,34);
-            states[26]=Blocks.PURPLE_STAINED_GLASS.defaultBlockState();
-            states[27]=Blocks.PURPLE_WOOL.defaultBlockState();
-            states[28]=Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
-            states[29]=Blocks.PINK_STAINED_GLASS.defaultBlockState();
-            states[30]=Blocks.PURPLE_STAINED_GLASS_PANE.defaultBlockState();
-            states[31]=Blocks.MAGENTA_STAINED_GLASS_PANE.defaultBlockState();
+            states[26]=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("minecraft:purple_stained_glass")).orElse(Blocks.GLASS).defaultBlockState();
+            states[27]=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("minecraft:purple_wool")).orElse(Blocks.GLASS).defaultBlockState();
+            states[28]=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("minecraft:magenta_stained_glass")).orElse(Blocks.GLASS).defaultBlockState();
+            states[29]=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("minecraft:pink_stained_glass")).orElse(Blocks.GLASS).defaultBlockState();
+            states[30]=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("minecraft:purple_stained_glass_pane")).orElse(Blocks.GLASS).defaultBlockState();
+            states[31]=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("minecraft:magenta_stained_glass_pane")).orElse(Blocks.GLASS).defaultBlockState();
             var fence=(log.is(Blocks.BIRCH_LOG)?Blocks.BIRCH_FENCE:Blocks.OAK_FENCE).defaultBlockState();
             states[32]=fence.setValue(BlockStateProperties.EAST,true).setValue(BlockStateProperties.WEST,true).rotate(rotation);
             states[33]=fence.setValue(BlockStateProperties.NORTH,true).setValue(BlockStateProperties.SOUTH,true).rotate(rotation);
