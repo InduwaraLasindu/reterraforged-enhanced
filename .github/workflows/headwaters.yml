@@ -53,7 +53,7 @@ jobs:
           java -Xmx512m -cp /tmp/check-crowns raccoonman.reterraforged.world.worldgen.feature.template.CheckCrown
           bash tools/checkhighlands.sh
       - name: Build
-        run: chmod +x gradlew && { ./gradlew build --console=plain || { echo "build failed, trying again"; sleep 30; ./gradlew build --console=plain; }; }
+        run: chmod +x gradlew && { ./gradlew build --console=plain || { echo "build failed, trying again"; sleep 60; ./gradlew build --console=plain --no-daemon; }; }
 
       # the preset screen's tables are generated: a slider changed without running the script is a limit nobody applies
       - name: Generated tables are up to date
