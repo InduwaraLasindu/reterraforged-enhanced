@@ -1,0 +1,61 @@
+name: Highlands water and scale validation
+on:
+  push:
+    branches: [validation/highlands-water]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {mc: '26.4', code: '358a2ae5e4a0a22487011ed60f7259a90bf6c737', run: '50735548026', java: '25', profile: streams}
+          - {mc: '26.3', code: 'b30995582ea042aca0d464ad51c0b9f9303d933a', run: '50735870692', java: '25', profile: streams}
+          - {mc: '1.21.11', code: '83487e7f7b104b7b2d73e3101168f4566ba3821e', run: '50735910098', java: '21', profile: streams}
+          - {mc: '1.21.1', code: '42bf0faa381c223de97c2ad5d27980c3d727d60c', run: '50735938004', java: '21', profile: streams}
+          - {mc: '26.4', code: '358a2ae5e4a0a22487011ed60f7259a90bf6c737', run: '50735548026', java: '25', profile: limits}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.code }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Download the matching production build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ID: ${{ matrix.run }}
+          REV: ${{ matrix.code }}
+        run: |
+          test "$(gh api "repos/$GH_REPO/actions/runs/$ID" --jq .head_sha)" = "$REV"
+          for i in {1..28}; do
+            if gh api "repos/$GH_REPO/actions/runs/$ID/artifacts" --jq '.artifacts[].name' | grep -qx jars; then break; fi
+            sleep 15
+          done
+          gh run download "$ID" --name jars
+      - name: Exercise Streams Reflowing or both ends of the height range
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          sed -i 's/^export PRESET=wildlands$/export PRESET=wildlands-forests/' tools/epic-playtest.sh
+          bash tools/epic-playtest.sh
+          if [ "$PROFILE" = streams ] && [ -f run/streamsflow-fabric.txt ]; then
+            grep -F 'Streams installed true, RTF current true' run/server-fabric/console.log
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results-${{ matrix.mc }}-${{ matrix.profile }}
+          path: |
+            run/epic/
+            run/server-fabric/console.log
+            run/streamsflow-*.txt
+            run/heights-*.txt
+          retention-days: 14
