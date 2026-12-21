@@ -125,6 +125,13 @@ final class Uplands {
         int sea = levels.waterY;
         double h = Relief.shape(seed, x, z, level, top - sea, cell.height * levels.worldHeight - sea,
             height, dry, mesa, cone, inland, high, volcanic);
-        return erode ? transport(map).shape(x,z,h,top-sea,dry,cone) : h;
+        if (!erode) return h;
+        Hillslope erosion = transport(map);
+        if (h <= 1 || top-sea < 32) return h;
+        var soil = erosion.sample(x,z);
+        double worn = erosion.shape(x,z,h,top-sea,dry,cone,soil);
+        if (!profile.living() || worn <= 5 || profile.erosion() == 0) return worn;
+        return Succession.relief(seed,x,z,worn,top-sea,Math.max(dry,mesa),Math.max(cone,volcanic),
+            soil,profile.erosion()*0.01);
     }
 }

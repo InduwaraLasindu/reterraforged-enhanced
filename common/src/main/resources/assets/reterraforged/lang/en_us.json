@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (Legacy)",
   "reterraforged.gui.preset.default.name": "Default",
   "reterraforged.gui.preset.archipelago.name": "Archipelago",
+  "reterraforged.gui.preset.living.name": "Living Groves",
+  "reterraforged.gui.preset.living.description": "Original tree templates, recovering forests, paired lakes and eroded spurs. Enable Procedural Trees for sculpted crowns. Start a new world.",
   "reterraforged.gui.preset.sculpted.name": "Sculpted Groves",
   "reterraforged.gui.preset.sculpted.description": "Headwaters with forked birches, layered oaks, tropical trees, weeping willows and decorative purple wisteria. Use in a new world.",
   "reterraforged.gui.preset.headwaters.name": "Headwaters",
