@@ -2,7 +2,7 @@ name: Headwaters forest and mountain gallery
 
 on:
   push:
-    branches: [validation/highlands-portraits-sculpted]
+    branches: [validation/highlands-portraits-canopy]
   workflow_dispatch:
 
 permissions:
@@ -15,8 +15,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [specimens, forest]
+        scene: [specimens, forest, modded]
     env:
+      MODS: ${{ matrix.scene == 'modded' && 'biomes-o-plenty@Gk4Mf9ak terrablender@H1lq3W61' || '' }}
       SCENE: ${{ matrix.scene }}
       ALSOFT_DRIVERS: 'null'
       RTF_CLIENT_WIDTH: '3840'

@@ -397,8 +397,9 @@ public final class RTFClientTest {
                 addTreeShot(level, shots, labels, name + "-bank", x, y, z, -27, 22, 7);
             }
         } else {
-            if (System.getProperty("rtf.gallery").equals("specimens")) {
+            if (!System.getProperty("rtf.gallery").equals("forest")) {
                 String[] kinds={"birch","broad","tropical","willow","wisteria"};
+                if ("modded".equals(System.getProperty("rtf.gallery"))) kinds=new String[]{"maple","willow","jacaranda","fir","mahogany"};
                 for(int k=0;k<5;k++)for(int v=0;v<2;v++) {
                     int x=80*(2*k+v),z=0;
                     int band=v==0?4:5;
