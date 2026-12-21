@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (stary)",
   "reterraforged.gui.preset.default.name": "Domyślny",
   "reterraforged.gui.preset.archipelago.name": "Archipelag",
+  "reterraforged.gui.preset.living.name": "Żywe gaje",
+  "reterraforged.gui.preset.living.description": "Oryginalne drzewa, odradzające się lasy, połączone jeziora i zerodowane grzbiety. Włącz drzewa proceduralne, aby uzyskać rzeźbione korony. Utwórz nowy świat.",
   "reterraforged.gui.preset.sculpted.name": "Rzeźbione gaje",
   "reterraforged.gui.preset.sculpted.description": "Źródła z brzozami, dębami, drzewami tropikalnymi, wierzbami płaczącymi i fioletowymi glicyniami. Stwórz nowy świat.",
   "reterraforged.gui.preset.headwaters.name": "Źródła",

@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (antiguo)",
   "reterraforged.gui.preset.default.name": "Predeterminado",
   "reterraforged.gui.preset.archipelago.name": "Archipiélago",
+  "reterraforged.gui.preset.living.name": "Arboledas vivas",
+  "reterraforged.gui.preset.living.description": "Árboles originales, bosques en recuperación, lagos conectados y crestas erosionadas. Activa los árboles procedimentales para ver copas esculpidas. Crea un mundo nuevo.",
   "reterraforged.gui.preset.sculpted.name": "Arboledas esculpidas",
   "reterraforged.gui.preset.sculpted.description": "Cabeceras con abedules, robles, árboles tropicales, sauces llorones y glicinas moradas. Crea un mundo nuevo.",
   "reterraforged.gui.preset.headwaters.name": "Cabeceras",

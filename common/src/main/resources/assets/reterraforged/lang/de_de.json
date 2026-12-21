@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (alt)",
   "reterraforged.gui.preset.default.name": "Standard",
   "reterraforged.gui.preset.archipelago.name": "Archipel",
+  "reterraforged.gui.preset.living.name": "Lebendige Haine",
+  "reterraforged.gui.preset.living.description": "Originale Baumvorlagen, nachwachsende Wälder, verbundene Seen und erodierte Bergrücken. Für geformte Kronen prozedurale Bäume aktivieren. Neue Welt erstellen.",
   "reterraforged.gui.preset.sculpted.name": "Geformte Haine",
   "reterraforged.gui.preset.sculpted.description": "Quellgebiete mit verzweigten Birken, Eichen, Tropenbäumen, Trauerweiden und violettem Blauregen. Neue Welt anlegen.",
   "reterraforged.gui.preset.headwaters.name": "Quellgebiete",
