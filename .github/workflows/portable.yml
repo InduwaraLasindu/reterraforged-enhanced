@@ -1,0 +1,100 @@
+name: Headwaters packaged early client
+on:
+  push:
+    branches: [validation/highlands-portable-headwaters]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profiles:
+    timeout-minutes: 48
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 9
+      matrix:
+        profile: [terrain]
+    env:
+      PROFILE: ${{ matrix.profile }}
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+      SEED: '20261013'
+      PRESET: wildlands-headwaters
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: 1c7b7e129fd5f8044f49b48865d1acb58ae295dd
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: delivery
+          github-token: ${{ github.token }}
+          run-id: 50784159160
+      - name: Verify artifacts and generate isolated worlds
+        run: |
+          (cd delivery && sha256sum -c SHA256SUMS && grep -Fx 1c7b7e129fd5f8044f49b48865d1acb58ae295dd REVISION)
+          mkdir -p fabric/build/libs
+          cp delivery/*-fabric-*.jar fabric/build/libs/
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          export JAVA="$JAVA_HOME/bin/java"
+          # Use a separate empty project to run the SHA-checked JAR. No compiled classes from this checkout.
+          mkdir -p packaged/fabric/run/mods
+          cp delivery/*-fabric-*.jar packaged/fabric/run/mods/
+          cp -R gradlew gradle gradle.properties tools packaged/
+          sed '/^include(/,$d' settings.gradle > packaged/settings.gradle
+          echo 'include("fabric")' >> packaged/settings.gradle
+          echo 'rootProject.name = "PackagedTest"' >> packaged/settings.gradle
+          cat > packaged/fabric/build.gradle <<'END'
+          plugins {
+              id 'java'
+              id "dev.architectury.loom-no-remap" version "1.17.495"
+          }
+          
+          dependencies {
+              minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+              implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+              implementation("net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}") { exclude group: "net.fabricmc", module: "fabric-loader" }
+          }
+          loom {
+              runs {
+                  client {
+                      vmArg "-Drtf.clienttest=rtf-test"
+                      programArgs "--width","1600","--height","900"
+                  }
+              }
+          }
+          END
+          cd packaged
+          mkdir -p fabric/build/libs
+          cp fabric/run/mods/*.jar fabric/build/libs/
+          sed -i 's/^export PRESET=wildlands$/export PRESET=wildlands-headwaters/' tools/epic-playtest.sh
+          bash tools/epic-playtest.sh
+          if grep -E 'Minecraft Crash Report|client did not exit|BUILD FAILED|Game crashed' run/clienttest-fabric/client.log; then exit 1; fi
+          grep -F 'BUILD SUCCESSFUL' run/clienttest-fabric/client.log
+      - name: Save versioned manifests
+        if: always()
+        run: |
+          cd packaged
+          mkdir -p run/epic
+          find run/server-fabric/mods fabric/run/mods -name '*.jar' -exec sha256sum {} + > run/epic/hashes.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: profile-${{ matrix.profile }}
+          path: |
+            packaged/run/epic/*.txt
+            packaged/run/server-fabric/console.log
+            packaged/run/server-fabric/export.log
+            packaged/run/server-fabric/reterraforged-preset.zip
+            packaged/run/heights-*.txt
+            packaged/run/vegetation-*.txt
+            packaged/run/streamsflow-*.txt
+            packaged/run/clienttest-fabric/client.log
+            packaged/run/clienttest-fabric/rtf-*.png
+          retention-days: 14
