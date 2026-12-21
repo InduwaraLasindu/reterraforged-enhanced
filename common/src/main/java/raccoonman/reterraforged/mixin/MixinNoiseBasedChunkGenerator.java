@@ -37,13 +37,21 @@ class MixinNoiseBasedChunkGenerator {
 		}
 		// the preset's erosion decorator: the placed feature only exists when it is on
 		Optional<Holder.Reference<PlacedFeature>> erode = region.registryAccess().lookupOrThrow(Registries.PLACED_FEATURE).get(PresetPlacedFeatures.ERODE);
-		if(erode.isEmpty() || !(erode.get().value().feature().value().config() instanceof ErodeFeature.Config config)) {
+		if(erode.isEmpty() && !generatorContext.preset.miscellaneous().wildlands) {
 			return;
 		}
 		NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) (Object) this;
 		// new worlds: the chunk's biomes, as the surface rules see them; older ones: the biome source's (SurfaceBiomes)
 		BiomeManager biomes = SurfaceBiomes.erosion(generatorContext, region.getBiomeManager(), generator, randomState);
-		ErodeFeature.erodeChunk(config, generatorContext, generator, chunk, biomes::getBiome, null);
-		chunk.setInhabitedTime(Math.max(chunk.getInhabitedTime(), ErodeFeature.ERODED));
+		if(erode.isPresent() && erode.get().value().feature().value().config() instanceof ErodeFeature.Config config) {
+			ErodeFeature.erodeChunk(config, generatorContext, generator, chunk, biomes::getBiome, null);
+			chunk.setInhabitedTime(Math.max(chunk.getInhabitedTime(), ErodeFeature.ERODED));
+		}
+		// Wildlands supplies its own materials even with the erosion decorator off.
+		if (generatorContext.preset.miscellaneous().wildlands) {
+			var source = ((NoiseBasedChunkGenerator) (Object) this).getBiomeSource();
+			raccoonman.reterraforged.world.worldgen.wildlands.WildSurface.build(generatorContext, chunk, biomes::getBiome,
+				pos -> source.getNoiseBiome(pos.getX() >> 2, pos.getY() >> 2, pos.getZ() >> 2, randomState.sampler()));
+		}
 	}
 }

@@ -16,7 +16,7 @@ import raccoonman.reterraforged.network.RiverCurrentPayload;
 import raccoonman.reterraforged.platform.NetworkUtil;
 import raccoonman.reterraforged.world.worldgen.GeneratorContext;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
-import raccoonman.reterraforged.world.worldgen.cell.continent.Continent;
+import raccoonman.reterraforged.world.worldgen.cell.heightmap.Heightmap;
 
 /**
  * The river current of a server's ReTerraForged levels (RiverCurrent): a chunk's is computed once, on its own thread
@@ -39,14 +39,14 @@ public final class RiverCurrentServer {
 
 	private final ServerLevel level;
 	// null: not a ReTerraForged level
-	private final Continent continent;
+	private final Heightmap heightmap;
 	public final int seaLevel;
 	private final Map<Long, byte[]> chunks = new ConcurrentHashMap<>();
 	private final Set<Long> pending = ConcurrentHashMap.newKeySet();
 
-	private RiverCurrentServer(ServerLevel level, Continent continent, int seaLevel) {
+	private RiverCurrentServer(ServerLevel level, Heightmap heightmap, int seaLevel) {
 		this.level = level;
-		this.continent = continent;
+		this.heightmap = heightmap;
 		this.seaLevel = seaLevel;
 	}
 
@@ -57,17 +57,20 @@ public final class RiverCurrentServer {
 			current = create(level);
 			LEVELS.put(level.dimension(), current);
 		}
-		return current.continent == null ? null : current;
+		return current.heightmap == null ? null : current;
 	}
 
 	private static RiverCurrentServer create(ServerLevel level) {
 		// the generator's: on 1.21.1 Level.getSeaLevel is always 63
 		int seaLevel = level.getChunkSource().getGenerator().getSeaLevel();
-		if (!RiverCurrentConfig.enabled() || !((Object) level.getChunkSource().randomState() instanceof RTFRandomState state)) {
+		if (!((Object) level.getChunkSource().randomState() instanceof RTFRandomState state)) {
 			return new RiverCurrentServer(level, null, seaLevel);
 		}
 		GeneratorContext context = state.generatorContext();
-		return new RiverCurrentServer(level, context == null ? null : context.generator.getHeightmap().continent(), seaLevel);
+		if (context == null || !RiverCurrentConfig.enabled()) {
+			return new RiverCurrentServer(level, null, seaLevel);
+		}
+		return new RiverCurrentServer(level, context.generator.getHeightmap(), seaLevel);
 	}
 
 	public static void clear() {
@@ -103,7 +106,7 @@ public final class RiverCurrentServer {
 		EXECUTOR.execute(() -> {
 			byte[] data;
 			try {
-				data = RiverCurrent.chunk(this.continent, chunkX, chunkZ);
+				data = RiverCurrent.chunk(this.heightmap.continent(), chunkX, chunkZ, this.heightmap);
 			} catch (Throwable t) {
 				// once: when it fails, it fails for most chunks
 				if (!failed) {

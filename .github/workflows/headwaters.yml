@@ -1,0 +1,127 @@
+name: Headwaters
+
+on:
+  push:
+    branches: ['validation/highlands-headwaters-*']
+    paths-ignore: ['**.md', 'docs/**', 'licenses/**', '.github/workflows/publish-forest.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      java: ${{ steps.props.outputs.java }}
+      mc: ${{ steps.props.outputs.mc }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # java_version from gradle.properties (21 for 1.21.x, 25 for 26.x); org.gradle.java.home points at a JDK on
+      # the dev Mac and does not exist here
+      - name: Prepare gradle.properties
+        id: props
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          mc=$(sed -n 's/^minecraft_version=//p' gradle.properties | tr -d '[:space:]')
+          v=$(sed -n 's/^java_version=//p' gradle.properties | tr -d '[:space:]')
+          if [ -z "$v" ]; then
+            case "$mc" in 26*) v=25 ;; *) v=21 ;; esac
+          fi
+          echo "java=$v" >> "$GITHUB_OUTPUT"
+          echo "mc=$mc" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ steps.props.outputs.java }}
+
+      # v5, not v6: v6's caching is a proprietary component under Gradle's own terms of use
+      - uses: gradle/actions/setup-gradle@v5
+
+      # a second try when the first fails: a download from a Maven repository dropped now and then ("Got socket
+      # exception during request", maven.fabricmc.net, 2026-10-23)
+      - name: Tree shapes, landforms and biome scatter
+        run: |
+          python3 tools/checkwoodland.py
+          bash tools/checkhighlands.sh
+      - name: Build
+        run: chmod +x gradlew && { ./gradlew build --console=plain || { echo "build failed, trying again"; sleep 30; ./gradlew build --console=plain; }; }
+
+      # the preset screen's tables are generated: a slider changed without running the script is a limit nobody applies
+      - name: Generated tables are up to date
+        run: python3 tools/stresstable.py && git diff --exit-code -- common/src/main/java/raccoonman/reterraforged/server/stress/PresetStressTable.java common/src/main/java/raccoonman/reterraforged/data/worldgen/preset/settings/PresetLimitTable.java
+
+      - name: Record candidate hashes
+        run: |
+          mkdir delivery
+          cp fabric/build/libs/*-fabric-${{ steps.props.outputs.mc }}.jar neoforge/build/libs/*-neoforge-${{ steps.props.outputs.mc }}.jar delivery/
+          cd delivery
+          sha256sum *.jar | tee SHA256SUMS
+          git rev-parse HEAD > REVISION
+      - name: Upload jars
+        uses: actions/upload-artifact@v7
+        with:
+          name: jars
+          path: |
+            delivery/*
+          if-no-files-found: ignore
+
+  # Keep the fixed-seed gameplay check on the tree/terrain integration PRs and on manual test runs.
+  wildlands:
+    name: Headwaters (${{ matrix.loader }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    strategy:
+      fail-fast: false
+      matrix:
+        loader: [fabric, neoforge]
+    env:
+      PRESET: wildlands-headwaters
+      SEED: '20261013'
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+      LOADER: ${{ matrix.loader }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: delivery
+      - name: Place the exact binaries on the test path
+        run: |
+          (cd delivery && sha256sum -c SHA256SUMS)
+          mkdir -p {fabric,neoforge}/build/libs
+          for l in fabric neoforge; do cp delivery/*-"$l"-*.jar "$l/build/libs/"; done
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ needs.build.outputs.java }}
+      - name: Generate terrain and check standalone stillness
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          sed -i '/RTF heights/s/ 300 / 1200 /' tools/servertest.sh
+          STREAMSFLOW=1 JAVA="$JAVA_HOME/bin/java" /usr/bin/time -v bash tools/servertest.sh "$LOADER"
+          python3 tools/checkwildlands.py "$LOADER"
+          unzip -p "run/server-$LOADER/reterraforged-preset.zip" '*preset.json' > /tmp/preset.json
+          grep -F '"headwaters"' /tmp/preset.json >/dev/null
+          grep -F '[RTF Highlands] Surface sampling active' "run/server-$LOADER/console.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Headwaters-${{ matrix.loader }}
+          path: |
+            run/server-*/console.log
+            run/server-*/export.log
+            run/server-*/reterraforged-preset.zip
+            run/streamsflow-*.txt
+            run/heights-*.txt
+          retention-days: 14

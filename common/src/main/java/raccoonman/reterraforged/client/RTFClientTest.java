@@ -34,6 +34,7 @@ import net.minecraft.tags.StructureTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.client.gui.screen.createworld.RTFCreateWorld;
@@ -63,6 +64,8 @@ public final class RTFClientTest {
 	private static int step;
 	private static int wait;
 	private static int shot;
+	private static int captureProbes;
+	private static int settledProbes;
 	private static float[][] spots;
 	private static String[] names;
 	private static CompletableFuture<float[][]> search;
@@ -158,9 +161,11 @@ public final class RTFClientTest {
 				if (i < spots.length * 2) {
 					float[] spot = spots[i / 2];
 					if (i % 2 == 0) {
+						captureProbes = settledProbes = 0;
 						command(mc, String.format(java.util.Locale.ROOT, "tp @s %.1f %.1f %.1f %.1f %.1f", spot[0], spot[1], spot[2], spot[3], spot[4]));
 						next(500); // chunks around the new place are generated and rendered
 					} else {
+						if (!readyToCapture(mc, spot, names[i / 2])) return;
 						shoot(mc, names[i / 2]);
 						next(20);
 					}
@@ -170,6 +175,37 @@ public final class RTFClientTest {
 				}
 			}
 		}
+	}
+
+	// The standard cameras face north. Check the foreground without asking the
+	// server to generate anything or requiring chunks beyond vanilla view distance.
+	private static boolean readyToCapture(Minecraft mc, float[] spot, String name) {
+		int cx = Mth.floor(spot[0]) >> 4;
+		int cz = Mth.floor(spot[2]) >> 4;
+		int depth = Math.clamp(mc.options.getEffectiveRenderDistance() - 2, 1, 12);
+		int width = Math.min(4, depth / 2);
+		int missing = 0;
+		for (int z = cz - depth; z <= cz; z++) {
+			for (int x = cx - width; x <= cx + width; x++) {
+				// Check the actual client cache without substituting an empty chunk.
+				if (mc.level == null || mc.level.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false) == null) {
+					missing++;
+				}
+			}
+		}
+		boolean settled = mc.levelRenderer.hasRenderedAllSections();
+		settledProbes = missing == 0 && settled ? settledProbes + 1 : 0;
+		if (settledProbes >= 3) {
+			RTFCommon.LOGGER.info("[RTF clienttest] {} ready after {} terrain probes", name, captureProbes + 1);
+			return true;
+		}
+		if (++captureProbes >= (Boolean.getBoolean("rtf.epicPreview") ? 480 : 60)) {
+			// Keep a diagnostic image, but do not certify a partial view.
+			RTFCommon.LOGGER.error("[RTF clienttest] FAIL {} did not settle ({} missing chunks, render queue empty: {})", name, missing, settled);
+			return true;
+		}
+		wait = 9;
+		return false;
 	}
 
 	private static void next(int ticks) {
@@ -213,6 +249,7 @@ public final class RTFClientTest {
 	private static <T extends AbstractWidget> boolean selectFirstPreset(WidgetList<T> list) {
 		for (WidgetList.Entry<T> entry : list.children()) {
 			if (entry.getWidget() instanceof PresetEntry preset) {
+				if (Boolean.getBoolean("rtf.epicPreview") && !preset.getPreset().miscellaneous().epic()) continue;
 				list.setSelected(entry);
 				preset.onPress(PRESS);
 				return true;
@@ -264,6 +301,15 @@ public final class RTFClientTest {
 		float[] river = biomeSpot(level, spawn, Biomes.RIVER);
 		int sy = gen.getBaseHeight(spawn.getX(), spawn.getZ(), Heightmap.Types.WORLD_SURFACE_WG, level, rs);
 		float[] overview = { spawn.getX(), Math.min(sy + (SHOWCASE ? 40 : 80), level.getMaxY() - 9), spawn.getZ() + 160, 180, SHOWCASE ? 12 : 30 };
+		// The camera is south of spawn and may be inside a neighbouring mountain.
+		// Clear the ridge along the line of sight, not only the target column.
+		if (Boolean.getBoolean("rtf.epicPreview")) {
+			for (int dz = 0; dz <= 160; dz += 8) {
+				int ridge = gen.getBaseHeight(spawn.getX(), spawn.getZ() + dz, Heightmap.Types.WORLD_SURFACE_WG, level, rs);
+				overview[1] = Math.max(overview[1], ridge + 58);
+			}
+			overview[4] = (float) Math.toDegrees(Math.atan2(overview[1] - sy, 160));
+		}
 		// the nearest village, from above: its houses on the terrain and its streets
 		float[] village = overview;
 		BlockPos villagePos = level.findNearestMapStructure(StructureTags.VILLAGE, spawn, 100, false);
@@ -310,6 +356,6 @@ public final class RTFClientTest {
 	// a camera south of the target, raised so it looks down at it at the given angle
 	private static float[] lookAt(int x, int y, int z, int distance, float pitch) {
 		float height = distance * Mth.sin(pitch * Mth.DEG_TO_RAD) / Mth.cos(pitch * Mth.DEG_TO_RAD);
-		return new float[] { x + 0.5F, Math.min(y + height, 310), z + distance, 180, pitch };
+		return new float[] { x + 0.5F, y + height, z + distance, 180, pitch };
 	}
 }

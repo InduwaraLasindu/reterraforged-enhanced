@@ -36,9 +36,11 @@ public abstract class BaseRiverGenerator<T extends Continent> implements RiverGe
     protected final int gorgeChance;
     protected final T continent;
     protected final Levels levels;
+    protected final GeneratorContext guide;
     
     public BaseRiverGenerator(T continent, GeneratorContext context) {
         this.continent = continent;
+        this.guide = context.preset.miscellaneous().wildlands ? context : null;
         this.levels = context.levels;
         this.continentScale = context.preset.world().continent.continentScale;
         this.minEdgeValue = context.preset.world().controlPoints.inland;
@@ -68,10 +70,26 @@ public abstract class BaseRiverGenerator<T extends Continent> implements RiverGe
         for (Network.Builder river : rivers) {
             this.generateWetlands(river, random);
         }
+        if (guide != null && guide.preset.miscellaneous().watershed() && guide.preset.miscellaneous().headwaters.channels()) {
+            for (var root : rivers) route(root, guide.preset.miscellaneous().headwaters.braids());
+        }
         Network[] networks = rivers.stream().map(Network.Builder::build).toArray(Network[]::new);
-        return new Rivermap(x, z, networks, warp);
+        return new Rivermap(x, z, networks, warp, guide);
     }
     
+    // Acyclic by construction. Every child is created exactly once, downstream endpoint on the parent.
+    private double route(Network.Builder reach, boolean braids) {
+        var links = new raccoonman.reterraforged.world.worldgen.wildlands.Channel.Join[reach.children.size()];
+        var parent = reach.carver.river;
+        for (int i = 0; i < links.length; i++) {
+            var child = reach.children.get(i);
+            var r = child.carver.river;
+            double t = ((r.x2 - parent.x1)*parent.dx + (r.z2 - parent.z1)*parent.dz) / Math.max(1, parent.length2);
+            links[i] = new raccoonman.reterraforged.world.worldgen.wildlands.Channel.Join(Math.clamp(t,0,1),route(child,braids));
+        }
+        return reach.carver.route(guide.seed.root(), links, braids);
+    }
+
     public List<Network.Builder> generateRoots(int x, int z, Random random, GenWarp warp) {
         return Collections.emptyList();
     }
