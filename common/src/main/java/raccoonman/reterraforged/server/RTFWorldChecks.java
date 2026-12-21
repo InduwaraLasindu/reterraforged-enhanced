@@ -481,6 +481,91 @@ public final class RTFWorldChecks {
 			int y = summit.getHeight(Heightmap.Types.OCEAN_FLOOR, bx & 15, bz & 15);
 			lines.add("summit " + bx + " " + bz + " " + y);
 			RTFCommon.LOGGER.info("[RTF summit] generated ground x={} y={} z={}, predicted first free y={}", bx, y, bz, best);
+            // Validation only. Real generator heights, then generated top material on the highest candidate.
+            java.util.List<Integer> deltas = new java.util.ArrayList<>();
+            java.util.List<String> profile = new java.util.ArrayList<>();
+            int worst = 0, wx = 0, wz = 0;
+            for (int pass = 0; pass < 12; pass++) {
+                int last = 0;
+                for (int d = -2000; d <= 2000; d += 10) {
+                    int x = (pass < 6 ? bx : 6000) + (pass % 2 == 0 ? d : (pass % 6 - 3) * 177);
+                    int z = (pass < 6 ? bz : 240) + (pass % 2 == 1 ? d : (pass % 6 - 2) * 177);
+                    int row = gen.getFirstFreeHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, rs);
+                    profile.add(pass+" "+d+" "+x+" "+z+" "+row);
+                    if (d > -2000) {
+                        int difference = Math.abs(row-last);
+                        deltas.add(difference);
+                        if (difference > worst) { worst=difference; wx=x; wz=z; }
+                    }
+                    last = row;
+                }
+            }
+            java.util.Collections.sort(deltas);
+            RTFCommon.LOGGER.info("[Highlands transect] N={} p50={} p95={} p99={} worst={} at x={} z={}",deltas.size(),
+                    deltas.get(2400),deltas.get(4560),deltas.get(4752),worst,wx,wz);
+            java.util.List<String> area = new java.util.ArrayList<>();
+            int[][] spots = {{-466,-6419},{-346,-6419},{-466,-6219},{6048,192},{7736,-4624},{536,2056},{5872,208},{1600,-1024}};
+            var times = new java.util.ArrayList<Long>();
+            var states = new java.util.ArrayList<String>();
+            boolean reverse = Boolean.getBoolean("rtf.reverseSurvey");
+            // Finish the entire neighbourhood before hashing. Avoid interleaving a read with ongoing features.
+            for(int[] loc:spots) {
+                int cx=loc[0]>>4,cz=loc[1]>>4;
+                for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++) full(level,cx+(reverse?-a:a),cz+(reverse?-b:b));
+            }
+            for (int idx = 0; idx < spots.length; idx++) {
+                int cx = spots[idx][0] >> 4, cz = spots[idx][1] >> 4;
+                java.util.Map<String,Integer> totals = new java.util.TreeMap<>();
+                for (int a = cx - 1; a <= cx + 1; a++) for (int b = cz - 1; b <= cz + 1; b++) {
+                    long start=System.nanoTime();
+                    int ca=a, cb=b;
+                    ChunkAccess c = full(level,ca,cb);
+                    times.add(System.nanoTime()-start);
+                    java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+                    java.util.zip.CRC32 geom = new java.util.zip.CRC32(), climate = new java.util.zip.CRC32(), rock = new java.util.zip.CRC32();
+                    for (int ix=0;ix<16;ix++) for (int iz=0;iz<16;iz++) {
+                        BlockPos.MutableBlockPos point = new BlockPos.MutableBlockPos();
+                        for (int iy=minY(level);iy<state.preset().world().properties.worldHeight;iy++) {
+                            var pos=point.set(ca*16+ix,iy,cb*16+iz);
+                            var bs=c.getBlockState(pos);
+                            int code=net.minecraft.world.level.block.Block.getId(bs);
+                            if(iy<48) { rock.update(code);rock.update(code>>>8);rock.update(code>>>16);rock.update(code>>>24); }
+                            crc.update(code);crc.update(code>>>8);crc.update(code>>>16);crc.update(code>>>24);
+                            if (((ix|iy|iz)&3)==0) climate.update(level.getBiome(pos).getRegisteredName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                        }
+                        int yh=c.getHeight(Heightmap.Types.WORLD_SURFACE,ix,iz);
+                        crc.update(yh); crc.update(yh>>>8);
+                        int y0=c.getHeight(Heightmap.Types.OCEAN_FLOOR,ix,iz);
+                        while(y0>minY(level)) {
+                            var floor=c.getBlockState(point.set(ca*16+ix,y0,cb*16+iz));
+                            if(!floor.isAir()&&!floor.is(BlockTags.LEAVES)&&!floor.is(BlockTags.LOGS)&&floor.getFluidState().isEmpty()&&!floor.canBeReplaced()) break;
+                            y0--;
+                        }
+                        geom.update(y0);geom.update(y0>>>8);
+                    }
+                    states.add(ca+" "+cb+" "+crc.getValue()+" "+geom.getValue()+" "+climate.getValue()+" "+rock.getValue());
+                    for (int u=0;u<16;u++) for (int v=0;v<16;v++) {
+                        int h = c.getHeight(Heightmap.Types.WORLD_SURFACE, u, v);
+                        int x = ca*16+u, z=cb*16+v;
+                        BlockState surface = c.getBlockState(new BlockPos(x,h,z));
+                        while (h>minY(level) && (surface.isAir() || surface.is(BlockTags.LEAVES) || surface.is(BlockTags.LOGS)
+                                || surface.canBeReplaced() && surface.getFluidState().isEmpty()))
+                            surface = c.getBlockState(new BlockPos(x,--h,z));
+                        String type = surface.getBlock().toString().replace("Block{minecraft:","").replace("}","");
+                        totals.merge(type,1,Integer::sum);
+                        area.add(idx+" "+x+" "+z+" "+h+" "+type);
+                    }
+                }
+                RTFCommon.LOGGER.info("[Highlands materials] {},{} {}",spots[idx][0], spots[idx][1],totals);
+            }
+            try {
+                java.util.Collections.sort(times);
+                RTFCommon.LOGGER.info("[Headwaters latency] n={} median={}ns p95={}ns max={}ns",times.size(),times.get(36),times.get(68),times.get(71));
+                Files.write(server.getServerDirectory().resolve("rtf-states.txt"),states);
+                Files.write(server.getServerDirectory().resolve("rtf-profile.txt"),profile);
+                Files.write(server.getServerDirectory().resolve("rtf-area.txt"),area);
+            } catch (IOException e) { throw new RuntimeException(e); }
+
 		}
 		for (int cx = AREA_MIN; cx <= AREA_MAX; cx++) for (int cz = AREA_MIN; cz <= AREA_MAX; cz++) {
 			ChunkAccess c = full(level, cx, cz);

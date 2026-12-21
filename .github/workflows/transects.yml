@@ -1,0 +1,63 @@
+name: Full chunk order checks
+on:
+  push:
+    branches: [validation/highlands-order-headwaters]
+permissions:
+  contents: read
+jobs:
+  transects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [reference, reference-reverse, headwaters, reverse]
+    env:
+      SKIP_STRUCTURES: '1'
+      SKIP_SELFTEST: '1'
+      SEED: '20261013'
+      PRESET: wildlands-headwaters
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        if: startsWith(matrix.scene, 'reference')
+        with:
+          persist-credentials: false
+          ref: 358a2ae5e4a0a22487011ed60f7259a90bf6c737
+          path: baseline
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Rebuild the matching version with the same probe
+        run: |
+          if [ -d baseline ]; then
+            src=common/src/main/java/raccoonman/reterraforged/server/RTFWorldChecks.java
+            cp "$src" "baseline/$src"
+            cd baseline
+          fi
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          chmod +x gradlew
+          ./gradlew :fabric:assemble --console=plain
+      - name: Sample 4800 ten-block elevation changes and 18432 generated surface columns
+        run: |
+          if [ -d baseline ]; then cd baseline; export PRESET=wildlands-forests; fi
+          export JAVA_TOOL_OPTIONS="-Dmax.bg.threads=1"
+          if [[ "${{ matrix.scene }}" == *reverse ]]; then export JAVA_TOOL_OPTIONS="$JAVA_TOOL_OPTIONS -Drtf.reverseSurvey=true"; fi
+          lscpu | head -24
+          /usr/bin/time -v bash tools/servertest.sh fabric
+          grep -F '[Highlands transect]' run/server-fabric/console.log
+          grep -F '[Highlands materials]' run/server-fabric/console.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: terrain-${{ matrix.scene }}
+          path: |
+            **/run/server-fabric/console.log
+            **/run/server-fabric/rtf-profile.txt
+            **/run/server-fabric/rtf-states.txt
+            **/run/server-fabric/rtf-area.txt
+            **/run/server-fabric/rtf-heights.txt
