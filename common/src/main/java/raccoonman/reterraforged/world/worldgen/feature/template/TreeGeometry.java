@@ -33,7 +33,35 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.world.worldgen.feature.template.template.FeatureTemplate;
 
-final class TreeGeometry {
+public final class TreeGeometry {
+    // Only compiled by the camera harness. Flat raised test plots are disposable.
+    public static int specimen(net.minecraft.server.level.ServerLevel world,int kind,int x,int z,int band,int index) {
+        var style=SculptedCrown.Style.values()[kind];
+        var logs=new net.minecraft.world.level.block.Block[]{Blocks.BIRCH_LOG,Blocks.OAK_LOG,Blocks.JUNGLE_LOG,Blocks.OAK_LOG,Blocks.CHERRY_LOG};
+        var crowns=new net.minecraft.world.level.block.Block[]{Blocks.BIRCH_LEAVES,Blocks.OAK_LEAVES,Blocks.JUNGLE_LEAVES,Blocks.OAK_LEAVES,Blocks.CHERRY_LEAVES};
+        var log=logs[kind].defaultBlockState();var leaves=crowns[kind].defaultBlockState();
+        var specimen=shaped(style,band,index);
+        BlockState[] state=java.util.Arrays.copyOf(states(palette(log,leaves),log,leaves,Mirror.NONE,Rotation.NONE),34);
+        var states=state;
+        var rotation=Rotation.NONE;
+                    states[26]=Blocks.PURPLE_STAINED_GLASS.defaultBlockState();
+            states[27]=Blocks.PURPLE_WOOL.defaultBlockState();
+            states[28]=Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
+            states[29]=Blocks.PINK_STAINED_GLASS.defaultBlockState();
+            states[30]=Blocks.PURPLE_STAINED_GLASS_PANE.defaultBlockState();
+            states[31]=Blocks.MAGENTA_STAINED_GLASS_PANE.defaultBlockState();
+            var fence=(log.is(Blocks.BIRCH_LOG)?Blocks.BIRCH_FENCE:Blocks.OAK_FENCE).defaultBlockState();
+            states[32]=fence.setValue(BlockStateProperties.EAST,true).setValue(BlockStateProperties.WEST,true).rotate(rotation);
+            states[33]=fence.setValue(BlockStateProperties.NORTH,true).setValue(BlockStateProperties.SOUTH,true).rotate(rotation);
+
+        int y=368;
+        for(int dx=-19;dx<=19;dx++)for(int dz=-19;dz<=19;dz++){
+            if(dx*dx+dz*dz>354)continue;
+            world.setBlock(new BlockPos(x+dx,y-1,z+dz),Blocks.GRASS_BLOCK.defaultBlockState(),2);
+        }
+        for(int v:specimen.voxels)world.setBlock(new BlockPos(x+x(v),y+y(v),z+z(v)),state[state(v)],2);
+        return y+specimen.height/2;
+    }
     private static final String RESOURCE_ROOT = "/reterraforged/enhanced_trees/";
     private static final int FORMAT = 0x52544654; // RTFT
     private static final int MAX_HEIGHT = 40;
