@@ -40,3 +40,14 @@ allprojects {
         withSourcesJar()
     }
 }
+
+// CI runners may receive HTTP 429 from Central before Forge repositories are consulted.
+if (System.getenv("GITHUB_ACTIONS") == "true") {
+    allprojects {
+        repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach {
+            if (url.host == 'repo.maven.apache.org' || url.host == 'repo1.maven.org') {
+                setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+            }
+        }
+    }
+}
