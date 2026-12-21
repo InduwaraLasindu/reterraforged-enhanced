@@ -47,7 +47,6 @@ if (System.getenv("GITHUB_ACTIONS") == "true") {
         repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach {
             if (url.host == 'repo.maven.apache.org' || url.host == 'repo1.maven.org') {
                 setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
-                content { excludeGroup 'com.github.glitchfiend' }
             }
         }
     }
