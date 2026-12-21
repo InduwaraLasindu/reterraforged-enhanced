@@ -15,8 +15,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.feature.TreeFeature;
 import net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration;
+import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
+import net.minecraft.world.level.levelgen.feature.stateproviders.RuleBasedStateProvider;
 import net.minecraft.world.level.levelgen.feature.stateproviders.SimpleStateProvider;
 import net.minecraft.world.level.levelgen.feature.treedecorators.BeehiveDecorator;
 import raccoonman.reterraforged.data.worldgen.preset.PresetTemplatePaths;
@@ -61,16 +62,17 @@ public final class EnhancedTrees {
         if (config.rootPlacer.isPresent()
                 || !(config.trunkProvider instanceof SimpleStateProvider trunk)
                 || !(config.foliageProvider instanceof SimpleStateProvider canopy)
-                || !(config.dirtProvider instanceof SimpleStateProvider ground)
                 || !config.decorators.stream().allMatch(BeehiveDecorator.class::isInstance)) {
             return Placement.ORIGINAL;
         }
 
         RandomSource geometryRandom = random(level, origin);
-        BlockState log = trunk.getState(geometryRandom, origin);
-        BlockState leaves = canopy.getState(geometryRandom, origin);
-        BlockState dirt = ground.getState(geometryRandom, origin.below());
-        if (!dirt.is(Blocks.DIRT) || !TreeGeometry.supports(log, leaves)) {
+        BlockState log = trunk.getState(level, geometryRandom, origin);
+        BlockState leaves = canopy.getState(level, geometryRandom, origin);
+        BlockStateProvider ground = config.belowTrunkProvider;
+        boolean nativeSoil = ground instanceof RuleBasedStateProvider
+            || (ground instanceof SimpleStateProvider constant && constant.getState(level, geometryRandom, origin).is(Blocks.DIRT));
+        if (!nativeSoil || !TreeGeometry.supports(log, leaves)) {
             return Placement.ORIGINAL;
         }
 
@@ -83,9 +85,9 @@ public final class EnhancedTrees {
         }
         ForestDecoration forest = ForestDecoration.active(level);
         java.util.function.Consumer<BlockPos> soilSetter = below -> {
-            BlockState soil = level.getBlockState(below);
-            if (config.forceDirt || !TreeFeature.isDirt(soil) || soil.is(Blocks.GRASS_BLOCK) || soil.is(Blocks.MYCELIUM)) {
-                logs.accept(below, dirt);
+            BlockState soil = ground.getOptionalState(level, geometryRandom, below);
+            if (soil != null) {
+                logs.accept(below, soil);
             }
         };
         if (forest != null) {

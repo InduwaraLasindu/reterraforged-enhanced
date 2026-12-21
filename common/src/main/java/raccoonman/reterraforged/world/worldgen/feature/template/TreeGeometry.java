@@ -95,8 +95,8 @@ final class TreeGeometry {
         boolean original = plan != null && plan.settings.watershed();
         int reach = this.radius + 2;
         ChunkPos center = level.getCenter();
-        if (((origin.getX() - reach) >> 4) < center.x - 1 || ((origin.getX() + reach) >> 4) > center.x + 1
-                || ((origin.getZ() - reach) >> 4) < center.z - 1 || ((origin.getZ() + reach) >> 4) > center.z + 1
+        if (((origin.getX() - reach) >> 4) < center.x() - 1 || ((origin.getX() + reach) >> 4) > center.x() + 1
+                || ((origin.getZ() - reach) >> 4) < center.z() - 1 || ((origin.getZ() + reach) >> 4) > center.z() + 1
                 || level.isOutsideBuildHeight(origin.above(this.height + 2))) {
             return false;
         }
