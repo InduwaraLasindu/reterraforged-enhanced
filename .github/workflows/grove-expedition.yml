@@ -1,0 +1,129 @@
+name: Living Groves renderer and watershed checks
+on:
+  push:
+    branches: [validation/highlands-living-expedition]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profiles:
+    timeout-minutes: 48
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {mc: '26.4', profile: dh, java: '25', ref: bf44e36072b47ffa60aafdbed3273ddf05bd7038, run: 50914770614}
+          - {mc: '26.4', profile: voxy, java: '25', ref: bf44e36072b47ffa60aafdbed3273ddf05bd7038, run: 50914770614}
+          - {mc: '26.4', profile: dh-seed, java: '25', ref: bf44e36072b47ffa60aafdbed3273ddf05bd7038, run: 50914770614}
+          - {mc: '26.4', profile: voxy-seed, java: '25', ref: bf44e36072b47ffa60aafdbed3273ddf05bd7038, run: 50914770614}
+          - {mc: '26.3', profile: dh, java: '25', ref: 09bde0e4a6ddaa6cbe9d90c82fb325024adc3ed6, run: 50914798458}
+          - {mc: '26.3', profile: voxy, java: '25', ref: 09bde0e4a6ddaa6cbe9d90c82fb325024adc3ed6, run: 50914798458}
+          - {mc: '26.3', profile: dh-seed, java: '25', ref: 09bde0e4a6ddaa6cbe9d90c82fb325024adc3ed6, run: 50914798458}
+          - {mc: '26.3', profile: voxy-seed, java: '25', ref: 09bde0e4a6ddaa6cbe9d90c82fb325024adc3ed6, run: 50914798458}
+    env:
+      PROFILE: ${{ matrix.profile }}
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+      SEED: '20261013'
+      PRESET: living
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: delivery
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+      - name: Verify artifacts and generate isolated worlds
+        run: |
+          (cd delivery && sha256sum -c SHA256SUMS && grep -Fx ${{ matrix.ref }} REVISION)
+          mkdir -p fabric/build/libs
+          cp delivery/*-fabric-*.jar fabric/build/libs/
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          export JAVA="$JAVA_HOME/bin/java"
+          sed -i 's/^export PRESET=wildlands$/export PRESET=living/' tools/epic-playtest.sh
+          bash tools/epic-playtest.sh
+      - name: Save versioned manifests
+        if: always()
+        run: |
+          mkdir -p run/epic
+          find run/server-fabric/mods fabric/run/mods -name '*.jar' -exec sha256sum {} + > run/epic/hashes.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: profile-${{ matrix.mc }}-${{ matrix.profile }}
+          path: |
+            run/epic/*.txt
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/server-fabric/reterraforged-preset.zip
+            run/heights-*.txt
+            run/vegetation-*.txt
+            run/streamsflow-*.txt
+            run/clienttest-fabric/client.log
+            run/clienttest-fabric/rtf-*.png
+          retention-days: 14
+  survey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {seed: '0', variant: '1'}
+          - {seed: '1', variant: '3'}
+          - {seed: '-987654321', variant: '4'}
+          - {seed: '9223372036854775807', variant: '3'}
+          - {seed: '20261013', variant: '10'}
+          - {seed: '20261013', variant: 'outposts'}
+    env:
+      SEED: ${{ matrix.seed }}
+      PRESET: living:${{ matrix.variant }}
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: delivery
+          github-token: ${{ github.token }}
+          run-id: 50914770614
+      - name: Survey the exact candidate
+        run: |
+          (cd delivery && sha256sum -c SHA256SUMS && grep -Fx bf44e36072b47ffa60aafdbed3273ddf05bd7038 REVISION)
+          sed -i 's/== wildlands\*/== living*/' tools/servertest.sh
+          mkdir -p fabric/build/libs
+          cp delivery/*-fabric-*.jar fabric/build/libs/
+          if [[ "$PRESET" = living:outposts ]]; then unset SKIP_STRUCTURES; fi
+          /usr/bin/time -v bash tools/servertest.sh fabric
+          python3 tools/grove_scout.py run/atlas run/heights-fabric.txt
+          python3 -c "import json; a=json.load(open('run/atlas/sites.json'))[0]; print(a['seed'],a['min_y'],a['max_y'],a['summit_xzy'],a['candidates'])"
+          unzip -p run/server-fabric/reterraforged-preset.zip '*preset.json' | sha256sum
+          if [[ "$PRESET" != living:outposts ]]; then python3 tools/epic-check.py fabric "${PRESET#living:}"; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: survey-${{ matrix.seed }}-${{ matrix.variant }}
+          path: |
+            run/atlas/
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/server-fabric/reterraforged-preset.zip
+            run/heights-fabric.txt
