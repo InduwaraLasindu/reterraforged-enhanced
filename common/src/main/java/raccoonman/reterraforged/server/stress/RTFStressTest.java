@@ -261,7 +261,13 @@ public final class RTFStressTest {
 		if (spec.matches("wildlands:([1-9]|10)")) {
 			return raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.create(Integer.parseInt(spec.substring(10)));
 		}
-		if (spec.matches("wildlands-headwaters(:([1-9]|10|native|outposts))?")) {
+		if (spec.matches("sculpted(:([1-9]|10|native))?")) {
+            var p = raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.sculpted();
+            if (spec.endsWith(":native")) p.miscellaneous().enhancedTreeLibrary = false;
+            else if (spec.contains(":")) raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.applyScale(p,Integer.parseInt(spec.split(":")[1]));
+            return p;
+        }
+        if (spec.matches("wildlands-headwaters(:([1-9]|10|native|outposts))?")) {
 			var p = raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.headwaters();
 			if (spec.endsWith(":native")) p.miscellaneous().enhancedTreeLibrary = false;
 			else if (spec.endsWith(":outposts")) p.miscellaneous().headwaters = new raccoonman.reterraforged.world.worldgen.wildlands.Headwaters(1,2,65,100,65,true,true,true);

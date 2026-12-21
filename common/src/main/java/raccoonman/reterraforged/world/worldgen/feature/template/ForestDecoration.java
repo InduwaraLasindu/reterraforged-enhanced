@@ -128,7 +128,7 @@ public final class ForestDecoration {
     }
 
     // Sample only visible water within the writable neighborhood, including high alpine lakes.
-    private int waterDistance(Site site, BlockPos pos) {
+    int waterDistance(Site site, BlockPos pos) {
         int index = ((site.x() & 15) >> 2) + (site.z() & 12);
         if (distances[index] != 0) return distances[index];
         for (int r : WATER_RINGS) {
@@ -322,7 +322,7 @@ public final class ForestDecoration {
             }
             boolean mountain = biome.is(Biomes.WINDSWEPT_HILLS) || biome.is(Biomes.WINDSWEPT_GRAVELLY_HILLS)
                 || biome.is(Biomes.STONY_PEAKS);
-            boolean river = biome.is(Biomes.RIVER);
+            boolean river = biome.is(Biomes.RIVER) || settings.headwaters.revision()==2 && biome.is(Biomes.SWAMP);
             boolean plains = biome.is(Biomes.PLAINS) || biome.is(Biomes.SUNFLOWER_PLAINS) || biome.is(Biomes.MEADOW);
             boolean birch = biome.is(Biomes.BIRCH_FOREST) || biome.is(Biomes.OLD_GROWTH_BIRCH_FOREST);
             boolean spruce = biome.is(Biomes.TAIGA) || biome.is(Biomes.SNOWY_TAIGA) || biome.is(Biomes.GROVE)
@@ -341,7 +341,7 @@ public final class ForestDecoration {
             int stage = stage(site, pos, suitability);
             if (stage < 0) continue;
             if (mountain) spruce = true;
-            if (river) stage = Math.min(stage, 2);
+            if (river) stage = Math.min(stage, settings.headwaters.revision()==2 ? 4 : 2);
             if (plains) birch = Field.unit(site.seed(), 1, 5) < 0.13;
             Block log = birch ? Blocks.BIRCH_LOG : spruce ? Blocks.SPRUCE_LOG : dark ? Blocks.DARK_OAK_LOG
                 : cherry ? Blocks.CHERRY_LOG : acacia ? Blocks.ACACIA_LOG : jungle ? Blocks.JUNGLE_LOG : Blocks.OAK_LOG;

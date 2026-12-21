@@ -92,7 +92,7 @@ jobs:
       - name: Check provider-owned blocks after decoration
         env:
           MODS: "biomes-o-plenty@Gk4Mf9ak terrablender@H1lq3W61"
-          PRESET: wildlands-headwaters
+          PRESET: sculpted
           SKIP_SELFTEST: '1'
           SKIP_STRUCTURES: '1'
           SEED: '20261013'
@@ -122,7 +122,7 @@ jobs:
       matrix:
         loader: [fabric, neoforge]
     env:
-      PRESET: ${{ matrix.loader == 'neoforge' && 'wildlands-headwaters:outposts' || 'wildlands-headwaters' }}
+      PRESET: sculpted
       SEED: '20261013'
       SKIP_SELFTEST: ''
       SKIP_STRUCTURES: '1'
@@ -151,7 +151,8 @@ jobs:
           STREAMSFLOW=1 JAVA="$JAVA_HOME/bin/java" /usr/bin/time -v bash tools/servertest.sh "$LOADER"
           python3 tools/checkwildlands.py "$LOADER"
           unzip -p "run/server-$LOADER/reterraforged-preset.zip" '*preset.json' > /tmp/preset.json
-          grep -F '"headwaters"' /tmp/preset.json >/dev/null
+          python3 -c "import json; assert json.load(open('/tmp/preset.json'))['miscellaneous']['headwaters']['revision']==2"
+          grep -F '[RTF crown]' "run/server-$LOADER/console.log"
           grep -F '[RTF Highlands] Surface sampling active' "run/server-$LOADER/console.log"
       - uses: actions/upload-artifact@v7
         if: always()
