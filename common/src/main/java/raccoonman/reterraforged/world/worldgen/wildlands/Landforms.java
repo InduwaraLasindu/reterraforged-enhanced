@@ -14,12 +14,14 @@ public final class Landforms {
     private final Levels levels;
     private final int ceiling;
     private final double poolScale;
+    private final boolean living;
     private final AtomicReferenceArray<Gradient> slopes = new AtomicReferenceArray<>(4096);
     private final AtomicReferenceArray<Basin> bowls = new AtomicReferenceArray<>(1024);
 
     public Landforms(long seed, Levels levels, int worldHeight, int level, Headwaters profile) {
         this.uplands = level == 0 ? null : new Uplands(seed, level, worldHeight, profile);
         this.seed = seed;
+        this.living = level > 0 && profile.living();
         this.poolScale = level > 0 ? 1 + (level - 1) * 0.013 : 1;
         this.levels = levels;
         this.ceiling = worldHeight - 18;
@@ -133,6 +135,7 @@ public final class Landforms {
         double rx = (23 + unit(salt, 5, 6) * 16) * poolScale, rz = (17 + unit(salt, 2, 1) * 14) * poolScale;
         int water = -1;
         Cell sample = new Cell();
+        double rim = Double.POSITIVE_INFINITY;
         double low = Double.POSITIVE_INFINITY, high = -low, total = 0;
         for (int k = -1; k < 12; k++) {
             double angle = k * Math.PI / 6;
@@ -142,12 +145,15 @@ public final class Landforms {
             map.continent().getRivermap(sample).apply(sample, px, pz);
             double y = sample.height * levels.worldHeight;
             if (y < levels.waterY + 23 || sample.riverMask < 0.62 || sample.terrain.isVolcano()) break;
+            if (k >= 0) rim = Math.min(rim,y);
             low = Math.min(low, y);
             high = Math.max(high, y);
             total += y;
             if (k == 11 && high - low < 48 && high < ceiling - 12)
                 water = (int) Math.min(low + 4, total / 13 - 2.5);
         }
+        // A sampled saddle is an upper bound, not a reason to raise the lake.
+        if (living && water > 0) water = Math.min(water, (int)Math.floor(rim)-1);
         boolean linked = uplands != null && water > 0 && unit(salt, 74, 2) < 0.41;
         if (linked) {
             double yaw = unit(salt, 79, 3) * Math.PI * 2;
@@ -159,7 +165,7 @@ public final class Landforms {
                 map.applyTerrain(sample.reset(), px, pz);
                 map.continent().getRivermap(sample).apply(sample, px, pz);
                 double delta = sample.height * levels.worldHeight - water;
-                if (delta < -7 || delta > 24 || sample.riverMask < 0.72 || sample.terrain.isVolcano()) {
+                if (delta < (living ? -1 : -7) || delta > 24 || sample.riverMask < 0.72 || sample.terrain.isVolcano()) {
                     linked = false;
                     break;
                 }

@@ -252,6 +252,8 @@ public final class WildSurface {
             double layer = Weathering.stratum(seed,x,y,z);
             double band = Math.sin(layer*0.21 + 1.2*hardness);
             double fissure = Weathering.joint(seed,x,y,z);
+            if (profile.living() && steep > 0.65)
+                grains = mix(grains,noise(seed+271,x+0.32*y,z-0.14*y,27*patchScale),0.4);
             double contrast = 0.54*band + 0.38*grains + 0.35*(hardness-0.5);
             if (hardness > 0.54 && (contrast < -0.42 || fissure > 0.85 && steep > 1)) return DEEPSLATE;
             if (hardness < 0.34 && fissure > 0.59 && steep < 1.16) return COBBLESTONE;
@@ -309,12 +311,20 @@ public final class WildSurface {
         double holding = 0.86 + 0.42 * ramp(0.9, 1.6, altitude) + 0.31 * run
             + 0.24 * hollow + 0.32 * grains;
         double exposure = slope + 0.20 * patch + 0.37 * grains + 0.61 * ramp(0.50, 1.04, altitude);
-        double damp = 0.5, talus = 0, cover = 0;
+        double damp = 0.5, talus = 0, cover = 0, runoff = 0;
         if (headwaters) {
             var soil = terrain.landforms().soil(terrain,x,z);
             double wind = Math.tanh((east-west + 0.24*(south-north))/16);
             damp = Weathering.moisture(soil,cell.regionMoisture,water,hollow,wind,profile.rainShadow()*0.01);
             talus = Weathering.scree(soil,hollow,slope);
+            runoff = soil.flow();
+            if (profile.living()) {
+                // Snow drifts on sheltered slopes and sloughs off convex ribs.
+                double shelter = 0.5*shade + 0.32*hollow - 0.18*wind;
+                line -= shelter * Math.min(23,0.063*(snow.height-sea));
+                holding += 0.17*shelter;
+                talus *= 0.76 + 0.32*ramp(0.55,2.3,runoff) + 0.26*run;
+            }
             cover = 0.9*damp + 0.36*hollow + 0.45*talus - 0.45*soil.hard() - 0.18*soil.cut();
             line += Weathering.snowBias(damp,wind,snow.height-sea);
             if (local == Province.ICE) line -= 0.11*(snow.height-sea);
@@ -330,6 +340,8 @@ public final class WildSurface {
                 : slope > 1.05 ? STONE : shore(x, z, h, patch, river || !coast);
             if (headwaters && !desert && (submerged || h <= 1)) {
                 double energy = slope + 0.24*patch + 0.10*grains + 0.14*(1 - hollow);
+                if (profile.living() && river)
+                    energy = Succession.energy(slope,patch,grains,hollow,cell.riverMask,damp,runoff);
                 if (coast && !river) {
                     skin = energy > 0.85 ? ANDESITE : energy > 0.49 ? GRAVEL
                         : damp > 0.79 && energy < 0.14 ? MUD : SAND;
