@@ -172,6 +172,19 @@ public abstract class BaseRiverGenerator<T extends Continent> implements RiverGe
                 return;
             }
             branch.lakes.add(new Lake(new Vec2f(cx, cz), lakeSize, 1.0f, this.lake));
+            if (guide != null && guide.preset.miscellaneous().watershed()
+                    && guide.preset.miscellaneous().headwaters.living()
+                    && guide.preset.miscellaneous().headwaters.channels()) {
+                var r = branch.carver.river;
+                double next = raccoonman.reterraforged.world.worldgen.wildlands.Succession.companion(
+                    guide.seed.root(),(int)cx,(int)cz,t,Math.hypot(r.dx,r.dz),lakeSize);
+                if (next < 0) return;
+                long at = r.pos((float)next);
+                float bx = PosUtil.unpackLeftf(at), bz = PosUtil.unpackRightf(at);
+                float size = Math.max(this.lake.sizeMin,lakeSize*0.68F);
+                if (!lakeOverlapsOther(bx,bz,size,branch.lakes))
+                    branch.lakes.add(new Lake(new Vec2f(bx,bz),size,1.0F,this.lake));
+            }
         }
     }
     
