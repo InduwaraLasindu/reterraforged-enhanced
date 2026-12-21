@@ -291,6 +291,14 @@ public final class WildSurface {
         boolean coast = local == Province.SEA || local == Province.BEACH || cell.terrain.isCoast();
         boolean bank = h >= 0 && h <= 2.1 + patch * 1.9 + grains * 2.1
             && (water + grains * 0.12 > 0.12 || river || coast);
+        if (profile.living() && !submerged && h > 0 && bank) {
+            // Climate classifications can remain river or beach far out on a dry terrace.
+            // Anchor the dry strand to the same continuous elevation field across chunks.
+            double pool = Math.min(Math.min(north,south),Math.min(east,west));
+            double proximity = Math.max(water, ramp(sea+1.6,sea-0.75,pool));
+            double threshold = 0.34 + 0.23*(h-1) - 0.18*patch - 0.28*grains;
+            bank = proximity > threshold;
+        }
         // Both sides borrow from the same resolved biome field. Special biomes, caves,
         // and water never donate a terrestrial material to an unrelated column.
         int sx = (headwaters ? Weathering.site(seed,x,z,true) : Scatter.site(seed, x, z, true)) - ((x >> 4) * 2) + 2;
@@ -323,6 +331,8 @@ public final class WildSurface {
                 double shelter = 0.5*shade + 0.32*hollow - 0.18*wind;
                 line -= shelter * Math.min(23,0.063*(snow.height-sea));
                 holding += 0.17*shelter;
+                // Transported fines support trees. Only expose scree near real relief.
+                talus *= ramp(0.055,0.29,gradient + 0.09*run) * ramp(1,9,h);
                 talus *= 0.76 + 0.32*ramp(0.55,2.3,runoff) + 0.26*run;
             }
             cover = 0.9*damp + 0.36*hollow + 0.45*talus - 0.45*soil.hard() - 0.18*soil.cut();
