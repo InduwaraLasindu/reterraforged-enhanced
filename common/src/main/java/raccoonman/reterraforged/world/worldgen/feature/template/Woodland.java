@@ -35,6 +35,7 @@ public final class Woodland {
         if ((!settings.enhancedTreeLibrary && !settings.wildlands) || StructureUtils.hasOvergroundStructure(
                 level.holderLookup(Registries.STRUCTURE), chunk)) return;
 
+        if (settings.watershed() && settings.headwaters.outposts()) Waystation.build(level, chunk, state.generatorContext());
         ForestDecoration forestPlan = ForestDecoration.active(world);
         if (forestPlan != null) forestPlan.finish();
         if (settings.wildlands) Understory.dress(level, chunk, state.generatorContext(), forestPlan);
@@ -75,9 +76,11 @@ public final class Woodland {
             if ((!field && !forest) || !ground(level, chunk, pos)) continue;
             double cover = forestPlan != null ? forestPlan.engine.heat(x, z) : field ? ForestDensity.grove(seed, x, z) : ForestDensity.retention(seed, x, z, true);
             int relief = relief(chunk, pos);
+            double disturbance = settings.watershed()
+                ? raccoonman.reterraforged.world.worldgen.wildlands.Weathering.disturbance(seed,x,z) : 0;
             if (i == 0 && detail.nextDouble() < (relief >= 2 ? 0.22 : 0.033 + 0.045 * cover)) {
                 stones(level, chunk, pos, detail, forest);
-            } else if (i == 1 && detail.nextDouble() < settings.treeDensity * (0.012 + 0.19 * cover)) {
+            } else if (i == 1 && detail.nextDouble() < settings.treeDensity * (0.012 + 0.19 * cover + (forest ? 0.31*disturbance : 0))) {
                 BlockState wood = field ? Blocks.OAK_WOOD.defaultBlockState() : nearbyWood(level, chunk, pos);
                 if (wood != null) deadwood(level, chunk, pos, wood, detail);
             } else if (i == 2 && detail.nextDouble() < (forestPlan == null ? 0.1 + cover * 0.72 : 0.68 + 0.18 * cover)) {
@@ -109,6 +112,7 @@ public final class Woodland {
             int x = cp.getBlockX(rng.nextInt(16)), z = cp.getBlockZ(rng.nextInt(16));
             double patch = raccoonman.reterraforged.world.worldgen.wildlands.Field.noise(seed + 517, x, z, 9);
             if (Math.abs(patch) < 0.36 || plan.engine.heat(x, z) < 0.46) continue;
+            if (plan.settings.watershed() && raccoonman.reterraforged.world.worldgen.wildlands.Weathering.disturbance(seed,x,z) > 0.68) continue;
             BlockPos p = surface(chunk, x, z);
             if (!ground(world, chunk, p) || !world.getBlockState(p).isAir()) continue;
             var biome = world.getBiome(p);

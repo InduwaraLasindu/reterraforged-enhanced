@@ -31,7 +31,7 @@ final class Understory {
             int lx = i & 15, lz = i >> 4;
             int x = cp.getBlockX(lx), z = cp.getBlockZ(lz);
             double plant = unit(seed + 932, x, z), wood = unit(seed + 1147, x, z);
-            boolean candidate = plan == null && settings.enhancedTreeLibrary && wood < 0.031 * settings.treeDensity;
+            boolean candidate = plan == null && !settings.watershed() && settings.enhancedTreeLibrary && wood < 0.031 * settings.treeDensity;
             if (!candidate && plant > 0.43 * Math.max(settings.grassDensity, settings.plantDensity)) continue;
             var cell = tile.getCell(lx, lz);
             if (cell.gradient >= 0.79) continue;
@@ -57,6 +57,13 @@ final class Understory {
             double swath = 0.57 * noise(seed + 14, x, z, 43) + 0.28 * noise(seed + 29, x, z, 13)
                 + 0.15 * noise(seed - 31, x, z, 4);
             double vigor = ramp(-0.65, 0.46, swath) * ramp(0.82, 0.29, cell.gradient);
+            if (settings.watershed()) {
+                double light = forest && plan != null ? 1 - plan.engine.heat(x,z) : 1;
+                double rain = Math.clamp(cell.regionMoisture + 0.19*ramp(0.80,0.25,cell.riverMask),0,1);
+                vigor *= (0.43 + 0.78*rain)*(0.69 + 0.31*light);
+                if (forest) vigor += 0.16*raccoonman.reterraforged.world.worldgen.wildlands.Weathering.disturbance(seed,x,z);
+                vigor = Math.clamp(vigor,0,1);
+            }
             double treeLine = settings.epic() ? Relief.treeLine(seed, sea, settings.snowLine.height, x, z)
                 : timberline(seed, sea, x, z);
             if (candidate && soil && b != Province.MARSH && b != Province.DESERT && b != Province.MESA
@@ -107,6 +114,11 @@ final class Understory {
             else {
                 boolean bloom = plant < settings.plantDensity * vigor * (b == Province.MEADOW ? 0.245
                     : bank ? 0.12 : forest ? 0.04 : 0.075) && swath > -0.14;
+                if (settings.watershed()) {
+                    double colony = noise(seed+945,x,z,26) + 0.25*noise(seed+946,x,z,7);
+                    bloom &= colony > (b == Province.MEADOW ? -0.17 : 0.14);
+                    colour = noise(seed+815,x,z,67) + 0.08*colour;
+                }
                 if (bloom) block = b == Province.MARSH ? BLUE_ORCHID : b == Province.PINE ? LILY_OF_THE_VALLEY
                     : colour < -0.47 ? CORNFLOWER : colour < -0.16 ? AZURE_BLUET : colour < 0.16 ? OXEYE_DAISY
                     : colour < 0.42 ? DANDELION : colour < 0.63 ? ALLIUM : POPPY;

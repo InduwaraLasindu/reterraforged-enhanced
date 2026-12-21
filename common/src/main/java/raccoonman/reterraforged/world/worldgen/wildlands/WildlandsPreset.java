@@ -11,6 +11,14 @@ public final class WildlandsPreset {
         return create(3);
     }
 
+    public static Preset headwaters() {
+        Preset p = create(3);
+        p.miscellaneous().headwaters = Headwaters.DEFAULT;
+        p.miscellaneous().forestEcosystem = true;
+        p.miscellaneous().proceduralTrees = false;
+        return p;
+    }
+
     public static Preset forests() {
         Preset p = create();
         p.miscellaneous().forestEcosystem = true;

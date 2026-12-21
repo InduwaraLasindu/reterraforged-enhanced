@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - 华丽（旧版）",
   "reterraforged.gui.preset.default.name": "默认",
   "reterraforged.gui.preset.archipelago.name": "群岛",
+  "reterraforged.gui.preset.headwaters.name": "河源",
+  "reterraforged.gui.preset.headwaters.description": "风化山脊、蜿蜒河流与林间空地。使用原始树木库。建议在新世界中从第 3 级开始。",
   "reterraforged.gui.preset.wildlandsForests.name": "荒野森林",
   "reterraforged.gui.preset.wildlandsForests.description": "林木高低错落，河岸绿树成荫，湖畔开阔，山间点缀树丛，沙滩偶有棕榈。",
   "reterraforged.gui.preset.wildlands.name": "旷野",

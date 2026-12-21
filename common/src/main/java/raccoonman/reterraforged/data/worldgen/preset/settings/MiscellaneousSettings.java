@@ -1,5 +1,6 @@
 package raccoonman.reterraforged.data.worldgen.preset.settings;
 
+import raccoonman.reterraforged.world.worldgen.wildlands.Headwaters;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -33,8 +34,18 @@ public class MiscellaneousSettings {
 		settings.settingsVersion = settingsVersion;
 		return settings;
 	}));
+	public Headwaters headwaters = Headwaters.OFF;
+	public boolean watershed() { return epic() && headwaters.enabled(); }
+
+	private static final MapCodec<MiscellaneousSettings> PROFILE = RecordCodecBuilder.mapCodec(i -> i.group(
+		FIRST_FIELDS.forGetter((MiscellaneousSettings s) -> s),
+		Headwaters.CODEC.optionalFieldOf("headwaters", Headwaters.OFF).forGetter((MiscellaneousSettings s) -> s.headwaters)
+	).apply(i, (s, profile) -> {
+		s.headwaters = profile;
+		return s;
+	}));
 	public static final Codec<MiscellaneousSettings> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-		FIRST_FIELDS.forGetter((s) -> s),
+		PROFILE.forGetter((s) -> s),
 		// presets saved before have the usual amounts (#37)
 		Codec.FLOAT.optionalFieldOf("grassDensity", 1.0F).forGetter((s) -> s.grassDensity),
 		Codec.FLOAT.optionalFieldOf("treeDensity", 1.0F).forGetter((s) -> s.treeDensity),
@@ -175,6 +186,7 @@ public class MiscellaneousSettings {
 		copy.enhancedTreeLibrary = this.enhancedTreeLibrary;
 		copy.wildlands = this.wildlands;
 		copy.epicScale = this.epicScale;
+		copy.headwaters = this.headwaters;
 		copy.forestEcosystem = this.forestEcosystem;
 		copy.proceduralTrees = this.proceduralTrees;
 		copy.forestObjects = this.forestObjects;
