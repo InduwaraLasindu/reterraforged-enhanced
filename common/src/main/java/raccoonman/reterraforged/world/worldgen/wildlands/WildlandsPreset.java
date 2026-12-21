@@ -25,7 +25,7 @@ public final class WildlandsPreset {
         p.miscellaneous().grassDensity = 1.15F;
         p.miscellaneous().plantDensity = 1.26F;
         p.miscellaneous().treeDensity = 1.08F;
-        p.miscellaneous().mountainBiomeUsage = 0.84F;
+        p.miscellaneous().mountainBiomeUsage = 0.64F;
         // Leave grass and sand intact. Epic surfaces handle cliffs and scree after the material rules.
         p.miscellaneous().erosionDecorator = false;
         p.miscellaneous().naturalSnowDecorator = false;
@@ -48,7 +48,7 @@ public final class WildlandsPreset {
         p.island().volcanoChance = 0.075F;
         var r = p.rivers();
         r.valleyFollowsMeanders = true;
-        r.gorgeChance = 0.14F;
+        r.gorgeChance = 0.04F;
         r.lakes.chance = 0.55F;
         p.filters().erosion.dropletsPerChunk = 125;
         p.filters().smoothing.iterations = 2;
@@ -92,13 +92,13 @@ public final class WildlandsPreset {
         snow.depthRange = 55 + n * 21;
         var r = p.rivers();
         r.riverCount = 9 + n;
-        r.valleyWidth = 1.05F + n * 0.20F;
-        r.valleySlope = 28 + n;
-        r.mainRivers.bankWidth = 21 + n * 3;
-        r.mainRivers.bedWidth = 7 + n;
+        r.valleyWidth = 1.38F + n * 0.18F;
+        r.valleySlope = 21 + n / 2;
+        r.mainRivers.bankWidth = 25 + (25 * n) / 9;
+        r.mainRivers.bedWidth = 11 + n;
         r.mainRivers.bedDepth = 5 + n / 2;
-        r.branchRivers.bankWidth = 13 + n * 2;
-        r.branchRivers.bedWidth = 4 + n / 2;
+        r.branchRivers.bankWidth = 16 + n * 3;
+        r.branchRivers.bedWidth = 6 + n;
         r.lakes.sizeMin = 55 + n * 5;
         r.lakes.sizeMax = 140 + n * 38;
         r.lakes.depth = 9 + n;

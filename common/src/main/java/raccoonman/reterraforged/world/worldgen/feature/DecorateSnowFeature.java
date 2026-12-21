@@ -73,7 +73,15 @@ public class DecorateSnowFeature extends Feature<Config> {
 			        int surfaceY = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
 					// snowLine: the Y above which the ground gets snow whatever the biome, -1 (presets exported
 					// before 0.0.25): none; the layers it put on the column, 0 below the line
-					int snowLineLayers = config.snowLine() >= 0 ? placeSnowLine(level, chunk, pos, x, z, chunkPos.getBlockX(x), chunkPos.getBlockZ(z), config, rand) : 0;
+					// The terrain pass has already decided which facets retain snow.
+                    // Reapplying an altitude-only blanket here would bury the exposed ribs.
+                    if (generatorContext.preset.miscellaneous().epic()) {
+                        pos.set(chunkPos.getBlockX(x), surfaceY, chunkPos.getBlockZ(z));
+                        BlockState face = chunk.getBlockState(pos);
+                        if (face.is(Blocks.STONE) || face.is(Blocks.DEEPSLATE) || face.is(Blocks.ANDESITE)
+                                || face.is(Blocks.COBBLESTONE) || face.is(Blocks.GRAVEL)) continue;
+                    }
+                    int snowLineLayers = config.snowLine() >= 0 ? placeSnowLine(level, chunk, pos, x, z, chunkPos.getBlockX(x), chunkPos.getBlockZ(z), config, rand) : 0;
 					boolean aboveSnowLine = snowLineLayers > 0;
 			        if(scaledY == surfaceY && scaledY >= generator.getSeaLevel()) {
 		        		int worldX = chunkPos.getBlockX(x);

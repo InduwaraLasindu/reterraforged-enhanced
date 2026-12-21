@@ -16,6 +16,7 @@ name: Build
 
 on:
   push:
+    branches-ignore: [enhanced/highlands-*, validation/highlands-*, release/highlands-*]
     paths-ignore: ['**.md', 'docs/**', 'licenses/**']
   pull_request:
   workflow_dispatch:

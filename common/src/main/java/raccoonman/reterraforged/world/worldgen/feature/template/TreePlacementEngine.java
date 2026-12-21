@@ -31,7 +31,7 @@ public final class TreePlacementEngine {
                                int rarity, boolean adapt, int terrainScale) {
         this.seed = seed;
         this.density = Double.isFinite(density) ? Math.clamp(density, 0, 2) : 0;
-        this.spacing = 0.29 + Math.clamp(spacing, 0, 100) * 0.0046;
+        this.spacing = 0.207 + Math.clamp(spacing, 0, 100) * 0.0034;
         this.clearings = Math.clamp(clearings, 0, 100) * 0.01;
         this.variation = Math.clamp(variation, 0, 100) * 0.01;
         this.veteran = (100 - Math.clamp(rarity, 0, 100)) * 0.01;
@@ -45,7 +45,10 @@ public final class TreePlacementEngine {
         double stands = 0.67 * noise(seed - 811, x + bend, z, 104 * scale)
             + 0.25 * noise(seed + 244, x, z - bend, 37 * scale) + 0.08 * noise(seed + 721, x, z, 12);
         double threshold = -0.93 + 1.29 * clearings;
-        return ramp(threshold, threshold + 0.41, stands);
+        double core = ramp(threshold, threshold + 0.41, stands);
+        // Local gaps and thickets within a stand. Retain truly open ground in a glade.
+        double patch = 0.5 + 0.5 * noise(seed + 550, x, z, 21 + 4 * scale);
+        return core * (0.75 + 0.25 * ramp(0.06, 0.60, patch));
     }
 
     static int crownLimit(int stage) {
@@ -60,13 +63,13 @@ public final class TreePlacementEngine {
         int x = cx * CELL + (int) (CELL * unit(seed - 9, cx, cz));
         int z = cz * CELL + (int) (CELL * unit(seed + 2, cx, cz));
         double heat = heat(x, z);
-        if (unit(seed + 40, x, z) >= Math.min(1, density * 0.78) * heat) return null;
+        if (unit(seed + 40, x, z) >= Math.min(1, density * 0.74) * heat) return null;
         double age = 0.5 + noise(seed + 693, x, z, 59 * scale) * 0.5;
-        double maturity = 0.58 * age + 0.42 * heat + (unit(seed - 51, x, z) - 0.5) * variation;
+        double maturity = 0.42 * age + 0.37 * heat + 0.11 + (unit(seed - 51, x, z) - 0.5) * variation;
         int stage = maturity < 0.23 ? 0 : maturity < 0.43 ? 1 : maturity < 0.67 ? 2 : maturity < 0.94 ? 3 : 4;
         if (maturity > 0.79 && heat > 0.8 && unit(seed + 412, x, z) < veteran * 0.36) stage = 5;
         // A small head start prevents older trees losing every competition to their many neighbors.
-        double priority = unit(seed - 43, x, z) + 0.055 * stage;
+        double priority = unit(seed - 43, x, z) + 0.030 * stage;
         return new Site(x, z, stage, radius(stage), heat, priority, hash(seed + 42719, x, z));
     }
 

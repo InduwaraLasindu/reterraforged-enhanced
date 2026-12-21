@@ -36,7 +36,11 @@ done
 export PRESET=wildlands
 if [[ "$PROFILE" == c2me || "$PROFILE" == streams ]]; then
     MODS="$mods" STREAMSFLOW=1 bash tools/servertest.sh fabric
-    python3 tools/checkwildlands.py fabric
+    if [[ "$PROFILE" == streams ]]; then
+        python3 tools/checkwildlands.py fabric --streams
+    else
+        python3 tools/checkwildlands.py fabric
+    fi
     ls run/server-fabric/mods > run/epic/installed.txt
 else
     bash tools/servertest.sh fabric

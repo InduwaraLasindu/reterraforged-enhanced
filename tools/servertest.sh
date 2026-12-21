@@ -32,8 +32,7 @@
 # #38); ISLANDS_REF=<file> says what differs from that run (tools/compareislands.py). With SKIP_SELFTEST=1 SKIP_STRUCTURES=1 about 1 minute.
 # COASTS=1 what the shores are ("rtf coasts", #38, #40): coast biomes, beaches on steep shores, stony shores, sand on slopes in real
 # chunks at the steepest shores; in the vanilla export world too, the reference (run/coasts-<loader>-<rtf|vanilla>.txt).
-# STREAMSFLOW=1 the water of the rivers flows downstream ("rtf streamsflow", #47; MODS=streams-reflowing, or riverCurrent=on in
-# run/server-<loader>/config/reterraforged/rivers.conf): run/streamsflow-<loader>.txt.
+# STREAMSFLOW=1 measures standalone stillness or downstream motion with MODS=streams-reflowing.
 # TILECACHE=1 biomes, surface heights and the structure rule asked before and after the tile is cached must agree.
 # SURFACEMAPS="<biome> ..." maps of the ground and trees from above where each biome is (run/surfacemap-<loader>/).
 # SNOWGRID="<biome> ..." snow layers on chunk edges against inside where each biome is (run/snowgrid-<loader>/, #28).

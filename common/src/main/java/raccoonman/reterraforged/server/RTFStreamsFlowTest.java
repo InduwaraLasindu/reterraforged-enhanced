@@ -106,6 +106,9 @@ public final class RTFStreamsFlowTest {
 		// the chunks' current first, as a player's chunks get it when they are sent (here none is): the first water to
 		// push an item asks for it, but a server with no one on it may stop ticking entities before that
 		RiverCurrentServer current = server.submit(() -> RiverCurrentServer.of(level)).join();
+		boolean streams = raccoonman.reterraforged.platform.ModLoaderUtil.isLoaded("streamsreflowing");
+		if (!streams && current != null) throw new AssertionError("Standalone rivers acquired a current");
+		RTFCommon.LOGGER.info("[RTF Highlands] Streams installed {}, RTF current {}", streams, current != null);
 		if (current != null) {
 			long until = System.currentTimeMillis() + 10_000L;
 			while (samples.stream().anyMatch(s -> current.get(s.x >> 4, s.z >> 4) == null) && System.currentTimeMillis() < until) {
