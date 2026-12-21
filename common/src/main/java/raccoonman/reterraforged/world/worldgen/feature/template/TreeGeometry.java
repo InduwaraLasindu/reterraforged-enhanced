@@ -106,6 +106,18 @@ final class TreeGeometry {
             return false;
         }
         BlockState[] states = states(palette, log, leaves, mirror, rotation);
+        if (original && plan.settings.headwaters.revision()==2) {
+            states=java.util.Arrays.copyOf(states,34);
+            states[26]=Blocks.PURPLE_STAINED_GLASS.defaultBlockState();
+            states[27]=Blocks.PURPLE_WOOL.defaultBlockState();
+            states[28]=Blocks.MAGENTA_STAINED_GLASS.defaultBlockState();
+            states[29]=Blocks.PINK_STAINED_GLASS.defaultBlockState();
+            states[30]=Blocks.PURPLE_STAINED_GLASS_PANE.defaultBlockState();
+            states[31]=Blocks.MAGENTA_STAINED_GLASS_PANE.defaultBlockState();
+            var fence=(log.is(Blocks.BIRCH_LOG)?Blocks.BIRCH_FENCE:Blocks.OAK_FENCE).defaultBlockState();
+            states[32]=fence.setValue(BlockStateProperties.EAST,true).setValue(BlockStateProperties.WEST,true).rotate(rotation);
+            states[33]=fence.setValue(BlockStateProperties.NORTH,true).setValue(BlockStateProperties.SOUTH,true).rotate(rotation);
+        }
         // A pale stripped end still reads as a cut from above. Use the species' bark
         // for both types of end, preserving the source axis and interior accents.
         BlockState[] bark = new BlockState[3];
@@ -135,7 +147,7 @@ final class TreeGeometry {
                 }
                 for (int index = 0; index < this.voxels.length; index++) {
                     int code = state(this.voxels[index]);
-                    if (code >= FIRST_VINE && code < FIRST_ALTERNATE) {
+                    if ((code >= FIRST_VINE && code < FIRST_ALTERNATE) || code >= STATE_COUNT) {
                         level.setBlock(positions[index], states[code], 2);
                     }
                 }
@@ -181,7 +193,7 @@ final class TreeGeometry {
     }
 
     private static boolean isLeaf(int code) {
-        return (code >= FIRST_LEAF && code < FIRST_BARK) || code >= FIRST_ALTERNATE;
+        return (code >= FIRST_LEAF && code < FIRST_BARK) || code >= FIRST_ALTERNATE && code < STATE_COUNT;
     }
 
     private static BlockState[] states(Palette palette, BlockState log, BlockState leaves, Mirror mirror, Rotation rotation) {
@@ -361,6 +373,21 @@ final class TreeGeometry {
     private static final int[] MAX_STAGE_HEIGHT = {4, 8, 13, 18, 26, 41};
 
     /** Select an intact shape inside the reservation. No resizing or clipping to fit a site. */
+    private record CrownKey(SculptedCrown.Style style, int band, int variant) {}
+    private static final java.util.concurrent.ConcurrentMap<CrownKey,TreeGeometry> CROWNS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<SculptedCrown.Style> SEEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static TreeGeometry shaped(SculptedCrown.Style style, int band, int variant) {
+        return CROWNS.computeIfAbsent(new CrownKey(style,band,variant), k -> {
+            int[] a=SculptedCrown.grow(style,band,variant);
+            int height=0, radius=0;
+            for (int v:a) {
+                height=Math.max(height,y(v));
+                radius=Math.max(radius,Math.max(Math.abs(x(v)),Math.abs(z(v))));
+            }
+            return new TreeGeometry(a,height,radius,exposedEnds(a,radius));
+        });
+    }
+
     static boolean placePlanned(ForestDecoration forest, TreePlacementEngine.Site site, int stage,
             Family family, BlockPos origin, BlockState log, BlockState leaves, boolean nativeTree,
             Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs, BiConsumer<BlockPos, BlockState> foliage) {
@@ -373,6 +400,30 @@ final class TreeGeometry {
         boolean library = forest.settings.watershed();
         Mirror facing = library ? Mirror.NONE : Mirror.values()[random.nextInt(Mirror.values().length)];
         Rotation turning = Rotation.values()[random.nextInt(Rotation.values().length)];
+        if (library && forest.settings.headwaters.revision()==2 && !maple) {
+            var biome = forest.level.getBiome(origin);
+            var style=log.is(Blocks.BIRCH_LOG) ? SculptedCrown.Style.BIRCH
+                :log.is(Blocks.JUNGLE_LOG) ? SculptedCrown.Style.TROPICAL
+                :log.is(Blocks.CHERRY_LOG) ? SculptedCrown.Style.WISTERIA
+                :log.is(Blocks.OAK_LOG) ? (biome.is(net.minecraft.world.level.biome.Biomes.SWAMP)
+                   || biome.is(net.minecraft.world.level.biome.Biomes.RIVER)
+                   || forest.waterDistance(site,origin)<=6 ? SculptedCrown.Style.WILLOW : SculptedCrown.Style.BROAD)
+                :null;
+            if (style!=null) {
+                for (int i=0;i<3;i++) {
+                    int band=Math.max(0,stage-(i==2 ? 1:0));
+                    int index=random.nextInt(SculptedCrown.VARIANTS);
+                    var tree=shaped(style,band,index);
+                    if(tree.voxels.length+2>forest.remaining || !forest.safeArea(origin,tree.radius))continue;
+                    if(tree.place(forest.level,origin,Mirror.NONE,turning,log,leaves,nativeTree,soil,logs,foliage,null)) {
+                        forest.remaining-=tree.voxels.length;
+                        ForestDecoration.planted(wood,origin);
+                        if(SEEN.add(style))RTFCommon.LOGGER.info("[RTF crown] {} tier {} variant {} at {}",style,band,index,origin);
+                        return true;
+                    }
+                }
+            }
+        }
         // A single smaller retry also serves an imported family with no exact height match.
         for (int attempt = 0; attempt < 2; attempt++) {
             int band = attempt == 0 ? stage : Math.max(0, stage - 1);
