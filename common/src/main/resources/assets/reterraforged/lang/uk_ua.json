@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (старий)",
   "reterraforged.gui.preset.default.name": "Типово",
   "reterraforged.gui.preset.archipelago.name": "Архіпелаг",
+  "reterraforged.gui.preset.headwaters.name": "Верхів’я",
+  "reterraforged.gui.preset.headwaters.description": "Вивітрені хребти, звивисті річки та лісові галявини. Початкові моделі дерев. Почніть із масштабу 3 у новому світі.",
   "reterraforged.gui.preset.wildlandsForests.name": "Ліси Диких земель",
   "reterraforged.gui.preset.wildlandsForests.description": "Різновікові ліси, дерева вздовж річок, відкриті береги озер, гірські гаї та поодинокі пальми.",
   "reterraforged.gui.preset.wildlands.name": "Дикі землі",

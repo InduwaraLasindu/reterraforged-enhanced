@@ -273,7 +273,7 @@ public record Heightmap(CellPopulator terrain, CellPopulator region, Continent c
         int lowlandSwamps = preset.climate().lowlandSwamps;
         float lowlandSwampTop = lowlandSwamps > 0 ? levels.water(lowlandSwamps) : levels.water;
         return new Heightmap(terrain, region, continent, climate, levels, controlPoints, terrainFrequency, beachNoise, fakeWaterBiomeResolver, Math.min(1.0F, preset.miscellaneous().mountainBiomeUsage), mountainBiomeMask, lowlandSwampTop, swampBasins, world.properties.generationFixes, world.properties.fixes(1),
-            preset.miscellaneous().wildlands ? new Landforms(ctx.seed.root(), levels, world.properties.worldHeight, preset.miscellaneous().epicScale) : null);
+            preset.miscellaneous().wildlands ? new Landforms(ctx.seed.root(), levels, world.properties.worldHeight, preset.miscellaneous().epicScale, preset.miscellaneous().headwaters) : null);
 	}
 
 	// the noise of the continents' mountains for the islands, at the islands' scale; its own seed, so the other noises keep theirs
