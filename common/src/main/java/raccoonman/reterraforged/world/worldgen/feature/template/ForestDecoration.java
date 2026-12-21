@@ -177,6 +177,14 @@ public final class ForestDecoration {
         // A high, sheltered bench can still be a forest. Test exposure separately from elevation.
         boolean woods = biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA)
             || biome.is(Biomes.CHERRY_GROVE) || biome.is(Biomes.GROVE);
+        boolean livingWoods = woods && settings.watershed() && settings.headwaters.living();
+        // A pocket of soil under a mountain shoulder can hold pioneer trunks. Allow
+        // growth a little nearer the snow line while keeping exposed ridge tops bare.
+        if (livingWoods && limit < settings.snowLine.height - 16) {
+            double headroom = settings.snowLine.height - 16 - limit;
+            limit += Math.min(headroom, Math.min(26,0.085*(settings.snowLine.height-sea)))
+                * Field.ramp(0.61,0.10,cell.gradient);
+        }
         double height = (pos.getY() - sea) / Math.max(1, limit - sea);
         double exposure = Field.ramp(0.70, 1.0, height);
         if (biome.is(BiomeTags.IS_MOUNTAIN) && !woods)
@@ -191,6 +199,8 @@ public final class ForestDecoration {
             }
             slope = Math.min(slope, 0.10 * (max - min));
         }
+        if (livingWoods && slope < 0.24 && distance >= 4)
+            exposure *= 0.64 + 0.36*Field.ramp(0.80,0.99,height);
         double chance = TreePlacementEngine.waterWeight(distance, suitability);
         chance *= Field.mix(1.0, TreePlacementEngine.mountainWeight(level.getSeed(), x, z), exposure);
         double moisture = cell.regionMoisture;
