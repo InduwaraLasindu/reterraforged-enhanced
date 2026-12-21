@@ -1,0 +1,66 @@
+name: Frozen terrain baselines
+on:
+  push:
+    branches: [validation/highlands-catchment-baseline]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mc: '26.4'
+            ref: 358a2ae5e4a0a22487011ed60f7259a90bf6c737
+            jdk: '25'
+          - mc: '26.3'
+            ref: b30995582ea042aca0d464ad51c0b9f9303d933a
+            jdk: '25'
+          - mc: '1.21.11'
+            ref: 83487e7f7b104b7b2d73e3101168f4566ba3821e
+            jdk: '21'
+          - mc: '1.21.1'
+            ref: 42bf0faa381c223de97c2ad5d27980c3d727d60c
+            jdk: '21'
+          - mc: '26.2'
+            ref: 03e8c4ff1dd5d09e6d8efce8450584ef25241265
+            jdk: '25'
+          - mc: '26.1.2'
+            ref: ec1d7c80fb16968143a68316cc5c716a7c061ba2
+            jdk: '25'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.jdk }}
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Unmodified game code and both loaders
+        run: |
+          git rev-parse HEAD
+          java -version
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          chmod +x gradlew
+          ./gradlew build --console=plain
+          sha256sum */build/libs/*.jar
+      - name: Measure Fabric Wildlands
+        if: matrix.mc == '26.4'
+        run: |
+          sed -i '/RTF heights/s/ 300 / 1200 /' tools/servertest.sh
+          PRESET=wildlands-forests SEED=20261013 SKIP_SELFTEST=1 SKIP_STRUCTURES=1 STREAMSFLOW=1 JAVA="$JAVA_HOME/bin/java" /usr/bin/time -v bash tools/servertest.sh fabric
+          python3 tools/checkwildlands.py fabric
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.mc == '26.4'
+        with:
+          name: reference
+          path: |
+            run/server-*/console.log
+            run/server-*/export.log
+            run/heights-*.txt
+            run/streamsflow-*.txt
+          retention-days: 14
