@@ -376,8 +376,9 @@ final class TreeGeometry {
             int maxRadius = TreePlacementEngine.crownLimit(band);
             TreeGeometry chosen = null;
             boolean generated = false;
-            if (forest.settings.proceduralTrees && (specialist || random.nextInt(100) < (maple ? 20 : 55))) {
+            if (forest.settings.proceduralTrees && (specialist || random.nextInt(100) < (maple ? 15 : 90))) {
                 TreeGeometry shape = form(wood, family, band, random, true);
+                if (shape.radius > maxRadius) shape = form(wood, family, band, random, true);
                 if (shape.radius <= maxRadius) { chosen = shape; generated = true; }
             }
             if (chosen == null && (!specialist || habit == TreeForms.Habit.FLOWERING || habit == TreeForms.Habit.BOTTLE
@@ -391,7 +392,7 @@ final class TreeGeometry {
             }
             if (chosen == null || chosen.voxels.length + 2 > forest.remaining || !forest.safeArea(origin, chosen.radius)) continue;
             boolean detail = forest.settings.forestObjects && habit != TreeForms.Habit.CANES && habit != TreeForms.Habit.FRONDS;
-            int slim = generated && detail && band > 0 && band <= 2 && random.nextInt(3) == 0 ? chosen.slimBase() : 0;
+            int slim = generated && detail && band > 0 && band <= 2 && random.nextInt(8) == 0 ? chosen.slimBase() : 0;
             var accents = detail ? new TreeDetails(forest, site.seed(), log, slim, false) : null;
             if (chosen.place(forest.level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage, accents)) {
                 forest.remaining -= chosen.voxels.length;

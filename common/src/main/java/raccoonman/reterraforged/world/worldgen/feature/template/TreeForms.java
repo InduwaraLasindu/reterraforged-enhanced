@@ -118,7 +118,9 @@ final class TreeForms {
         int fork = Math.min(top - 1, Math.max(1, (int) (top * (growth == null ? random.nextDouble(0.33, 0.56) : growth.fork()))));
         if (habit == Habit.UMBRELLA || habit == Habit.BOTTLE) fork = Math.max(1, top * 3 / 5);
         if (habit == Habit.FLOWERING) fork = Math.max(1, top / 3);
-        double lean = pine ? 0 : random.nextDouble(0.1, 0.55 + stage * 0.34);
+        if (growth != null && stage >= 2 && habit != Habit.LOW && habit != Habit.STILTS)
+            fork = Math.clamp(fork, Math.min(4, top - 1), Math.max(4, top - 1));
+        double lean = pine ? 0 : random.nextDouble(0.1, growth == null ? 0.55 + stage * 0.34 : 0.36 + stage * 0.22);
         Point joint = origin.offset(angle, lean, fork);
         Point leader = joint.offset(angle + random.nextDouble(-1.4, 1.4), lean * 0.7, top - fork);
         branch(origin, joint);
@@ -126,6 +128,8 @@ final class TreeForms {
         if (stage >= 3 || (stage >= 2 && habit == Habit.STILTS)) {
             // The lower trunk flares around the anchor. Every foot is checked by the placer.
             int feet = stage == 5 || family == Family.BAOBAB || habit == Habit.STILTS ? 4 : growth == null ? stage - 2 : growth.roots();
+            if (growth != null && habit != Habit.STILTS && habit != Habit.BOTTLE)
+                feet = Math.min(feet, family == Family.SLENDER ? 1 : stage - 2);
             for (int i = 0; i < feet; i++) {
                 Point root = origin.offset((i + stage) * Math.PI / 2, 1, 0);
                 int rise = random.nextInt(1, stage);
@@ -152,12 +156,129 @@ final class TreeForms {
                 for (int j = 0; j < 4; j++) branch(p, p.offset(j * Math.PI / 2, 1, 0));
             }
         }
-        if (pine) {
+        if (growth != null && pine) {
+            whorls(top, angle);
+        } else if (growth != null && habit != Habit.LOW && habit != Habit.BOTTLE && habit != Habit.STILTS) {
+            canopy(joint, leader, angle, flat);
+        } else if (pine) {
             conifer(top, angle);
         } else {
             broadleaf(joint, leader, angle, flat);
         }
         for (int y = top + 1; y < height; y++) leaf(leader.x, y, leader.z);
+    }
+
+    // Shape coherent masses along the boughs. The final distance flood removes any unsupported fringe.
+    private void canopy(Point joint, Point leader, double angle, boolean flat) {
+        boolean birch = family == Family.SLENDER;
+        boolean blossom = family == Family.BLOSSOM || habit == Habit.FLOWERING;
+        boolean tropical = family == Family.TROPICAL, weeping = family == Family.WILLOW;
+        int rise = Math.max(1, leader.y - joint.y);
+        double extent = switch (stage) {
+            case 1 -> 3.25;
+            case 2 -> 4.7;
+            case 3 -> 6.65;
+            case 4 -> 9.0;
+            default -> 11.5;
+        };
+        double shape = birch ? 0.72 : flat || blossom || family == Family.WIDE ? 1.08 : 0.95;
+        double radius = Math.min(extent, Math.max(2.3, height * 0.47 * shape * growth.spread()));
+        double leaf = Math.min(3.8, Math.max(1.55, radius * 0.53)) * growth.foliage();
+        double depth = leaf * (flat ? 0.51 : birch ? 1.20 : blossom ? 0.64 : 0.84);
+        double azimuth = angle + random.nextDouble(-0.5, 0.5);
+        int limbs = Math.clamp(growth.branches() + stage + (birch ? 0 : 2), 4, 11);
+        for (int i = 0; i < limbs; i++) {
+            double t = (i + 0.5) / limbs;
+            double a = azimuth + GOLDEN_ANGLE * i + random.nextDouble(-0.20, 0.20);
+            Point fork = along(joint, leader, t * (flat ? 0.48 : 0.65));
+            // A low, longer scaffold and short upward forks give the outside edge a stepped silhouette.
+            double length = Math.max(1, (radius - leaf * 0.80) * (flat ? 1 : 1.12 - 0.39 * t))
+                    * random.nextDouble(0.81, 1.12);
+            int ty = joint.y + (int) Math.round(rise * (flat ? 0.88 + t * 0.12
+                : 0.21 + t * 0.69 + random.nextDouble(-0.07, 0.07)));
+            Point tip = fork.offset(a, length, Math.max(0, ty - fork.y));
+            Point elbow = fork.offset(a + random.nextDouble(-0.39, 0.39), length * 0.49,
+                (int) Math.round((tip.y - fork.y) * (birch ? 0.72 : 0.34)));
+            branch(fork, elbow);
+            branch(elbow, tip);
+            double scale = random.nextDouble(0.83, 1.08);
+            spray(tip, leaf * scale, depth * scale, a, weeping || tropical);
+            if (stage >= 2) {
+                Point pad = along(elbow, tip, 0.35);
+                spray(pad, leaf * 0.83, depth * 0.77, a + 0.6, false);
+            }
+            if (stage >= 3 && (i & 1) == 0) {
+                Point spur = elbow.offset(a + (random.nextBoolean() ? 1 : -1) * 0.94,
+                        length * 0.57, Math.max(0, (tip.y - elbow.y) / 2));
+                branch(elbow, spur);
+                spray(spur, 0.70 * leaf, depth * 0.74, a, weeping);
+            }
+        }
+        // Connect the lobes over the leader, leaving the lower fork and the first few trunk blocks readable.
+        spray(along(joint, leader, 0.72), leaf * 1.16, Math.max(depth, 0.30 * rise), angle + 1, false);
+        spray(leader, leaf * (birch ? 0.94 : 1.22), Math.max(depth, height - leader.y - 0.6), angle, false);
+    }
+
+    private void spray(Point centre, double width, double depth, double heading, boolean draped) {
+        int r = (int) Math.ceil(width * 1.18);
+        int h = (int) Math.ceil(depth);
+        double along = Math.cos(heading), across = Math.sin(heading);
+        double phase = random.nextDouble(-Math.PI, Math.PI);
+        double tilt = random.nextDouble(-0.22, 0.22);
+        for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            int x = centre.x + dx, z = centre.z + dz;
+            if (Math.abs(x) > 14 || Math.abs(z) > 14) continue;
+            double u = (dx * along + dz * across) / width;
+            double v = (dx * across - dz * along) / (width * 0.91);
+            double rim = u * u + v * v;
+            double edge = 1 + 0.14 * Math.cos(3 * Math.atan2(v, u) + phase) + random.nextDouble(-0.09, 0.09);
+            if (rim > edge + 0.04) continue;
+            int bottom = height;
+            for (int y = Math.max(stage >= 2 ? 3 : 2, centre.y - h); y <= Math.min(height - 1, centre.y + h); y++) {
+                double dy = (y - centre.y) / depth - tilt * u;
+                if (rim + dy * dy < edge + random.nextDouble(-0.06, 0.06)) {
+                    leaf(x, y, z);
+                    bottom = Math.min(bottom, y);
+                }
+            }
+            if (draped && bottom < height && rim > 0.38 && stage >= 2
+                    && random.nextDouble() < (family == Family.WILLOW ? 0.42 : 0.08)) {
+                int end = bottom - random.nextInt(1, family == Family.WILLOW ? 6 : 3);
+                for (int y = bottom - 1; y >= Math.max(2, end); y--) leaf(x, y, z);
+            }
+        }
+    }
+
+    private void whorls(int top, double angle) {
+        boolean redwood = family == Family.REDWOOD;
+        double widest = Math.clamp(height * (redwood ? 0.18 : 0.23) * growth.spread(), 2.05, 6.5);
+        if (habit == Habit.COLUMN) widest = Math.min(2.25, widest);
+        int start = Math.max(2, (int) Math.round(top * (redwood ? 0.41 : random.nextDouble(0.22, 0.34))));
+        int step = height > 21 ? 4 : height > 13 ? 3 : 2;
+        for (int y = start; y < top; y += step) {
+            Point stem = new Point(0, y, 0);
+            double envelope = Math.pow((top - y) / (double) (top - start), 0.76);
+            double radius = 0.62 + (widest - 0.62) * envelope;
+            int rays = Math.clamp(growth.branches() + (int) radius, 4, 9);
+            for (int i = 0; i < rays; i++) {
+                double a = angle + i * Math.PI * 2 / rays + random.nextDouble(-0.18, 0.18);
+                double length = radius * random.nextDouble(0.8, 1.13);
+                int drop = length >= 3.25 && random.nextDouble() < 0.75 ? 1 : 0;
+                Point arm = stem.offset(a, Math.max(0, length - 1.68), 0);
+                branch(stem, arm);
+                // Each limb has a thick inner pad and one drooping, leaf-only tip.
+                Point pad = stem.offset(a, length * 0.54, 0);
+                spray(pad, Math.max(1.2, length * 0.46) * growth.foliage(), step * 0.40, a, false);
+                Point end = stem.offset(a, length, -drop);
+                Point mid = along(arm, end, 0.6);
+                leaf(mid.x, y, mid.z);
+                leaf(end.x, y, end.z);
+                leaf(end.x, Math.max(1, end.y), end.z);
+            }
+            angle += GOLDEN_ANGLE;
+        }
+        spray(new Point(0, top - 1, 0), 1.21, 1.55, angle, false);
+        leaf(0, top + 1, 0);
     }
 
     private void broadleaf(Point joint, Point leader, double angle, boolean flat) {
