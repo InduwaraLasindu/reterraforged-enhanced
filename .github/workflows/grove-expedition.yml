@@ -1,0 +1,71 @@
+name: Clean client cache retry for 26.3
+on:
+  push:
+    branches: [validation/highlands-living-client-recheck]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profiles:
+    timeout-minutes: 48
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {mc: '26.3', profile: dh, java: '25', ref: 09bde0e4a6ddaa6cbe9d90c82fb325024adc3ed6, run: 50914798458}
+    env:
+      PROFILE: ${{ matrix.profile }}
+      SKIP_SELFTEST: '1'
+      SKIP_STRUCTURES: '1'
+      SEED: '20261013'
+      PRESET: living
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: delivery
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run }}
+      - name: Verify artifacts and generate isolated worlds
+        run: |
+          (cd delivery && sha256sum -c SHA256SUMS && grep -Fx ${{ matrix.ref }} REVISION)
+          mkdir -p fabric/build/libs
+          cp delivery/*-fabric-*.jar fabric/build/libs/
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          export JAVA="$JAVA_HOME/bin/java"
+          sed -i 's/^export PRESET=wildlands$/export PRESET=living/' tools/epic-playtest.sh
+          chmod +x gradlew
+          # Run the client build before generating a second world. Reuse the server test loader.
+          ./gradlew :fabric:assemble --console=plain
+          bash tools/epic-playtest.sh
+      - name: Save versioned manifests
+        if: always()
+        run: |
+          mkdir -p run/epic
+          find run/server-fabric/mods fabric/run/mods -name '*.jar' -exec sha256sum {} + > run/epic/hashes.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: profile-${{ matrix.mc }}-${{ matrix.profile }}
+          path: |
+            run/epic/*.txt
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/server-fabric/reterraforged-preset.zip
+            run/heights-*.txt
+            run/vegetation-*.txt
+            run/streamsflow-*.txt
+            run/clienttest-fabric/client.log
+            run/clienttest-fabric/rtf-*.png
+          retention-days: 14
