@@ -261,6 +261,13 @@ public final class RTFStressTest {
 		if (spec.matches("wildlands:([1-9]|10)")) {
 			return raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.create(Integer.parseInt(spec.substring(10)));
 		}
+		if (spec.matches("wildlands-headwaters(:([1-9]|10|native|outposts))?")) {
+			var p = raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.headwaters();
+			if (spec.endsWith(":native")) p.miscellaneous().enhancedTreeLibrary = false;
+			else if (spec.endsWith(":outposts")) p.miscellaneous().headwaters = new raccoonman.reterraforged.world.worldgen.wildlands.Headwaters(1,2,65,100,65,true,true,true);
+			else if (spec.contains(":")) raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.applyScale(p, Integer.parseInt(spec.split(":")[1]));
+			return p;
+		}
 		if (spec.equals("wildlands-forests")) return raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.forests();
 		if (spec.equals("wildlands")) return raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.create();
 		// the README screenshots (tools/showcase.sh): Default, with a taller world (higher mountains) and larger biomes

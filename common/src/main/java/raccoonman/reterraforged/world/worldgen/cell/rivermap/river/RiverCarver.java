@@ -1,6 +1,8 @@
 package raccoonman.reterraforged.world.worldgen.cell.rivermap.river;
 
 import java.util.Random;
+import raccoonman.reterraforged.world.worldgen.wildlands.Channel;
+import raccoonman.reterraforged.world.worldgen.util.PosUtil;
 
 import raccoonman.reterraforged.world.worldgen.cell.Cell;
 import raccoonman.reterraforged.world.worldgen.cell.heightmap.Levels;
@@ -11,6 +13,18 @@ import raccoonman.reterraforged.world.worldgen.noise.function.CurveFunctions;
 import raccoonman.reterraforged.world.worldgen.noise.module.Line;
 
 public class RiverCarver implements Comparable<RiverCarver> {
+    private Channel channel;
+    private final float block;
+
+    double route(long seed, Channel.Join[] joins, boolean braid) {
+        channel = new Channel(seed,river.x1,river.z1,river.dx,river.dz, t -> {
+            if (!warp.test((float)t)) return 0;
+            long offset = warp.getOffset((float)(river.x1 + t*river.dx),(float)(river.z1 + t*river.dz),(float)t,river);
+            return PosUtil.unpackLeftf(offset)*river.normX + PosUtil.unpackRightf(offset)*river.normZ;
+        },joins,braid && main && config.bedWidth >= 10);
+        return channel.mouth();
+    }
+
     public final boolean main;
     private final float fade;
     private final float fadeInv;
@@ -31,6 +45,7 @@ public class RiverCarver implements Comparable<RiverCarver> {
     public CurveFunction valleyCurve;
     
     public RiverCarver(River river, RiverWarp warp, RiverConfig config, Settings settings, Levels levels) {
+        this.block = levels.unit;
         this.fade = settings.fadeIn;
         this.fadeInv = 1.0F / settings.fadeIn;
         this.bedWidth = new Range(0.25F, (float)(config.bedWidth * config.bedWidth));
@@ -78,7 +93,21 @@ public class RiverCarver implements Comparable<RiverCarver> {
         cell.height = Math.min(NoiseUtil.lerp(cell.height, bankHeight, valleyAlpha), cell.height);
         float mouthModifier = getMouthModifier(cell);
         float bedHeight = this.getScaledSize(t, this.bedDepth);
-        float banksAlpha = this.getDistanceAlpha(t, d2 * mouthModifier, this.banksWidth);
+        float bankDistance = d2 * mouthModifier;
+        float bedDistance = d2;
+        if (channel != null && bankDistance < 2.4F * this.banksWidth.max()) {
+            double radius = Math.max(1,Math.sqrt(this.getScaledSize(t,this.bedWidth)));
+            double side = ((x-river.x1)*river.normX + (z-river.z1)*river.normZ)/radius;
+            double bank = channel.bank(t,side);
+            double width = channel.size(t);
+            bankDistance /= bank*bank;
+            bedDistance /= width*width;
+            bedHeight = (float)(waterLine + (bedHeight-waterLine)*channel.depth(t,side));
+            double bar = channel.bar(t,side);
+            if (bar > 0) bedHeight = (float)Math.min(cell.height,
+                bedHeight + bar*(waterLine + block*1.5 - bedHeight));
+        }
+        float banksAlpha = this.getDistanceAlpha(t, bankDistance, this.banksWidth);
         if (banksAlpha == 0.0F) {
             return;
         }
@@ -86,7 +115,7 @@ public class RiverCarver implements Comparable<RiverCarver> {
             cell.height = Math.min(NoiseUtil.lerp(cell.height, bedHeight, banksAlpha), cell.height);
             this.tag(cell, bedHeight);
         }
-        float bedAlpha = this.getDistanceAlpha(t, d2, this.bedWidth);
+        float bedAlpha = this.getDistanceAlpha(t, bedDistance, this.bedWidth);
         if (bedAlpha != 0.0F && cell.height > bedHeight) {
             cell.height = NoiseUtil.lerp(cell.height, bedHeight, bedAlpha);
             this.tag(cell, bedHeight);

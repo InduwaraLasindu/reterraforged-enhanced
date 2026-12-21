@@ -1,0 +1,138 @@
+package raccoonman.reterraforged.world.worldgen.wildlands;
+
+import static raccoonman.reterraforged.world.worldgen.wildlands.Field.*;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+
+/**
+ * Finite hillslope transport, upstream of the continental river graph. Coordinates and heights
+ * are in blocks relative to sea level. The input must be the unfiltered, river-free uplift.
+ * Every output node sees the same stencil regardless of which chunk first touched it.
+ */
+public final class Hillslope {
+    @FunctionalInterface public interface Source { double height(int x, int z); }
+    public record Soil(double cut, double deposit, double flow, double lee, double hard, double slope) {
+        double change() { return deposit - cut; }
+    }
+    private record Height(int i, int j, double h) {}
+    private record Node(int i, int j, Soil soil) {}
+    private final AtomicReferenceArray<Height> heights = new AtomicReferenceArray<>(32768);
+    private final AtomicReferenceArray<Node> nodes = new AtomicReferenceArray<>(16384);
+    private final Source source;
+    private final int pitch, steps;
+    private final long seed;
+    private final double strength;
+
+    public Hillslope(long seed, Source source, int level, int quality, double strength) {
+        this.source = source;
+        this.seed = seed;
+        this.strength = strength;
+        pitch = 24 + 2 * level + (2 - quality) * 6;
+        steps = quality;
+    }
+
+    public static double hardness(long seed, double x, double z) {
+        return ramp(-0.75, 0.75, noise(seed + 732, x, z, 376) + 0.23 * noise(seed - 27, x, z, 89));
+    }
+
+    private double height(int i, int j) {
+        int slot = (int)hash(seed + 98133, i, j) & (heights.length() - 1);
+        Height a = heights.get(slot);
+        if (a != null && a.i == i && a.j == j) return a.h;
+        double h = source.height(i * pitch, j * pitch);
+        heights.set(slot, new Height(i, j, h));
+        return h;
+    }
+
+    // Single downhill link. Strict descent prevents cycles, including on level saddles.
+    private record Link(int i, int j, int di, int dj, double grade, double rain, double hard,
+                        double lee, double loose) {}
+    private final AtomicReferenceArray<Link> links = new AtomicReferenceArray<>(32768);
+    private Link link(int i, int j) {
+        int slot = (int)hash(seed - 943, i, j) & (links.length() - 1);
+        Link cached = links.get(slot);
+        if (cached != null && cached.i == i && cached.j == j) return cached;
+        int di = 0, dj = 0, x = i * pitch, z = j * pitch;
+        double h = height(i, j), grade = 0, drop = 0;
+        for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) {
+            if ((u | v) == 0) continue;
+            double delta = h - height(i + u, j + v);
+            double g = delta / (pitch * (u * v == 0 ? 1 : Math.sqrt(2)));
+            if (g > grade) { grade = g; di = u; dj = v; drop = delta; }
+        }
+        double hard = hardness(seed, x, z);
+        // Westerly wind. Compare the same upwind positions even across tile boundaries.
+        double upwind = 0.62 * height(i - 2, j) + 0.38 * height(i - 5, j - 1);
+        double lee = Math.tanh((upwind - h) / (pitch * 2.4));
+        double rain = Math.clamp(0.50 + 0.32 * noise(seed - 538, x, z, 617)
+            - 0.30 * lee + 0.13 * hard, 0.04, 1.0);
+        double loose = Math.min(1.75, drop * 0.11) * ramp(0.45 + 0.41 * hard, 1.15, grade) * (1 - 0.84 * hard);
+        Link value = new Link(i, j, di, dj, grade, rain, hard, lee, loose);
+        links.set(slot, value);
+        return value;
+    }
+
+    // Runoff in equivalent saturated cells, finite travel horizon independent of tile size.
+    private double flow(Link l, int remaining) {
+        double q = l.rain;
+        if (remaining == 0) return q;
+        for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) {
+            if ((u | v) == 0) continue;
+            Link n = link(l.i + u, l.j + v);
+            if (n.di == -u && n.dj == -v) q += 0.92 * flow(n, remaining - 1);
+        }
+        return q;
+    }
+
+    private double send(Link l, double q) {
+        if (l.grade <= 0) return 0;
+        double power = Math.sqrt(q) * Math.min(l.grade, 1.3) * (1.55 - 1.20 * l.hard);
+        double receiver = height(l.i + l.di, l.j + l.dj);
+        double available = Math.max(0, height(l.i, l.j) - receiver);
+        return strength * ramp(0, 12, receiver) * Math.min(available * 0.19, Math.min(4, l.loose + power));
+    }
+
+    public Soil node(int i, int j) {
+        int slot = (int)hash(seed + 9021, i, j) & (nodes.length() - 1);
+        Node a = nodes.get(slot);
+        if (a != null && a.i == i && a.j == j) return a.soil;
+        Link l = link(i, j);
+        double q = flow(l, steps), receive = 0;
+        for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) {
+            if ((u | v) == 0) continue;
+            Link n = link(i + u, j + v);
+            if (n.di == -u && n.dj == -v) receive += send(n, flow(n, steps));
+        }
+        Soil result = new Soil(send(l, q), receive, q, l.lee, l.hard, l.grade);
+        nodes.set(slot, new Node(i, j, result));
+        return result;
+    }
+
+    public Soil sample(double x, double z) {
+        double u = x / pitch, v = z / pitch;
+        int i = (int)Math.floor(u), j = (int)Math.floor(v);
+        double a = fade(u - i), b = fade(v - j);
+        Soil nw = node(i,j), ne = node(i+1,j), sw = node(i,j+1), se = node(i+1,j+1);
+        return new Soil(blend(nw.cut,ne.cut,sw.cut,se.cut,a,b), blend(nw.deposit,ne.deposit,sw.deposit,se.deposit,a,b),
+            blend(nw.flow,ne.flow,sw.flow,se.flow,a,b), blend(nw.lee,ne.lee,sw.lee,se.lee,a,b),
+            blend(nw.hard,ne.hard,sw.hard,se.hard,a,b), blend(nw.slope,ne.slope,sw.slope,se.slope,a,b));
+    }
+
+    private static double blend(double nw, double ne, double sw, double se, double a, double b) {
+        return mix(mix(nw,ne,a),mix(sw,se,a),b);
+    }
+
+    public double shape(double x, double z, double h, double room, double arid, double volcanic) {
+        if (h <= 1 || room < 32) return h;
+        Soil s = sample(x,z);
+        double elevation = h / room;
+        double cold = ramp(0.39, 0.73, elevation) * (1 - arid) * ramp(-0.38,0.33,noise(seed + 8,x,z,607));
+        double glacial = cold * ramp(0.75, 2.3, s.flow) * ramp(1.5,0.42,s.slope);
+        double joint = Math.abs(noise(seed - 22, x + 0.67*z,z*0.38,42));
+        double crag = ramp(0.34,1.25,s.slope) * s.hard;
+        double ribs = (0.52 + s.hard) * noise(seed+588,x,z,26) - 2.2 * ramp(0.16,0.018,joint);
+        double talus = Math.clamp(s.change(),-3,4);
+        double wear = talus + strength * (crag*ribs - Math.min(13,0.024*room) * glacial);
+        // Protect shorelines, vents and the roof margin.
+        return h + wear * ramp(1,15,h) * (1 - volcanic) * ramp(room - 16,room - 36,h);
+    }
+}
