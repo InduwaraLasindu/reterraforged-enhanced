@@ -227,7 +227,9 @@ public final class ForestDecoration {
             boolean nativeTree, Consumer<BlockPos> soil, BiConsumer<BlockPos, BlockState> logs,
             BiConsumer<BlockPos, BlockState> foliage) {
         String wood = BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString();
-        if (settings.watershed() || !settings.proceduralTrees) {
+        boolean sculpted = settings.watershed() && settings.headwaters.revision()==2;
+        boolean provider = sculpted && !wood.startsWith("minecraft:");
+        if (!sculpted && (settings.watershed() || !settings.proceduralTrees)) {
             switch (TreeForms.Habit.of(wood, family)) {
                 case CANES, JOSHUA, UMBRELLA, LOW, STILTS -> { return Placement.ORIGINAL; }
                 default -> {}
@@ -237,8 +239,13 @@ public final class ForestDecoration {
         BlockPos anchor = null;
         var biome = level.getBiome(origin);
         if (biome.is(EXCLUDED)) return Placement.ORIGINAL;
-        // A mod feature can supply its own surface, trunk and root contract. Leave its palette in place.
-        if (settings.watershed() && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))
+        // Only accept a provider's own registered log/leaf pair in a foreign biome.
+        // EnhancedTrees already rejects custom root placers, decorators and nonstandard soil.
+        if (sculpted && !biome.unwrapKey().map(k -> {
+            String namespace=k.identifier().getNamespace();
+            return namespace.equals("minecraft") || wood.startsWith(namespace+":");
+        }).orElse(false)) return Placement.ORIGINAL;
+        if (settings.watershed() && settings.headwaters.revision()!=2 && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))
             return Placement.ORIGINAL;
         Block ground = level.getBlockState(origin.below()).getBlock();
         for (int i = 0; i < sites.size(); i++) {
@@ -257,7 +264,7 @@ public final class ForestDecoration {
             anchor = pos;
             band = height <= 4 ? Math.min(1, stage) : stage;
         }
-        if (best < 0) return Placement.CLEARING;
+        if (best < 0) return provider ? Placement.ORIGINAL : Placement.CLEARING;
         if (settings.watershed() && !safeArea(anchor,0)) return Placement.ORIGINAL;
         claimed |= 1 << best;
         Species visitor = band >= 2 ? guest(sites.get(best), anchor, log.getBlock()) : null;
@@ -268,7 +275,7 @@ public final class ForestDecoration {
             band = Math.min(3, band);
         }
         return TreeGeometry.placePlanned(this, sites.get(best), band, family, anchor, log, leaves, nativeTree,
-            soil, logs, foliage) ? Placement.REPLACED : Placement.CLEARING;
+            soil, logs, foliage) ? Placement.REPLACED : provider ? Placement.ORIGINAL : Placement.CLEARING;
     }
 
     private void supplement(String id, Site site, BlockPos pos, BiConsumer<BlockPos, BlockState> write) {
@@ -283,7 +290,7 @@ public final class ForestDecoration {
         var crown = leaves.get().defaultBlockState();
         var family = TreeGeometry.family(trunk, crown);
         if (family == null) return;
-        if (settings.watershed()) {
+        if (settings.watershed() && settings.headwaters.revision()!=2) {
             switch (TreeForms.Habit.of(palette.log(),family)) {
                 case CANES, JOSHUA, UMBRELLA, LOW, STILTS -> { return; }
                 default -> {}
@@ -303,7 +310,7 @@ public final class ForestDecoration {
             if (level.isOutsideBuildHeight(pos) || !level.getBlockState(pos).getFluidState().isEmpty()) continue;
             var biome = level.getBiome(pos);
             if (biome.is(EXCLUDED)) continue;
-            if (settings.watershed() && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) continue;
+            if (settings.watershed() && settings.headwaters.revision()!=2 && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) continue;
             if (TERRA_BLENDER || LITHOSTITCHED) {
                 var key = biome.unwrapKey().orElse(null);
                 if (key != null && !key.identifier().getNamespace().equals("minecraft")) {

@@ -6,8 +6,9 @@ import static java.lang.Math.*;
 /** Authored habit curves, sampled into the same local coordinate format as the imported library.
  * X,Z range -15..15, Y range 0..40. Species palettes are bound only at placement. */
 public final class SculptedCrown {
-    public enum Style { BIRCH, BROAD, TROPICAL, WILLOW, WISTERIA }
-    public static final int VARIANTS=40;
+    public enum Style { BIRCH, BROAD, TROPICAL, WILLOW, WISTERIA,
+        RACEME, BLOSSOM, WIDE, SCRUB, STILT, BAMBOO, JOSHUA, TABLE, BOTTLE, PALM, CONIFER, COLUMN, REDWOOD }
+    public static final int VARIANTS=48;
     private static final int[] H={3,6,10,15,21,29}, R={2,4,6,8,11,14};
     private final int height,radius;
     private final Style style;
@@ -20,12 +21,22 @@ public final class SculptedCrown {
         P shift(double a,double b,double c){return new P(x+(int)round(a),y+(int)round(b),z+(int)round(c));}
     }
     public static int[] grow(Style style,int band,int variant) {
-        return new SculptedCrown(style,band,variant).create(band,variant);
+        return grow(style,band,variant,"");
     }
-    private SculptedCrown(Style s,int b,int v) {
+    public static int[] grow(Style style,int band,int variant,String wood) {
+        if (band<0 || band>=H.length || variant<0 || variant>=VARIANTS) throw new IllegalArgumentException();
+        long salt = wood.startsWith("minecraft:") ? 0 : (long)wood.hashCode()*0x9E3779B97F4A7C15L;
+        return new SculptedCrown(style,band,variant,salt).create(band,variant);
+    }
+    private SculptedCrown(Style s,int b,int v,long salt) {
         style=s;
-        rng=new SplittableRandom(903733L + 700003L*s.ordinal()+10813L*b+v);
-        height=H[b]+(b<2?0:rng.nextInt(-1,2));
+        rng=new SplittableRandom(903733L + salt + 700003L*s.ordinal()+10813L*b+v);
+        height=switch (s) {
+            case BAMBOO, JOSHUA, SCRUB -> 4 + b*(s==Style.BAMBOO?3:2) + rng.nextInt(3);
+            case PALM -> 5 + b*4 + rng.nextInt(3);
+            case REDWOOD -> 4 + b*6 + rng.nextInt(4);
+            default -> H[b]+(b<2?0:rng.nextInt(-1,2));
+        };
         radius=R[b];
     }
     private boolean inside(P p){return abs(p.x)<=radius && abs(p.z)<=radius && p.y>=0 && p.y<=40;}
@@ -55,14 +66,154 @@ public final class SculptedCrown {
             if(d<rng.nextDouble(.78,1.25))grid.putIfAbsent(q.key(),-1);
         }
     }
+    // Resolve against the registered pair's family. Never guess a new block from a biome name.
+    public static Style style(String log, String family) {
+        return switch (log.substring(log.indexOf(':') + 1)) {
+            case "wisteria_log" -> Style.RACEME;
+            case "cherry_log" -> Style.WISTERIA;
+            case "bamboo_log" -> Style.BAMBOO;
+            case "joshua_log" -> Style.JOSHUA;
+            case "white_mangrove_log" -> Style.STILT;
+            case "socotra_log" -> Style.TABLE;
+            case "sakura_log", "magnolia_log", "jacaranda_log" -> Style.BLOSSOM;
+            case "sugi_log", "cypress_log" -> Style.COLUMN;
+            case "holly_log", "olive_log", "saxaul_log", "small_oak_log" -> Style.SCRUB;
+            default -> switch (family) {
+                case "SLENDER" -> Style.BIRCH;
+                case "WILLOW" -> Style.WILLOW;
+                case "PALM" -> Style.PALM;
+                case "BAOBAB" -> Style.BOTTLE;
+                case "SAVANNA" -> Style.TABLE;
+                case "CONIFER" -> Style.CONIFER;
+                case "REDWOOD" -> Style.REDWOOD;
+                case "TROPICAL" -> Style.TROPICAL;
+                case "WIDE" -> Style.WIDE;
+                case "BLOSSOM" -> Style.BLOSSOM;
+                case "ROUND" -> Style.BROAD;
+                default -> throw new IllegalArgumentException(family);
+            };
+        };
+    }
+
+    private void canes(int band, double a) {
+        // Each column has its own soil contact. No horizontal logs, even in old stands.
+        int count = 2 + rng.nextInt(2 + band);
+        for (int i = 0; i < count; i++) {
+            double t = a + 2.39996*i, r = i == 0 ? 0 : rng.nextDouble(1, min(radius, 2.2 + .4*band));
+            P foot = new P(0,0,0).shift(r*cos(t), 0, r*sin(t));
+            int h = max(1, height - 2 - rng.nextInt(1 + band));
+            wood(foot,10);
+            limb(foot,foot.shift(0,h,0));
+            for (int j = h; j >= max(1,h-2-band); j--) {
+                double angle = t + 2.4*j;
+                P bud = foot.shift(cos(angle),j,sin(angle));
+                clump(bud, rng.nextDouble(1.03,1.62),1.12);
+            }
+            clump(foot.shift(0,h+1,0),1.1,1.0);
+        }
+    }
+
+    private void fronds(int band, double a) {
+        P root = new P(0,0,0);
+        wood(root,10);
+        double lean = height*rng.nextDouble(.04,.17);
+        P tip = root.shift(lean*cos(a),height-3,lean*sin(a));
+        limb(root, root.shift(0,max(1,height/3),0));
+        limb(root.shift(0,max(1,height/3),0),tip);
+        int count = rng.nextInt(7,12);
+        for (int i=0;i<count;i++) {
+            double t = a + 2*PI*i/count + rng.nextDouble(-.17,.17);
+            int length = min(radius, 3+min(band,2)+rng.nextInt(2));
+            P last = tip;
+            for (int j=1;j<=length;j++) {
+                double u = j/(double)length;
+                P q=tip.shift(j*cos(t), 5*u*(1-u)-u*u,j*sin(t));
+                // Bridge the bend with leaves, tapering to one voxel.
+                for (P p : List.of(new P(q.x,last.y,last.z),new P(q.x,last.y,q.z),q))
+                    if (inside(p) && p.y>0) grid.putIfAbsent(p.key(),-1);
+                if (j<length-1) clump(q,1.16,.85);
+                last=q;
+            }
+        }
+        clump(tip.shift(0,1,0),1.34,1.32);
+    }
+
+    private void spire(int band, double a) {
+        boolean column = style==Style.COLUMN, red = style==Style.REDWOOD;
+        P root = new P(0,0,0);
+        wood(root,10);
+        int cap=height-2;
+        limb(root,root.shift(0,cap,0));
+        if (band>=3 && red) for (int i=0;i<4;i++) {
+            P foot = root.shift(cos(PI*i/2),0,sin(PI*i/2));
+            int flare = rng.nextInt(3, max(4,cap/2));
+            wood(foot,10);
+            limb(foot,foot.shift(0,flare,0));
+        }
+        int start = max(1,(int)(cap*rng.nextDouble(red?.38:.14,red?.59:.33)));
+        for (int y=start;y<cap;y+=rng.nextInt(2,4)) {
+            double u=(cap-y)/(double)(cap-start);
+            double spread=min(radius-1,(column? .27:red?.52:.74)*radius*pow(u,column?.24:.73));
+            int whorl = rng.nextInt(4,8);
+            a+=2.4;
+            for (int i=0;i<whorl;i++) {
+                double t=a+2*PI*i/whorl;
+                double length=spread*rng.nextDouble(.64,1.05);
+                P base=root.shift(0,y,0);
+                P tip=base.shift(length*cos(t),-length*.22,length*sin(t));
+                limb(base,tip);
+                clump(tip,1.12+min(1.25,length*.28),column?2.0:rng.nextDouble(1.05,1.76));
+                if(length>3) clump(base.shift(.51*length*cos(t),0,.51*length*sin(t)),1.8,1.19);
+            }
+        }
+        clump(root.shift(0,cap,0),1.48,1.67);
+    }
+
+    private void dry(int band, double a) {
+        boolean joshua=style==Style.JOSHUA, bottle=style==Style.BOTTLE;
+        int fork=max(1,(int)(height*(joshua?.32:bottle?.57:.44)));
+        P root=new P(0,0,0), joint=root.shift(0,fork,0);
+        wood(root,10);
+        limb(root,joint);
+        if (bottle && band>=2) {
+            for (int dx=-1;dx<=1;dx++) for (int dz=-1;dz<=1;dz++) {
+                P foot=root.shift(dx,0,dz);
+                wood(foot,10);
+                limb(foot,foot.shift(0,fork-rng.nextInt(max(1,fork/3)),0));
+            }
+        }
+        int arms=rng.nextInt(3,6)+(joshua?0:band);
+        for (int i=0;i<arms;i++) {
+            double t=a+2.39996*i;
+            double r=radius*rng.nextDouble(.33,joshua?.54:.79);
+            int h=max(fork+1,height-2-rng.nextInt(max(1,joshua?height/3:band)));
+            P elbow=joint.shift(cos(t)*r*(joshua?1:.51),joshua?0:(h-fork)*.76,sin(t)*r*(joshua?1:.51));
+            P tip=root.shift(cos(t)*r,h,sin(t)*r);
+            limb(joint,elbow);
+            limb(elbow,tip);
+            clump(tip,joshua?rng.nextDouble(1.21,1.81):1.45+.45*band,joshua?1.42:1.15+.13*band);
+            if(!joshua) clump(elbow,1.22+.31*band,1.1);
+        }
+    }
+
     private int[] create(int band,int variant) {
         boolean white=style==Style.BIRCH, weep=style==Style.WILLOW, bloom=style==Style.WISTERIA;
         boolean vine=style==Style.TROPICAL, giant=band>=4, slender=white && variant%3==0;
         double a=rng.nextDouble(0,2*PI);
-        double r=radius*(slender?.70:1);
+        switch (style) {
+            case BAMBOO -> canes(band,a);
+            case PALM -> fronds(band,a);
+            case JOSHUA, TABLE, BOTTLE -> dry(band,a);
+            case CONIFER, COLUMN, REDWOOD -> spire(band,a);
+            default -> crown(band,white,weep,bloom,vine,giant,slender,a);
+        }
+        return finish(band,a,white,weep,bloom,vine);
+    }
+    private void crown(int band,boolean white,boolean weep,boolean bloom,boolean vine,boolean giant,boolean slender,double a) {
+        double r=radius*(slender?.70:style==Style.SCRUB?.68:1);
         double mass=band<2?1.45: min(3.75,1.35+r*.195);
         int cap=height-(int)ceil(mass*.7);
-        int fork=max(1,(int)(cap*(slender?.51:white?.22:weep?.26:vine?.47:bloom?.33:.38)));
+        int fork=max(1,(int)(cap*(slender?.51:white?.22:weep?.26:vine?.47:bloom?.33:style==Style.WIDE?.23:style==Style.BLOSSOM?.31:.38)));
         P foot=new P(0,0,0);
         P crotch=foot.shift(cos(a)*band*.32,fork,sin(a)*band*.32);
         P apex=crotch.shift(-cos(a)*band*.31,cap-fork,-sin(a)*band*.31);
@@ -76,17 +227,18 @@ public final class SculptedCrown {
                 P ankle=foot.shift(cos(angle),0,sin(angle));
                 wood(ankle,10);
                 limb(ankle,crotch.shift(0,giant?0:-max(0,fork-2),0));
-                if((vine||weep) && giant){
+                if ((vine||weep||style==Style.STILT) && (giant||style==Style.STILT)){
                     P end=foot.shift(2.4*cos(angle),0,2.4*sin(angle));
+                    wood(end,10);
                     limb(end,ankle.shift(0,1,0));
                 }
             }
         }
         if(band==0) {
-            clump(apex,1.65,1.28);
+            clump(apex,rng.nextDouble(1.35,2.16),rng.nextDouble(1.08,1.61));
             clump(apex.shift(cos(a),-1,sin(a)),1.2,1.05);
         } else {
-            int arms=(white?3:4)+band+rng.nextInt(2);
+            int arms=(white?3:style==Style.WIDE?6:4)+band+rng.nextInt(2);
             for(int k=0;k<arms;k++){
                 double theta=a+k*2.39996+rng.nextDouble(-.24,.24);
                 double dx=cos(theta),dz=sin(theta);
@@ -111,6 +263,16 @@ public final class SculptedCrown {
             }
             clump(apex,mass*1.11,mass*.91);
             clump(apex.shift(-sin(a)*mass,.2,cos(a)*mass),mass*.83,mass*.71);
+        }
+    }
+    private int[] finish(int band,double a,boolean white,boolean weep,boolean bloom,boolean vine) {
+        // Native wisteria hangs in live flowering clusters. Its mod supplies the colour.
+        if (style==Style.RACEME || weep) {
+            for (int p:new ArrayList<>(grid.keySet())) {
+                if (grid.get(p)!=-1 || grid.containsKey(p-1024) || rng.nextDouble()>(weep?.38:.62)) continue;
+                int n=min((p>>10)-1,1+rng.nextInt(2+band));
+                for (int i=1;i<=n;i++) if (grid.putIfAbsent(p-1024*i,-1)!=null) break;
+            }
         }
         // Keep the authored foliage within the game's six face steps of real wood.
         var queue=new ArrayDeque<Integer>();
@@ -158,12 +320,23 @@ public final class SculptedCrown {
             int twigs=0;
             for(int p:new ArrayList<>(grid.keySet())){
                 if(twigs>=band+1)break;
-                if((p>>10)<fork||grid.get(p)<9||grid.get(p)>11)continue;
+                if((p>>10)<max(1,height/4)||grid.get(p)<9||grid.get(p)>11)continue;
                 for(int i=0;i<4;i++){
                     int k=p+ADJ[i],end=k+ADJ[i];
                     if(grid.containsKey(k)||grid.getOrDefault(end,99)>8)continue;
-                    if(((k&31)-15)>radius||abs(((k>>5)&31)-15)>radius||abs((k&31)-15)>radius)continue;
+                    if(abs(((k>>5)&31)-15)>radius||abs((k&31)-15)>radius)continue;
                     grid.put(k,i<2?32:33);twigs++;break;
+                }
+            }
+        }
+        if (bloom) {
+            // A glass bract is not a live leaf. Restore the distance invariant after ornamentation.
+            for (int d=4; d<=8; d++) {
+                for (var entry:grid.entrySet()) {
+                    if (entry.getValue()!=d) continue;
+                    boolean linked=false;
+                    for(int offset:ADJ) if(grid.getOrDefault(entry.getKey()+offset,0)==d-1)linked=true;
+                    if (!linked) entry.setValue(28);
                 }
             }
         }
