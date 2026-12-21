@@ -70,6 +70,8 @@ public final class Woodland {
             int x = cp.getBlockX(detail.nextInt(16)), z = cp.getBlockZ(detail.nextInt(16));
             BlockPos pos = surface(chunk, x, z);
             var biome = level.getBiome(pos);
+            if (settings.headwaters.living() && (biome.is(ForestDecoration.EXCLUDED)
+                    || !biome.unwrapKey().map(k -> k.location().getNamespace().equals("minecraft")).orElse(false))) continue;
             boolean field = plain(level, pos);
             boolean forest = biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA)
                 || biome.is(BiomeTags.IS_JUNGLE) || biome.is(Biomes.CHERRY_GROVE);
@@ -90,7 +92,7 @@ public final class Woodland {
                 scatter(level, chunk, pos, detail, plant, flowers ? settings.plantDensity : settings.grassDensity);
             }
         }
-        if (forestPlan != null && settings.forestObjects && settings.plantDensity > 0) {
+        if (!settings.headwaters.living() && forestPlan != null && settings.forestObjects && settings.plantDensity > 0) {
             var rng = new SplittableRandom(local ^ 0x46D7F5BAL);
             int x = cp.getBlockX(rng.nextInt(16)), z = cp.getBlockZ(rng.nextInt(16));
             BlockPos p = surface(chunk, x, z);
@@ -116,6 +118,8 @@ public final class Woodland {
             BlockPos p = surface(chunk, x, z);
             if (!ground(world, chunk, p) || !world.getBlockState(p).isAir()) continue;
             var biome = world.getBiome(p);
+            if (plan.settings.headwaters.living() && (biome.is(ForestDecoration.EXCLUDED)
+                    || !biome.unwrapKey().map(k -> k.location().getNamespace().equals("minecraft")).orElse(false))) continue;
             boolean taiga = biome.is(BiomeTags.IS_TAIGA);
             if (!taiga && !biome.is(BiomeTags.IS_FOREST) && !biome.is(BiomeTags.IS_JUNGLE)) continue;
             BlockState old = world.getBlockState(p.below());

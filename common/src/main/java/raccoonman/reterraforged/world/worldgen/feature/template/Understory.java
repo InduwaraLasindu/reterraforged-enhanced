@@ -1,6 +1,7 @@
 package raccoonman.reterraforged.world.worldgen.feature.template;
 
 import net.minecraft.core.BlockPos;
+import raccoonman.reterraforged.world.worldgen.wildlands.Succession;
 import raccoonman.reterraforged.world.worldgen.wildlands.Relief;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.WorldGenRegion;
@@ -22,6 +23,8 @@ final class Understory {
     static void dress(WorldGenRegion world, ChunkAccess chunk, GeneratorContext ctx, ForestDecoration plan) {
         if (ctx == null || ctx.cache == null) return;
         var settings = ctx.preset.miscellaneous();
+        boolean living = settings.watershed() && settings.headwaters.living();
+        if (living && (!settings.forestFloor || !settings.enhancedTreeLibrary)) return;
         int sea = ctx.levels.waterY;
         long seed = world.getSeed();
         var cp = chunk.getPos();
@@ -42,6 +45,8 @@ final class Understory {
             if (!old.isAir() && !old.is(SHORT_GRASS) && !old.is(FERN)) continue;
             var base = world.getBlockState(pos.below());
             var holder = world.getBiome(pos);
+            if (living && (holder.is(ForestDecoration.EXCLUDED)
+                    || !holder.unwrapKey().map(k -> k.location().getNamespace().equals("minecraft")).orElse(false))) continue;
             Province b = Province.of(holder, cell);
             if (b == Province.SPECIAL || b == Province.SEA) continue;
             boolean forest = b == Province.WOOD || b == Province.PINE || b == Province.JUNGLE;
@@ -49,7 +54,7 @@ final class Understory {
             boolean sand = base.is(SAND) || base.is(RED_SAND);
             boolean rocky = base.is(GRAVEL) || base.is(ANDESITE) || base.is(STONE) || base.is(TUFF);
             boolean bank = y <= sea + 4 || b == Province.MARSH || b == Province.RIVER;
-            if ((plan == null || settings.forestObjects) && rocky && (!settings.epic() || b != Province.MESA && b != Province.DESERT) && cell.gradient > 0.13 && plant < 0.013 && old.isAir()) {
+            if ((!living || noise(seed+642,x,z,15) > 0.24) && (plan == null || settings.forestObjects) && rocky && (!settings.epic() || b != Province.MESA && b != Province.DESERT) && cell.gradient > 0.13 && plant < 0.013 && old.isAir()) {
                 world.setBlock(pos, (unit(seed + 1, x, z) < 0.4 ? COBBLESTONE : ANDESITE).defaultBlockState(), 2);
                 continue;
             }
@@ -57,7 +62,21 @@ final class Understory {
             double swath = 0.57 * noise(seed + 14, x, z, 43) + 0.28 * noise(seed + 29, x, z, 13)
                 + 0.15 * noise(seed - 31, x, z, 4);
             double vigor = ramp(-0.65, 0.46, swath) * ramp(0.82, 0.29, cell.gradient);
-            if (settings.watershed()) {
+            double daylight = 1;
+            if (living && forest && plan != null) {
+                var stand = Succession.stand(seed,x,z,plan.engine.heat(x,z),cell.regionMoisture,
+                    cell.gradient,ramp(0.72,1.0,(y-sea)/(double)Math.max(1,settings.snowLine.height-sea)),
+                    ramp(0,0.28,cell.biomeRegionEdge),(int)(16*ramp(0.02,0.87,cell.riverMask)));
+                daylight = stand.light();
+                vigor = Math.clamp(vigor*(0.52+0.72*stand.moisture())*(0.51+0.62*daylight),0,1);
+                if (old.isAir() && base.is(PODZOL) && plant < settings.plantDensity*Succession.fungi(seed,x,z,stand)) {
+                    Block fungus = noise(seed+318,x,z,19)>0.4 ? RED_MUSHROOM : BROWN_MUSHROOM;
+                    if (fungus.defaultBlockState().canSurvive(world,pos)) {
+                        world.setBlock(pos,fungus.defaultBlockState(),2);
+                        continue;
+                    }
+                }
+            } else if (settings.watershed()) {
                 double light = forest && plan != null ? 1 - plan.engine.heat(x,z) : 1;
                 double rain = Math.clamp(cell.regionMoisture + 0.19*ramp(0.80,0.25,cell.riverMask),0,1);
                 vigor *= (0.43 + 0.78*rain)*(0.69 + 0.31*light);
@@ -116,7 +135,7 @@ final class Understory {
                     : bank ? 0.12 : forest ? 0.04 : 0.075) && swath > -0.14;
                 if (settings.watershed()) {
                     double colony = noise(seed+945,x,z,26) + 0.25*noise(seed+946,x,z,7);
-                    bloom &= colony > (b == Province.MEADOW ? -0.17 : 0.14);
+                    bloom &= daylight > 0.37 && colony > (b == Province.MEADOW ? -0.17 : 0.14);
                     colour = noise(seed+815,x,z,67) + 0.08*colour;
                 }
                 if (bloom) block = b == Province.MARSH ? BLUE_ORCHID : b == Province.PINE ? LILY_OF_THE_VALLEY

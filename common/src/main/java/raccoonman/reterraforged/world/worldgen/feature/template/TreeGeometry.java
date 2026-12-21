@@ -106,7 +106,7 @@ final class TreeGeometry {
             return false;
         }
         BlockState[] states = states(palette, log, leaves, mirror, rotation);
-        if (original && plan.settings.headwaters.revision()==2) {
+        if (original && (plan.settings.headwaters.revision()==2 || plan.settings.headwaters.living() && plan.settings.proceduralTrees)) {
             states=java.util.Arrays.copyOf(states,34);
             states[26]=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("minecraft:purple_stained_glass")).orElse(Blocks.GLASS).defaultBlockState();
             states[27]=BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse("minecraft:purple_wool")).orElse(Blocks.GLASS).defaultBlockState();
@@ -135,7 +135,8 @@ final class TreeGeometry {
                     || !level.ensureCanWrite(anchor.above(this.height))) {
                 continue;
             }
-            if (this.preflight(level, anchor, depth, mirror, rotation, states, positions, nativeTree, beach)) {
+            boolean overlap = original && plan.settings.headwaters.living();
+            if (this.preflight(level, anchor, depth, mirror, rotation, states, positions, nativeTree, beach, overlap)) {
                 for (int index = 0; index < this.voxels.length; index++) {
                     int voxel = this.voxels[index];
                     int code = state(voxel);
@@ -144,11 +145,11 @@ final class TreeGeometry {
                         if (y(voxel) == 0) {
                             finishSoil.accept(target.below());
                         }
-                        BlockState wood = !original && this.exposedEnds.get(index) ? bark[code % 3] : states[code];
+                        BlockState wood = (!original || plan.settings.headwaters.living()) && this.exposedEnds.get(index) ? bark[code % 3] : states[code];
                         if (details != null && depth == 0 && y(voxel) < details.slim()) wood = details.stem(wood);
                         logSetter.accept(target, wood);
                     } else if (isLeaf(code)) {
-                        leafSetter.accept(target, states[code]);
+                        if (target != null) leafSetter.accept(target, states[code]);
                     }
                 }
                 for (int index = 0; index < this.voxels.length; index++) {
@@ -165,7 +166,7 @@ final class TreeGeometry {
     }
 
     private boolean preflight(WorldGenRegion level, BlockPos anchor, int depth, Mirror mirror, Rotation rotation,
-            BlockState[] states, BlockPos[] positions, boolean nativeTree, boolean beach) {
+            BlockState[] states, BlockPos[] positions, boolean nativeTree, boolean beach, boolean overlap) {
         BlockPos.MutableBlockPos relative = new BlockPos.MutableBlockPos();
         for (int index = 0; index < this.voxels.length; index++) {
             int voxel = this.voxels[index];
@@ -176,6 +177,16 @@ final class TreeGeometry {
             BlockState current = level.getBlockState(target);
             boolean replaceable = !current.is(BlockTags.LEAVES) && (nativeTree
                 ? BlockUtils.canSaplingTreeReplace(level, target) : BlockUtils.canTreeReplace(level, target));
+            // Shared leaf volume is allowed only for a matching, non-persistent
+            // species. Preserve the shorter path to either trunk. Never eat a log.
+            if (overlap && isLeaf(code) && states[code] != null && current.is(states[code].getBlock())
+                    && !current.getValue(BlockStateProperties.PERSISTENT) && current.getFluidState().isEmpty()) {
+                if (current.getValue(BlockStateProperties.DISTANCE) <= states[code].getValue(BlockStateProperties.DISTANCE)) {
+                    positions[index] = null;
+                    continue;
+                }
+                replaceable = true;
+            }
             // Only authored wood that descends below the original placement surface can enter natural ground.
             boolean embeddedRoot = isWood(code) && layer < depth && supportsRoot(level, target);
             if (states[code] == null || !current.getFluidState().isEmpty() || (!replaceable && !embeddedRoot)
@@ -406,7 +417,8 @@ final class TreeGeometry {
         boolean library = forest.settings.watershed();
         Mirror facing = library ? Mirror.NONE : Mirror.values()[random.nextInt(Mirror.values().length)];
         Rotation turning = Rotation.values()[random.nextInt(Rotation.values().length)];
-        if (library && forest.settings.headwaters.revision()==2) {
+        boolean living = library && forest.settings.headwaters.living();
+        if (library && (forest.settings.headwaters.revision()==2 || living && forest.settings.proceduralTrees && !maple)) {
             var style = SculptedCrown.style(wood,family.name());
             if (log.is(Blocks.OAK_LOG)) {
                 var biome = forest.level.getBiome(origin);
@@ -418,6 +430,7 @@ final class TreeGeometry {
                 int band=Math.max(0,stage-(i==2 ? 1:0));
                 int index=random.nextInt(SculptedCrown.VARIANTS);
                 var tree=shaped(wood,style,band,index);
+                if (living && tree.radius > TreePlacementEngine.crownLimit(band)) continue;
                 if(tree.voxels.length+2>forest.remaining || !forest.safeArea(origin,tree.radius))continue;
                 if(tree.place(forest.level,origin,Mirror.NONE,turning,log,leaves,nativeTree,soil,logs,foliage,null)) {
                     forest.remaining-=tree.voxels.length;
@@ -440,7 +453,7 @@ final class TreeGeometry {
                 if (shape.radius > maxRadius) shape = form(wood, family, band, random, true);
                 if (shape.radius <= maxRadius) { chosen = shape; generated = true; }
             }
-            if (chosen == null && (!specialist || habit == TreeForms.Habit.FLOWERING || habit == TreeForms.Habit.BOTTLE
+            if (chosen == null && (living && maple || !specialist || habit == TreeForms.Habit.FLOWERING || habit == TreeForms.Habit.BOTTLE
                     || habit == TreeForms.Habit.SPIRE || habit == TreeForms.Habit.COLUMN)) {
                 var options = family.candidates(TARGET_HEIGHT[band], maple);
                 for (int i = 0; i < 5 && !options.isEmpty(); i++) {
@@ -453,7 +466,15 @@ final class TreeGeometry {
             boolean detail = !library && forest.settings.forestObjects && habit != TreeForms.Habit.CANES && habit != TreeForms.Habit.FRONDS;
             int slim = generated && detail && band > 0 && band <= 2 && random.nextInt(8) == 0 ? chosen.slimBase() : 0;
             var accents = detail ? new TreeDetails(forest, site.seed(), log, slim, false) : null;
-            if (chosen.place(forest.level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage, accents)) {
+            // Rotate the complete template around its author-defined anchor. Try the
+            // opposite aspect on a bank before stepping down a size class.
+            boolean placed = chosen.place(forest.level, origin, facing, turning, log, leaves, nativeTree, soil, logs, foliage, accents);
+            if (!placed && living && chosen.radius > 1)
+                placed = chosen.place(forest.level,origin,facing,Rotation.values()[(turning.ordinal()+2)%4],
+                    log,leaves,nativeTree,soil,logs,foliage,accents);
+            if (placed) {
+                if (living && SEEN.add("library/"+wood))
+                    RTFCommon.LOGGER.info("[RTF grove] {} {} tier {} radius {} at {}",wood,family,band,chosen.radius,origin);
                 forest.remaining -= chosen.voxels.length;
                 ForestDecoration.planted(wood, origin);
                 return true;
@@ -489,7 +510,7 @@ final class TreeGeometry {
         RandomSource rng = RandomSource.create(site.seed());
         int stage = Math.min(3, site.stage());
         TreeGeometry shape;
-        if (forest.settings.watershed() && forest.settings.headwaters.revision()==2) {
+        if (forest.settings.watershed() && (forest.settings.headwaters.revision()==2 || forest.settings.headwaters.living() && forest.settings.proceduralTrees)) {
             shape=shaped(BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString(), SculptedCrown.Style.PALM,
                 stage, rng.nextInt(SculptedCrown.VARIANTS));
         } else if (!forest.settings.watershed() && forest.settings.proceduralTrees) {
