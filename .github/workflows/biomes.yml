@@ -1,0 +1,67 @@
+name: Highlands biome checks
+on:
+  push:
+    branches: [validation/highlands-biomes]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  forest-mods:
+    name: Forests with ${{ matrix.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: Default
+            mods: ""
+          - profile: TerraBlender
+            mods: "biomes-o-plenty@Gk4Mf9ak terrablender@H1lq3W61"
+          - profile: Lithostitched
+            mods: "lithostitched@aoNPsgHK"
+          - profile: C2ME
+            mods: "c2me-fabric@2OBXCS1e"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          github-token: ${{ github.token }}
+          run-id: 50735548026
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Generate the Wildlands Forests preset with an optional provider
+        env:
+          PRESET: wildlands-forests
+          SEED: '20261013'
+          SKIP_SELFTEST: '1'
+          SKIP_STRUCTURES: '1'
+          MODS: ${{ matrix.mods }}
+        run: |
+          sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
+          if [ -z "$MODS" ]; then
+            unset PRESET SKIP_SELFTEST
+          fi
+          JAVA="$JAVA_HOME/bin/java" bash tools/servertest.sh fabric
+          if [ -n "$MODS" ]; then
+            grep -F '[RTF forest] planted' run/server-fabric/console.log
+            grep -F '[RTF Highlands] Surface sampling active' run/server-fabric/console.log
+          else
+            ! grep -F '[RTF Highlands] Surface sampling active' run/server-fabric/console.log
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: forest-provider-${{ matrix.profile }}
+          path: |
+            run/server-fabric/console.log
+            run/server-fabric/export.log
+            run/server-fabric/mods/.extramods
+            run/heights-fabric.txt
+          include-hidden-files: true
+          retention-days: 14
