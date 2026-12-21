@@ -2,7 +2,7 @@ name: Headwaters forest and mountain gallery
 
 on:
   push:
-    branches: [validation/highlands-gallery-headwaters]
+    branches: [validation/highlands-expedition-headwaters]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [forest, alpine]
+        scene: [expedition]
     env:
       SCENE: ${{ matrix.scene }}
       ALSOFT_DRIVERS: 'null'
@@ -61,7 +61,7 @@ jobs:
           PY
       - name: Capture ten native 4K landscapes
         env:
-          STALL: '300'
+          STALL: '600'
         run: |
           driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
           test -n "$driver"

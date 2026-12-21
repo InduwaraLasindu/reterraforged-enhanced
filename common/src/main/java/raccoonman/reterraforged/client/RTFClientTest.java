@@ -397,15 +397,37 @@ public final class RTFClientTest {
                 addTreeShot(level, shots, labels, name + "-bank", x, y, z, -27, 22, 7);
             }
         } else {
-            int[][] targets = {{6048,192},{7736,-4624},{2660,-1214},{536,2056},{1600,-1024}};
-            String[] labelsBySite = {"oak", "pine", "foothill", "jungle", "taiga"};
-            for (int i = 0; i < targets.length; i++) {
-                int x = targets[i][0], z = targets[i][1];
-                String name = labelsBySite[i];
-                level.getChunk(x >> 4, z >> 4);
-                int mid = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 1;
-                addTreeShot(level, shots, labels, name, x, mid, z, 0, 56, 32);
-                addTreeShot(level, shots, labels, name + "-detail", x, mid, z, -20, 0, 3);
+            Object[][] sites = {{"desert",Biomes.DESERT},{"badlands",Biomes.BADLANDS},{"coast",Biomes.BEACH},{"wetland",Biomes.SWAMP},{"meadow",Biomes.MEADOW},{"savanna",Biomes.SAVANNA},{"river",Biomes.RIVER},{"birch",Biomes.BIRCH_FOREST}};
+            for (Object[] site:sites) {
+                if (shots.size()>=8) break;
+                @SuppressWarnings("unchecked") var key=(ResourceKey<Biome>)site[1];
+                var found=level.findClosestBiome3d(b->b.is(key),spawn.atY(level.getSeaLevel()+10),9000,40,4096);
+                if(found==null) continue;
+                BlockPos pos=found.getFirst();
+                int x=pos.getX(),z=pos.getZ();
+                level.getChunk(x>>4,z>>4);
+                int y=level.getHeight(Heightmap.Types.WORLD_SURFACE,x,z);
+                addTreeShot(level,shots,labels,(String)site[0],x,y,z,24,58,53);
+                addTreeShot(level,shots,labels,site[0]+"-walk",x,y,z,0,-20,4);
+            }
+            var ctx=state.generatorContext();
+            SEARCH: for(int i=-3;i<4;i++) for(int j=-3;j<4;j++) {
+                var cave=raccoonman.reterraforged.world.worldgen.wildlands.Caverns.at(ctx.seed.root(),level.getSeaLevel(),level.getMinY(),i*256,j*256,true);
+                int x=cave.cx(),z=cave.cz(),y=cave.y();
+                level.getChunk(x>>4,z>>4);
+                if(!level.getBlockState(new BlockPos(x,y,z)).isAir()||!level.getBlockState(new BlockPos(x,y+4,z)).isAir()||
+                        !level.getBlockState(new BlockPos(x,y,z-8)).isAir())continue;
+                for(int k:new int[]{1,-1}){
+                    String label=k==1?"vault":"vault-reverse";
+                    shots.add(new float[]{x+0.5F,y,z+0.5F,k==1?180:0,0});
+                    labels.add(String.format(java.util.Locale.ROOT,"%02d-%s",shots.size(),label));
+                    RTFCommon.LOGGER.info("[RTF clienttest] tree gallery {} at {} {} {} looking to {} {} {}",label,x,y,z,x,y,z-20*k);
+                }
+                break SEARCH;
+            }
+            if(shots.size()<10) {
+                addTreeShot(level,shots,labels,"spawn",spawn.getX(),spawn.getY(),spawn.getZ(),18,41,40);
+                addTreeShot(level,shots,labels,"spawn-walk",spawn.getX(),spawn.getY(),spawn.getZ(),-14,7,5);
             }
         }
         names = labels.toArray(String[]::new);
