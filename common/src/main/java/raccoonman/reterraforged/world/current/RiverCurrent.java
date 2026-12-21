@@ -26,7 +26,7 @@ import raccoonman.reterraforged.world.worldgen.util.PosUtil;
  */
 public final class RiverCurrent {
 	public static final int CELLS = 4, CELL_SIZE = 16 / CELLS, BYTES = CELLS * CELLS * 2;
-	private static final float STEP = 2.0F, MOUTH_MIN = 0.25F;
+	private static final float STEP = 2.0F, MOUTH_MIN = 0.76F;
 
 	private RiverCurrent() {
 	}
@@ -57,9 +57,11 @@ public final class RiverCurrent {
 		hit.best = null;
 		hit.d2 = Float.MAX_VALUE;
 		hit.depth = 0;
-		// at most twice as wide: out in the sea the carver's banks have no end (the sea is deeper anyway)
+		out[0] = out[1] = 0;
+		if (rivermap.offshore(cell)) return false;
+		// The direction footprint narrows earlier than the tidal banks.
 		hit.mouth = Math.max(MOUTH_MIN, RiverCarver.getMouthModifier(cell));
-		long warped = rivermap.riverWarp().warp(x, z, 0);
+		long warped = rivermap.warp(x, z);
 		float rx = Domain.offsetX(warped), rz = Domain.offsetZ(warped);
 		for (Network network : rivermap.networks()) {
 			if (network.contains(rx, rz)) {
@@ -88,6 +90,9 @@ public final class RiverCurrent {
 			vx = -vx;
 			vz = -vz;
 		}
+		// A fold in the warp must not create a reverse current at a hairpin.
+		float forward = vx * tx + vz * tz;
+		if (!(forward > 0) || !Float.isFinite(length)) return false;
 		out[0] = vx / length;
 		out[1] = vz / length;
 		return true;
@@ -95,7 +100,13 @@ public final class RiverCurrent {
 
 	/** A chunk's current (BYTES), or null when no column of it is on a river */
 	public static byte[] chunk(Continent continent, int chunkX, int chunkZ) {
+		return chunk(continent, chunkX, chunkZ, null);
+	}
+
+	static byte[] chunk(Continent continent, int chunkX, int chunkZ,
+			raccoonman.reterraforged.world.worldgen.cell.heightmap.Heightmap map) {
 		Cell cell = new Cell();
+		Cell bank = new Cell();
 		Hit hit = new Hit();
 		float[] direction = new float[2];
 		byte[] data = null;
@@ -109,6 +120,15 @@ public final class RiverCurrent {
 					rivermap = continent.getRivermap(cell);
 				}
 				if (downstream(rivermap, cell, x, z, direction, hit)) {
+					if (map != null) {
+						// The pre-carve surface distinguishes sea water from a submerged bed.
+						// No chunk loads or level access on this worker thread.
+						map.applyTerrain(bank.reset(), x, z);
+						if (bank.terrain.isDeepOcean() || bank.terrain.isShallowOcean()
+								|| bank.terrain.isCoast() && bank.height <= map.levels().water) continue;
+						rivermap.apply(bank, x, z);
+						if (!bank.terrain.isRiver() || bank.height > map.levels().water) continue;
+					}
 					if (data == null) {
 						data = new byte[BYTES];
 					}
@@ -167,7 +187,7 @@ public final class RiverCurrent {
 	 * the column moved as Network.carve moves it; packed (PosUtil.packf)
 	 */
 	public static long channel(Rivermap rivermap, Network[] chain, float blockX, float blockZ) {
-		long warped = rivermap.riverWarp().warp(blockX, blockZ, 0);
+		long warped = rivermap.warp(blockX, blockZ);
 		float x = Domain.offsetX(warped), z = Domain.offsetZ(warped);
 		float t = 0.0F;
 		River river = null;

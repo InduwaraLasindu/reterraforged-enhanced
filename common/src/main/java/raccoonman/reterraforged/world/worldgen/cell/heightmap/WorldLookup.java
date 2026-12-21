@@ -54,7 +54,7 @@ public class WorldLookup {
 	}
 
 	public boolean applyCell(Cell cell, int x, int z, boolean load, boolean applyClimate) {
-		if (load && this.computeAccurate(cell, x, z)) {
+		if (load && this.cache != null && this.computeAccurate(cell, x, z)) {
 			return true;
 		}
 		return this.compute(cell, x, z, applyClimate);

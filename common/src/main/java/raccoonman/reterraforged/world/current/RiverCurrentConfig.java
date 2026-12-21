@@ -12,26 +12,35 @@ import raccoonman.reterraforged.platform.ConfigUtil;
 import raccoonman.reterraforged.platform.ModLoaderUtil;
 
 /**
- * config/reterraforged/rivers.conf: riverCurrent=auto|on|off. auto (the default): the rivers flow only with Streams
- * Reflowing installed, which makes the streams flow but leaves ReTerraForged's rivers still (#47); without it rivers
- * stay still water as in vanilla. Read once, on the first world the server opens.
+ * Currents require Streams Reflowing, including in Wildlands. Cache the
+ * server operator's preference, never the first world's choice of terrain.
  */
 public final class RiverCurrentConfig {
 	private static final String STREAMS = "streamsreflowing";
-	private static volatile Boolean enabled;
+	private enum Mode { ON, OFF }
+	private static volatile Mode preference;
 
 	private RiverCurrentConfig() {
 	}
 
 	public static boolean enabled() {
-		Boolean value = enabled;
-		if (value == null) {
-			enabled = value = read(ConfigUtil.rtf("rivers.conf"));
-		}
-		return value;
+		return enabled(false);
 	}
 
-	private static boolean read(Path path) {
+	public static boolean enabled(boolean wildlands) {
+		Mode mode = preference;
+		if (mode == null) mode = initialize();
+		// Keep the boolean overload for API compatibility. A preset or an old "on"
+		// setting must never opt a standalone installation into flowing rivers.
+		return mode == Mode.ON;
+	}
+
+	private static synchronized Mode initialize() {
+		if (preference == null) preference = read(ConfigUtil.rtf("rivers.conf"));
+		return preference;
+	}
+
+	private static Mode read(Path path) {
 		String mode = "auto";
 		if (Files.exists(path)) {
 			try (BufferedReader reader = Files.newBufferedReader(path)) {
@@ -46,22 +55,17 @@ public final class RiverCurrentConfig {
 				Files.createDirectories(path.getParent());
 				Files.writeString(path, """
 					# ReTerraForged rivers
-					# riverCurrent: auto, on or off. With a current, the water of ReTerraForged's rivers pushes items, boats,
-					#   mobs and players downstream towards the river's mouth, and is drawn as flowing water. auto (the
-					#   default): only with Streams Reflowing installed, which makes its own streams flow. A server's own
-					#   setting decides it for everyone on it.
+					# With Streams Reflowing installed, auto and on enable river directions.
+					# off disables RTF currents. Water stays still without Streams Reflowing.
 					riverCurrent=auto
 					""");
 			} catch (IOException e) {
 				RTFCommon.LOGGER.error("Could not write {}", path, e);
 			}
 		}
-		boolean on = switch (mode) {
-			case "on", "true" -> true;
-			case "off", "false" -> false;
-			default -> ModLoaderUtil.isLoaded(STREAMS);
-		};
-		RTFCommon.LOGGER.info("River current: {} ({})", on ? "on" : "off", mode);
-		return on;
+		boolean installed = ModLoaderUtil.isLoaded(STREAMS);
+		Mode result = installed && !mode.equals("off") && !mode.equals("false") ? Mode.ON : Mode.OFF;
+		RTFCommon.LOGGER.info("[RTF Highlands] River current {} (Streams Reflowing installed {}, preference {})", result, installed, mode);
+		return result;
 	}
 }
