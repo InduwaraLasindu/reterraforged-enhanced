@@ -209,7 +209,14 @@ public final class ForestDecoration {
                 level.getSeed(),x,z,site.heat(),moisture,slope,exposure,interior,distance);
             moisture = stand.moisture();
             chance *= stand.retention();
-            cap = stand.ceiling();
+            if (settings.headwaters.alpine() && settings.forestEdges && interior < 1) {
+                double patch = Field.noise(level.getSeed()+3801,x,z,24);
+                double fringe = raccoonman.reterraforged.world.worldgen.wildlands.Mosaic.fringe(
+                    interior,moisture,slope,patch);
+                chance *= fringe;
+                if (fringe < 0.72) cap = 2;
+            }
+            cap = Math.min(cap,stand.ceiling());
         } else if (settings.watershed()) {
             double disturbance = raccoonman.reterraforged.world.worldgen.wildlands.Weathering.disturbance(level.getSeed(),x,z);
             chance *= 1 - 0.68*disturbance;

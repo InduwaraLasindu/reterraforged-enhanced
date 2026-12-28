@@ -6,6 +6,31 @@ import static raccoonman.reterraforged.world.worldgen.wildlands.Field.*;
 public final class Mosaic {
     private Mosaic() {}
 
+    // Positive values mark shaded hollows and lee slopes. Negative values
+    // mark wind-scoured convex spurs. All inputs are bounded world fields.
+    static double shelter(double shade, double hollow, double wind, double wet, double gully) {
+        return Math.clamp(0.28*shade + 0.47*hollow - 0.32*wind + 0.32*(wet-0.5)
+            + 0.24*gully,-1,1);
+    }
+
+    static double snowShift(double relief, double shelter, double patch, double grains) {
+        double reach = Math.clamp(relief*0.105, 6, 34);
+        return reach * (0.24*patch + 0.18*grains - shelter);
+    }
+
+    // Forest influence is the normalized sum of compatible climate samples.
+    // Suppress litter on washed-out or exposed ground.
+    static double litter(double canopy, double wet, double slope, double altitude) {
+        return ramp(0.08,0.82,canopy) * ramp(0.18,0.72,wet)
+            * ramp(0.72,0.19,slope) * ramp(1.02,0.72,altitude);
+    }
+
+    public static double fringe(double interior, double moisture, double slope, double patch) {
+        double shelter = ramp(0.58,0.12,slope) * ramp(0.18,0.72,moisture);
+        double edge = ramp(-0.16,0.76,interior+0.22*patch);
+        return mix(0.52+0.22*shelter,1,edge);
+    }
+
     // Reserve a sheltered, vegetated ribbon above the immediate waterline.
     // A positive lee means the prevailing westerly wind passed over higher ground.
     public static double moisture(Hillslope.Soil s, double regional, double riverMask, double shadow) {

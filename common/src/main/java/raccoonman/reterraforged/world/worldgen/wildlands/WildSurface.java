@@ -105,7 +105,10 @@ public final class WildSurface {
                 if (((dx | dz) & 1) == 0 && heights[index] <= sea)
                     accumulate(dx/2,dz/2,false,true);
                 int y = Math.clamp(Math.round(heights[index]), sea, top);
-                neighbours[index] = Province.of(climate.apply(p.set(x, y, z)), anchor);
+                var donor = climate.apply(p.set(x, y, z));
+                neighbours[index] = profile.alpine() && !donor.unwrapKey()
+                    .map(key -> key.identifier().getNamespace().equals("minecraft")).orElse(false)
+                    ? Province.SPECIAL : Province.of(donor, anchor);
             }
             if (HIGHLANDS.compareAndSet(false, true))
                 raccoonman.reterraforged.RTFCommon.LOGGER.info("[RTF Highlands] Surface sampling active at scale {}", level);
@@ -307,15 +310,24 @@ public final class WildSurface {
             case SPECIAL, SEA, BEACH, RIVER -> local;
             default -> other;
         };
-        double aridity = 0;
+        double aridity = 0, forest = 0, pine = 0;
+        boolean alpine = headwaters && profile.alpine();
         if (headwaters && profile.mosaic()) {
             // Only terrestrial donors contribute. Preserve water, ice and special owners.
             if (local != Province.ICE && local != Province.MARSH && !coast && !river && !submerged) {
                 for (int dz = -1; dz <= 2; dz++) for (int dx = -1; dx <= 2; dx++) {
                     Province donor = neighbours[i + dz*7 + dx];
-                    if (donor == Province.DESERT || donor == Province.MESA)
-                        aridity += Mosaic.weight(dx,a)*Mosaic.weight(dz,b);
+                    if (alpine && (donor == Province.SPECIAL || donor == Province.SEA
+                            || donor == Province.RIVER || donor == Province.BEACH
+                            || donor == Province.ICE || donor == Province.MARSH)) donor = local;
+                    double weight = Mosaic.weight(dx,a)*Mosaic.weight(dz,b);
+                    if (donor == Province.DESERT || donor == Province.MESA) aridity += weight;
+                    if (alpine && (donor == Province.WOOD || donor == Province.PINE || donor == Province.JUNGLE)) {
+                        forest += weight;
+                        if (donor == Province.PINE) pine += weight;
+                    }
                 }
+                if (alpine && (biome == Province.ICE || biome == Province.MARSH)) biome = local;
                 double margin = aridity + 4*aridity*(1-aridity)*(0.32*grains + 0.19*patch);
                 if (margin > 0.5) biome = local == Province.MESA || other == Province.MESA
                     ? Province.MESA : Province.DESERT;
@@ -356,6 +368,14 @@ public final class WildSurface {
             holding = Math.clamp(holding + 0.19*(damp-0.5) - 0.14*wind,0.42,1.28);
             exposure += 0.055 - 0.18*cover;
             if (profile.mosaic()) exposure = Mosaic.contact(exposure,slope,hollow,patch,grains);
+            if (alpine && !desert && !coast && !river && !submerged) {
+                double shelter = Mosaic.shelter(shade,hollow,wind,damp,run);
+                line += Mosaic.snowShift(snow.height-sea,shelter,patch,grains);
+                holding = Math.clamp(holding + 0.26*shelter - 0.16*ramp(0.8,1.5,slope),0.34,1.32);
+                // Fan deposits fade into the grass at the foot of the slope.
+                talus *= Math.clamp(0.89 + 0.42*grains + 0.36*hollow + 0.24*run,0.36,1.5);
+                exposure += 0.16*ramp(0.45,1.0,altitude)*Math.max(0,-shelter);
+            }
         }
         Block skin, base;
         int depth = 2;
@@ -414,6 +434,13 @@ public final class WildSurface {
             } else if (exposure > 0.53 && soil > -0.27) {
                 skin = soil > 0.30 ? GRAVEL : COARSE_DIRT;
                 if (skin == GRAVEL) base = ANDESITE;
+            } else if (alpine && forest > 0 && aridity < 0.18 && altitude < 1.02) {
+                double litter = Mosaic.litter(forest,damp,slope,altitude);
+                double coverPatch = litter - 0.38*soil + 0.16*patch;
+                if (coverPatch > 0.51 && pine >= 0.35) skin = PODZOL;
+                else if (coverPatch > 0.74 && hollow > 0.03 && damp > 0.64) skin = MOSS_BLOCK;
+                else if (litter > 0.32 && soil > 0.32) skin = ROOTED_DIRT;
+                else skin = soil > 0.55 ? COARSE_DIRT : GRASS_BLOCK;
             } else skin = switch (biome) {
                 case PINE -> soil < -0.12 ? PODZOL : soil > 0.47 ? COARSE_DIRT : GRASS_BLOCK;
                 case WOOD -> soil > 0.46 ? ROOTED_DIRT : soil < -0.51 ? MOSS_BLOCK : GRASS_BLOCK;

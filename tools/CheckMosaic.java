@@ -63,6 +63,28 @@ public final class CheckMosaic {
 
     public static void main(String[] args) {
         checkChannels();
+        int sheltered=0, exposed=0;
+        for (int x=-128;x<128;x++) for(int z=-128;z<128;z++) {
+            double patch = noise(20261013,x,z,45);
+            double grain = Weathering.patch(-73,x,z,1);
+            double bowl = Mosaic.shelter(0.35,0.48,-0.32,0.73,0.6);
+            double spur = Mosaic.shelter(-0.35,-0.48,0.32,0.27,0.1);
+            double a = Mosaic.snowShift(220,bowl,patch,grain);
+            double b = Mosaic.snowShift(220,spur,patch,grain);
+            require(Double.isFinite(a) && a < b && a >= -34 && b <= 34);
+            double position = 18*noise(11,x,z,19);
+            if(position >= a) sheltered++;
+            if(position >= b) exposed++;
+            double wet = Mosaic.fringe(0.18,0.9,0.1,patch);
+            double dry = Mosaic.fringe(0.18,0.1,0.8,patch);
+            require(wet>=dry && wet<=1 && dry>=0.52);
+            require(Mosaic.fringe(1,0,1,patch)==1);
+            double forest = (patch+1)*0.5;
+            require(Mosaic.litter(forest,0.9,0.1,0.4)>=Mosaic.litter(forest,0.3,0.5,0.8));
+            require(Mosaic.litter(forest,1,1,0)==0 && Mosaic.litter(0,1,0,0)==0);
+        }
+        require(sheltered > exposed && exposed > 0 && sheltered < 65536);
+        System.out.printf("PASS synthetic snow transect: %d sheltered, %d exposed of 65536, fringe and litter bounds%n",sheltered,exposed);
         for (int k=0;k<=8;k++) {
             double t=k/8.0, sum=0;
             for(int d=-1;d<=2;d++) sum+=Mosaic.weight(d,t);

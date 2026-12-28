@@ -54,7 +54,10 @@ final class Understory {
             boolean sand = base.is(SAND) || base.is(RED_SAND);
             boolean rocky = base.is(GRAVEL) || base.is(ANDESITE) || base.is(STONE) || base.is(TUFF);
             boolean bank = y <= sea + 4 || b == Province.MARSH || b == Province.RIVER;
-            if ((!living || noise(seed+642,x,z,15) > 0.24) && (plan == null || settings.forestObjects) && rocky && (!settings.epic() || b != Province.MESA && b != Province.DESERT) && cell.gradient > 0.13 && plant < 0.013 && old.isAir()) {
+            if (rocky && plant < 0.013 && old.isAir() && cell.gradient > 0.13
+                    && (plan == null || settings.forestObjects)
+                    && (!settings.epic() || b != Province.MESA && b != Province.DESERT)
+                    && (!living || noise(seed+642,x,z,15) > 0.24)) {
                 world.setBlock(pos, (unit(seed + 1, x, z) < 0.4 ? COBBLESTONE : ANDESITE).defaultBlockState(), 2);
                 continue;
             }
@@ -83,6 +86,12 @@ final class Understory {
                 vigor *= (0.43 + 0.78*rain)*(0.69 + 0.31*light);
                 if (forest) vigor += 0.16*raccoonman.reterraforged.world.worldgen.wildlands.Weathering.disturbance(seed,x,z);
                 vigor = Math.clamp(vigor,0,1);
+            }
+            if (living && settings.headwaters.alpine() && !sand && !forest && b != Province.ICE
+                    && b != Province.MESA && b != Province.DESERT) {
+                double lowBank = ramp(0.78,0.19,cell.riverMask)*ramp(0.35,0.08,cell.gradient);
+                double meadow = ramp(-0.25,0.58,noise(seed+899,x+z*0.43,z,22));
+                vigor = Math.clamp(vigor*(0.78+0.39*meadow)+0.34*lowBank*meadow,0,1);
             }
             double treeLine = settings.epic() ? Relief.treeLine(seed, sea, settings.snowLine.height, x, z)
                 : timberline(seed, sea, x, z);

@@ -261,8 +261,10 @@ public final class RTFStressTest {
 		if (spec.matches("wildlands:([1-9]|10)")) {
 			return raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.create(Integer.parseInt(spec.substring(10)));
 		}
-		if (spec.matches("(living|mosaic)(:([1-9]|10|native|crowns|outposts))?")) {
-            var p = spec.startsWith("mosaic")
+		if (spec.matches("(living|mosaic|alpine)(:([1-9]|10|native|crowns|outposts))?")) {
+            var p = spec.startsWith("alpine")
+                ? raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.alpine()
+                : spec.startsWith("mosaic")
                 ? raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.mosaic()
                 : raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.living();
             if (spec.endsWith(":native")) p.miscellaneous().enhancedTreeLibrary = false;

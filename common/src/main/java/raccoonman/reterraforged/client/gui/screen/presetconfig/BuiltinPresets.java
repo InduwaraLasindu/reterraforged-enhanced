@@ -19,6 +19,7 @@ public final class BuiltinPresets {
 	public static final List<Builtin> ALL = List.of(
 		modern("default", RTFTranslationKeys.GUI_DEFAULT_PRESET_NAME, Presets::makeDefault),
 		modern("living", RTFCommon.MOD_ID + ".gui.preset.living.name", raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset::living),
+		modern("alpine", RTFCommon.MOD_ID + ".gui.preset.alpine.name", raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset::alpine),
 		modern("mosaic", RTFCommon.MOD_ID + ".gui.preset.mosaic.name", raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset::mosaic),
 		modern("sculpted", RTFCommon.MOD_ID + ".gui.preset.sculpted.name", raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset::sculpted),
 		modern("headwaters", RTFCommon.MOD_ID + ".gui.preset.headwaters.name", raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset::headwaters),

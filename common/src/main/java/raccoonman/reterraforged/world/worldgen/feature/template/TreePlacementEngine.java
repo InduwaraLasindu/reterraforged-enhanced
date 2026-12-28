@@ -23,6 +23,8 @@ public final class TreePlacementEngine {
     public record Habitat(double slope, double moisture, double biomeInterior, double bankDistance,
                           double belowTreeLine, boolean submerged) {}
 
+    // Distinguish a sampled empty cell from an unseen cell. Never expose this sentinel.
+    private static final Site EMPTY = new Site(0,0,0,0,0,0,0);
     private final long seed;
     private final double density, spacing, clearings, variation, veteran, scale;
     private final boolean adapt;
@@ -62,8 +64,11 @@ public final class TreePlacementEngine {
     private Site candidate(int cx, int cz) {
         int x = cx * CELL + (int) (CELL * unit(seed - 9, cx, cz));
         int z = cz * CELL + (int) (CELL * unit(seed + 2, cx, cz));
+        double chance = Math.min(1, density * 0.74);
+        double draw = unit(seed + 40, x, z);
+        if (draw >= chance) return EMPTY;
         double heat = heat(x, z);
-        if (unit(seed + 40, x, z) >= Math.min(1, density * 0.74) * heat) return null;
+        if (draw >= chance * heat) return EMPTY;
         double age = 0.5 + noise(seed + 693, x, z, 59 * scale) * 0.5;
         double maturity = 0.42 * age + 0.37 * heat + 0.11 + (unit(seed - 51, x, z) - 0.5) * variation;
         int stage = maturity < 0.23 ? 0 : maturity < 0.43 ? 1 : maturity < 0.67 ? 2 : maturity < 0.94 ? 3 : 4;
@@ -81,20 +86,21 @@ public final class TreePlacementEngine {
         int stride = SIDE + 2 * halo;
         Site[] area = new Site[stride * stride];
         int ox = chunkX * SIDE - halo, oz = chunkZ * SIDE - halo;
-        for (int j = 0; j < stride; j++) {
-            for (int i = 0; i < stride; i++) area[j * stride + i] = candidate(ox + i, oz + j);
-        }
-        List<Site> winners = new ArrayList<>(SIDE * SIDE);
+        List<Site> winners = null;
         for (int j = halo; j < halo + SIDE; j++) {
             for (int i = halo; i < halo + SIDE; i++) {
-                Site a = area[j * stride + i];
-                if (a == null) continue;
+                int index = j * stride + i;
+                Site a = area[index];
+                if (a == null) area[index] = a = candidate(ox + i, oz + j);
+                if (a == EMPTY) continue;
                 int range = (int) Math.ceil((a.radius + radius(5)) / CELL);
                 boolean blocked = false;
                 for (int v = j - range; v <= j + range && !blocked; v++) {
                     for (int u = i - range; u <= i + range; u++) {
-                        Site b = area[v * stride + u];
-                        if (b == null || b == a || ORDER.compare(b, a) >= 0) continue;
+                        int neighbour = v * stride + u;
+                        Site b = area[neighbour];
+                        if (b == null) area[neighbour] = b = candidate(ox + u, oz + v);
+                        if (b == EMPTY || b == a || ORDER.compare(b, a) >= 0) continue;
                         int dx = b.x - a.x, dz = b.z - a.z;
                         double exclusion = b.radius + a.radius;
                         if (dx * dx + dz * dz < exclusion * exclusion) {
@@ -103,9 +109,13 @@ public final class TreePlacementEngine {
                         }
                     }
                 }
-                if (!blocked) winners.add(a);
+                if (!blocked) {
+                    if (winners == null) winners = new ArrayList<>(6);
+                    winners.add(a);
+                }
             }
         }
+        if (winners == null) return List.of();
         winners.sort(ORDER);
         return List.copyOf(winners);
     }

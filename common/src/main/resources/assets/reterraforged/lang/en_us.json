@@ -162,6 +162,8 @@
   "reterraforged.gui.preset.beautiful.name": "TerraForged - Beautiful (Legacy)",
   "reterraforged.gui.preset.default.name": "Default",
   "reterraforged.gui.preset.archipelago.name": "Archipelago",
+  "reterraforged.gui.preset.alpine.name": "Alpine Mosaic",
+  "reterraforged.gui.preset.alpine.description": "Sheltered snowfields, rocky spurs, forest fringes and damp river meadows. Original tree templates. Create a fresh world.",
   "reterraforged.gui.preset.mosaic.name": "Watershed Mosaic",
   "reterraforged.gui.preset.mosaic.description": "Layered drylands, glacial valleys, scattered forest margins and rooted tree templates. Experimental. Start a new world.",
   "reterraforged.gui.preset.living.name": "Living Groves",
