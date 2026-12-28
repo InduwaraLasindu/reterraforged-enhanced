@@ -459,7 +459,8 @@ final class TreeGeometry {
             }
             if (chosen == null && (living && maple || !specialist || habit == TreeForms.Habit.FLOWERING || habit == TreeForms.Habit.BOTTLE
                     || habit == TreeForms.Habit.SPIRE || habit == TreeForms.Habit.COLUMN)) {
-                var options = family.candidates(TARGET_HEIGHT[band], maple);
+                var options = library && forest.settings.headwaters.mosaic()
+                    ? family.fitting(band, maple) : family.candidates(TARGET_HEIGHT[band], maple);
                 for (int i = 0; i < 5 && !options.isEmpty(); i++) {
                     TreeGeometry shape = options.get(random.nextInt(options.size()));
                     if (shape.radius <= maxRadius && shape.height + 1 <= MAX_STAGE_HEIGHT[band]
@@ -520,7 +521,8 @@ final class TreeGeometry {
         } else if (!forest.settings.watershed() && forest.settings.proceduralTrees) {
             shape = form(BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString(), Family.PALM, stage, rng, true);
         } else {
-            var shapes = Family.PALM.candidates(TARGET_HEIGHT[stage], false);
+            var shapes = forest.settings.watershed() && forest.settings.headwaters.mosaic()
+                ? Family.PALM.fitting(stage, false) : Family.PALM.candidates(TARGET_HEIGHT[stage], false);
             if (shapes.isEmpty()) return;
             shape = shapes.get(rng.nextInt(shapes.size()));
         }
@@ -620,6 +622,31 @@ final class TreeGeometry {
             return byHeight.get(desiredHeight);
         }
 
+        List<TreeGeometry> fitting(int band, boolean maple) {
+            var byHeight = maple ? CleanMaple.SHAPES : SHAPES.computeIfAbsent(this,
+                family -> read(family.name().toLowerCase(Locale.ROOT) + "-natural.bin.gz"));
+            return byHeight.isEmpty() ? List.of() : byHeight.get(MAX_HEIGHT + 1 + band);
+        }
+
+        // Keep every existing valid stage. Where tolerance excludes a whole shape,
+        // use only the smallest stage that can contain the complete footprint.
+        private static int bands(TreeGeometry shape) {
+            int preferred = 0;
+            int first = 0;
+            for (int i = 0; i < TARGET_HEIGHT.length; i++) {
+                if (shape.height + 1 > MAX_STAGE_HEIGHT[i] || shape.radius > TreePlacementEngine.crownLimit(i))
+                    continue;
+                if (first == 0) first = 1 << i;
+                int target = TARGET_HEIGHT[i];
+                if (Math.abs(shape.height - target) <= tolerance(target)) preferred |= 1 << i;
+            }
+            return preferred != 0 ? preferred : first;
+        }
+
+        private static int tolerance(int height) {
+            return height <= 10 ? 2 : height <= 18 ? 3 : 5;
+        }
+
         private static List<List<TreeGeometry>> read(String file) {
             try (InputStream resource = open(file);
                  DataInputStream data = new DataInputStream(new GZIPInputStream(resource))) {
@@ -640,8 +667,13 @@ final class TreeGeometry {
                 List<List<TreeGeometry>> byHeight = new ArrayList<>(MAX_HEIGHT + 1);
                 for (int height = 0; height <= MAX_HEIGHT; height++) {
                     int target = height;
-                    int tolerance = height <= 10 ? 2 : height <= 18 ? 3 : 5;
+                    int tolerance = tolerance(height);
                     byHeight.add(shapes.stream().filter(shape -> Math.abs(shape.height - target) <= tolerance).toList());
+                }
+                // The legacy [0, MAX_HEIGHT] index keeps its order and membership.
+                for (int band = 0; band < TARGET_HEIGHT.length; band++) {
+                    int bit = 1 << band;
+                    byHeight.add(shapes.stream().filter(shape -> (bands(shape) & bit) != 0).toList());
                 }
                 return List.copyOf(byHeight);
             } catch (IOException e) {

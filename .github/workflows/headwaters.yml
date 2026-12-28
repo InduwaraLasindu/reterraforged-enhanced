@@ -50,6 +50,7 @@ jobs:
         run: |
           bash tools/check-living.sh
           bash tools/check-mosaic.sh
+          python3 tools/audit-groves.py
           python3 tools/checkwoodland.py
           bash tools/check-headwaters.sh
           bash tools/checkhighlands.sh
