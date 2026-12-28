@@ -31,6 +31,7 @@ public final class WildSurface {
     private final Headwaters profile;
     private final boolean headwaters;
     private final raccoonman.reterraforged.world.worldgen.cell.heightmap.Heightmap terrain;
+    private Hillslope.Window soils;
     private final double patchScale;
     private final raccoonman.reterraforged.data.worldgen.preset.settings.MiscellaneousSettings.SnowLine snow;
     private final Badlands formation;
@@ -252,24 +253,12 @@ public final class WildSurface {
         return SAND;
     }
 
-    private double hardness, fold, fracture;
-    private int rockX = Integer.MIN_VALUE, rockZ;
-
-    private void prepareRock(int x, int z) {
-        if (rockX == x && rockZ == z) return;
-        rockX = x;
-        rockZ = z;
-        hardness = Hillslope.hardness(seed,x,z);
-        fold = Weathering.fold(seed,x,z);
-        fracture = Weathering.displacement(seed,x,z);
-    }
-
     private Block rock(int x, int y, int z, double steep, double grains) {
         if (headwaters) {
-            prepareRock(x,z);
-            double layer = Weathering.layer(fold,x,y,z);
+            double hardness = Hillslope.hardness(seed,x,z);
+            double layer = Weathering.stratum(seed,x,y,z);
             double band = Math.sin(layer*0.21 + 1.2*hardness);
-            double fissure = Weathering.joint(seed,x,y,z,fracture);
+            double fissure = Weathering.joint(seed,x,y,z);
             if (profile.living() && steep > 0.65)
                 grains = mix(grains,noise(seed+271,x+0.32*y,z-0.14*y,27*patchScale),0.4);
             double contrast = 0.54*band + 0.38*grains + 0.35*(hardness-0.5);
@@ -347,7 +336,8 @@ public final class WildSurface {
         double exposure = slope + 0.20 * patch + 0.37 * grains + 0.61 * ramp(0.50, 1.04, altitude);
         double damp = 0.5, talus = 0, cover = 0, runoff = 0;
         if (headwaters) {
-            var soil = terrain.landforms().soil(terrain,x,z);
+            if (soils == null) soils = terrain.landforms().window(terrain,x & ~15,z & ~15);
+            var soil = soils.sample(x,z);
             double wind = Math.tanh((east-west + 0.24*(south-north))/16);
             damp = Weathering.moisture(soil,cell.regionMoisture,water,hollow,wind,profile.rainShadow()*0.01);
             talus = Weathering.scree(soil,hollow,slope);

@@ -27,6 +27,10 @@ public final class Landforms {
         this.ceiling = worldHeight - 18;
     }
 
+    Hillslope.Window window(Heightmap map, int x, int z) {
+        return uplands.transport(map).window(x,z);
+    }
+
     public Hillslope.Soil soil(Heightmap map, int x, int z) {
         return uplands.transport(map).sample(x, z);
     }

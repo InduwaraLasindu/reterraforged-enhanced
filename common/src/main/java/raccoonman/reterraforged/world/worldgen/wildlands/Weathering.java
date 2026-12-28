@@ -18,10 +18,17 @@ public final class Weathering {
 
     public static double moisture(Hillslope.Soil s, double regional, double water, double concave,
                                    double wind, double shadow) {
+        return moisture((Hillslope.Values)s,regional,water,concave,wind,shadow);
+    }
+    static double moisture(Hillslope.Values s, double regional, double water, double concave,
+                                   double wind, double shadow) {
         return Math.clamp(regional*0.76 + 0.1 + 0.29*water + 0.13*concave + 0.09*wind
             + 0.12*ramp(0.5,3.2,s.flow()) - 0.24*s.lee()*shadow,0,1);
     }
     public static double scree(Hillslope.Soil s, double concave, double slope) {
+        return scree((Hillslope.Values)s,concave,slope);
+    }
+    static double scree(Hillslope.Values s, double concave, double slope) {
         return ramp(0.08,1.6,s.deposit()) * ramp(1.12,0.22,slope) * (0.7 + 0.3*concave);
     }
     public static double snowBias(double wet, double wind, double relief) {
@@ -32,22 +39,11 @@ public final class Weathering {
         return ramp(0.48,0.84,swath);
     }
     public static double stratum(long seed,int x,int y,int z) {
-        return layer(fold(seed,x,z),x,y,z);
-    }
-    static double fold(long seed,int x,int z) {
-        return 9*noise(seed+211,x,z,138) + 2.1*noise(seed+81,x,z,31);
-    }
-    static double layer(double fold,int x,int y,int z) {
+        double fold = 9*noise(seed+211,x,z,138) + 2.1*noise(seed+81,x,z,31);
         return y - fold - 0.035*x + 0.022*z;
     }
     public static double joint(long seed,int x,int y,int z) {
-        return joint(seed,x,y,z,displacement(seed,x,z));
-    }
-    static double displacement(long seed,int x,int z) {
-        return 4*noise(seed+840,x,z,35);
-    }
-    static double joint(long seed,int x,int y,int z,double displacement) {
-        double line = x*0.72 + z*0.46 + y*0.18 + displacement;
+        double line = x*0.72 + z*0.46 + y*0.18 + 4*noise(seed+840,x,z,35);
         return ramp(0.19,0.025,Math.abs(noise(seed+773,line,z*0.16,16)));
     }
 }

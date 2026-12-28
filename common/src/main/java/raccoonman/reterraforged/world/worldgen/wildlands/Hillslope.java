@@ -10,7 +10,16 @@ import java.util.concurrent.atomic.AtomicReferenceArray;
  */
 public final class Hillslope {
     @FunctionalInterface public interface Source { double height(int x, int z); }
-    public record Soil(double cut, double deposit, double flow, double lee, double hard, double slope) {
+    interface Values {
+        double cut();
+        double deposit();
+        double flow();
+        double lee();
+        double hard();
+        double slope();
+    }
+
+    public record Soil(double cut, double deposit, double flow, double lee, double hard, double slope) implements Values {
         double change() { return deposit - cut; }
     }
     private record Height(int i, int j, double h) {}
@@ -112,6 +121,53 @@ public final class Hillslope {
         int i = (int)Math.floor(u), j = (int)Math.floor(v);
         double a = fade(u - i), b = fade(v - j);
         Soil nw = node(i,j), ne = node(i+1,j), sw = node(i,j+1), se = node(i+1,j+1);
+        return interpolate(nw,ne,sw,se,a,b);
+    }
+
+    /** One worker-owned 16x16 window. Pitch is at least 20 blocks even at quality 3.
+     * Read at most nine nodes once, then interpolate with exactly the scalar arithmetic.
+     * Windows are owned by a surface pass, never retained by the generator. */
+    final class Window implements Values {
+        private double cut, deposit, flow, lee, hard, slope;
+        public double cut() { return cut; }
+        public double deposit() { return deposit; }
+        public double flow() { return flow; }
+        public double lee() { return lee; }
+        public double hard() { return hard; }
+        public double slope() { return slope; }
+
+        private final int i, j;
+        private final Soil[] grid = new Soil[9];
+
+        private Window(int ox, int oz) {
+            i = Math.floorDiv(ox,pitch);
+            j = Math.floorDiv(oz,pitch);
+            int width = Math.floorDiv(ox+15,pitch)-i+2;
+            int height = Math.floorDiv(oz+15,pitch)-j+2;
+            for (int z=0; z<height; z++) for (int x=0; x<width; x++)
+                grid[z*3+x] = node(i+x,j+z);
+        }
+
+        // Borrowed until the next call. Never publish this view to a cache.
+        Values sample(int x, int z) {
+            double u=x/(double)pitch, v=z/(double)pitch;
+            int a=(int)Math.floor(u), b=(int)Math.floor(v);
+            int k=(b-j)*3 + a-i;
+            Soil nw=grid[k], ne=grid[k+1], sw=grid[k+3], se=grid[k+4];
+            double tx=fade(u-a), tz=fade(v-b);
+            cut=blend(nw.cut,ne.cut,sw.cut,se.cut,tx,tz);
+            deposit=blend(nw.deposit,ne.deposit,sw.deposit,se.deposit,tx,tz);
+            flow=blend(nw.flow,ne.flow,sw.flow,se.flow,tx,tz);
+            lee=blend(nw.lee,ne.lee,sw.lee,se.lee,tx,tz);
+            hard=blend(nw.hard,ne.hard,sw.hard,se.hard,tx,tz);
+            slope=blend(nw.slope,ne.slope,sw.slope,se.slope,tx,tz);
+            return this;
+        }
+    }
+
+    Window window(int ox,int oz) { return new Window(ox,oz); }
+
+    private static Soil interpolate(Soil nw, Soil ne, Soil sw, Soil se, double a, double b) {
         return new Soil(blend(nw.cut,ne.cut,sw.cut,se.cut,a,b), blend(nw.deposit,ne.deposit,sw.deposit,se.deposit,a,b),
             blend(nw.flow,ne.flow,sw.flow,se.flow,a,b), blend(nw.lee,ne.lee,sw.lee,se.lee,a,b),
             blend(nw.hard,ne.hard,sw.hard,se.hard,a,b), blend(nw.slope,ne.slope,sw.slope,se.slope,a,b));

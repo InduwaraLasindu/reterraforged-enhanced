@@ -24,19 +24,13 @@ public final class CheckMosaic {
         return y+wet;
     }
 
-    // Repeat the previous and new vertical rock calculations on the same folded face.
-    static double wall(boolean cached) {
+    static double bench(Hillslope hill,boolean cached) {
         double sum=0;
-        for (int x=-128;x<128;x++) for (int z=-128;z<128;z++) {
-            double hard=0, fold=0, displacement=0;
-            for (int y=120;y<132;y++) {
-                if (!cached || y==120) {
-                    hard=Hillslope.hardness(73,x,z);
-                    fold=Weathering.fold(73,x,z);
-                    displacement=Weathering.displacement(73,x,z);
-                }
-                double band=Math.sin(Weathering.layer(fold,x,y,z)*0.21+1.2*hard);
-                sum+=0.54*band+0.35*(hard-0.5)+Weathering.joint(73,x,y,z,displacement);
+        for (int oz=-512;oz<512;oz+=16) for (int ox=-512;ox<512;ox+=16) {
+            var window=cached ? hill.window(ox,oz) : null;
+            for (int z=oz;z<oz+16;z++) for(int x=ox;x<ox+16;x++) {
+                var s=cached ? window.sample(x,z) : hill.sample(x,z);
+                sum+=s.hard()+s.flow()+s.cut()+s.deposit()+s.slope()+s.lee();
             }
         }
         return sum;
@@ -63,17 +57,40 @@ public final class CheckMosaic {
         require(Mosaic.moisture(valley,0.4,0,1)>Mosaic.moisture(valley,0.4,1,1));
         require(Mosaic.contact(0.6,0.5,1,0,0)<Mosaic.contact(0.6,0.5,-1,0,0));
         System.out.println("PASS 655360 paired column probes, 10 scales, reverse parallel order, moisture, valley, contact and filter joins");
-        double check=wall(false);
-        require(wall(true)==check);
+        for (int level=1;level<=10;level++) for (int q=1;q<=3;q++) {
+            Hillslope h=new Hillslope(0,(x,z)->60+50*noise(7,x,z,124),level,q,0.65);
+            for(int i=-40;i<=40;i++) {
+                int ox=i*16, oz=-(i+1)*48;
+                var window=h.window(ox,oz);
+                for(int x=ox;x<ox+16;x++) for(int z=oz;z<oz+16;z++)
+                    {
+                        var s=h.sample(x,z);
+                        var v=window.sample(x,z);
+                        require(s.cut()==v.cut() && s.deposit()==v.deposit() && s.flow()==v.flow()
+                            && s.lee()==v.lee() && s.hard()==v.hard() && s.slope()==v.slope());
+                        require(Weathering.scree(s,0.5,0.3)==Weathering.scree(v,0.5,0.3));
+                    }
+            }
+        }
+        System.out.println("PASS 622080 exact soil comparisons across all 30 scale and quality combinations");
+        Hillslope hill=new Hillslope(73,(x,z)->75+64*noise(49,x,z,113),3,2,0.65);
+        double check=bench(hill,false);
+        require(bench(hill,true)==check);
+        var meter=(com.sun.management.ThreadMXBean)java.lang.management.ManagementFactory.getThreadMXBean();
+        long[][] bytes=new long[2][7];
         long[][] ns=new long[2][7];
         for(int n=0;n<7;n++) for(int i=0;i<2;i++) {
             int mode=(n+i)&1;
+            long allocated=meter.getCurrentThreadAllocatedBytes();
             long start=System.nanoTime();
-            require(wall(mode==1)==check);
+            require(bench(hill,mode==1)==check);
             ns[mode][n]=System.nanoTime()-start;
+            bytes[mode][n]=meter.getCurrentThreadAllocatedBytes()-allocated;
         }
+        for(long[] v:bytes) Arrays.sort(v);
+        System.out.printf("Median thread allocations (bytes): scalar %d, window %d%n",bytes[0][3],bytes[1][3]);
         for(long[] v:ns) Arrays.sort(v);
-        System.out.printf("Rock math only, 786432 voxels, medians of seven: old %.2f ms, cached %.2f ms, checksum %.9f%n",
+        System.out.printf("Hillslope only, 1048576 samples, medians of seven: old %.2f ms, cached %.2f ms, checksum %.9f%n",
             ns[0][3]/1e6,ns[1][3]/1e6,check);
     }
 }
