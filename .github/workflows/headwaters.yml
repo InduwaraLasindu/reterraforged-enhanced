@@ -151,7 +151,6 @@ jobs:
       - name: Generate terrain and check standalone stillness
         run: |
           sed -i '/^org\.gradle\.java\.home=/d' gradle.properties
-          sed -i '/RTF heights/s/ 300 / 1200 /' tools/servertest.sh
           STREAMSFLOW=1 JAVA="$JAVA_HOME/bin/java" /usr/bin/time -v bash tools/servertest.sh "$LOADER"
           python3 tools/checkwildlands.py "$LOADER"
           python3 tools/mosaic-atlas.py "run/server-$LOADER"
