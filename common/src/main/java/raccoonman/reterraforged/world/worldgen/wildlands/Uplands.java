@@ -131,7 +131,9 @@ final class Uplands {
         var soil = erosion.sample(x,z);
         double worn = erosion.shape(x,z,h,top-sea,dry,cone,soil);
         if (!profile.living() || worn <= 5 || profile.erosion() == 0) return worn;
-        return Succession.relief(seed,x,z,worn,top-sea,Math.max(dry,mesa),Math.max(cone,volcanic),
+        double carved = Succession.relief(seed,x,z,worn,top-sea,Math.max(dry,mesa),Math.max(cone,volcanic),
             soil,profile.erosion()*0.01);
+        return profile.mosaic() ? Mosaic.land(carved, top-sea, Math.max(dry,mesa),
+            Math.max(cone,volcanic), soil, profile.erosion()*0.01) : carved;
     }
 }

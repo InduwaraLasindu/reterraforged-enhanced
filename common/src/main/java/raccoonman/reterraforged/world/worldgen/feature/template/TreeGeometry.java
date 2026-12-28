@@ -129,7 +129,11 @@ final class TreeGeometry {
         BlockState[] bark = new BlockState[3];
         addWood(bark, 0, allSided(log, palette.wood()), mirror, rotation);
         BlockPos[] positions = new BlockPos[this.voxels.length];
-        for (int depth = 0; depth <= (beach ? 0 : ROOT_DEPTH); depth++) {
+        // Keep every authored voxel. Prefer buried roots for mature templates,
+        // but keep the original anchor as a fallback on shallow soil.
+        boolean embed = original && plan.settings.headwaters.mosaic() && !beach && height >= 5;
+        for (int attempt = 0; attempt <= (beach ? 0 : ROOT_DEPTH); attempt++) {
+            int depth = embed ? (attempt + 1) % (ROOT_DEPTH + 1) : attempt;
             BlockPos anchor = origin.below(depth);
             if (level.isOutsideBuildHeight(anchor.below()) || !level.ensureCanWrite(anchor.below())
                     || !level.ensureCanWrite(anchor.above(this.height))) {

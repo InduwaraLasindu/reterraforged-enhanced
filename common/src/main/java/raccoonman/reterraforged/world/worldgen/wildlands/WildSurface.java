@@ -86,16 +86,10 @@ public final class WildSurface {
         outcrop = anchor.biome == BiomeType.DESERT && anchor.height * scale > sea + 5 && anchor.riverMask > 0.54;
         // Separable 3x3 filter on the same world grid on either side of a chunk
         // border. Sample climate only, never the neighbouring chunks or biomes.
-        for (int jz = -1; jz <= 2; jz++) for (int ix = -1; ix <= 2; ix++) {
-            map.applyColumn(anchor.reset(), ox + 16 * ix, oz + 16 * jz, true);
-            boolean sand = anchor.biome == BiomeType.DESERT;
-            boolean water = epic && anchor.height * scale <= sea;
-            if (!sand && !water) continue;
-            for (int corner = 0; corner < 4; corner++) {
-                double wx = Math.max(0, 2 - Math.abs(ix - (corner & 1)));
-                double wz = Math.max(0, 2 - Math.abs(jz - (corner >> 1)));
-                if (sand) dry[corner] += wx * wz / 16;
-                if (water) wet[corner] += wx * wz / 16;
+        if (!epic) {
+            for (int jz = -1; jz <= 2; jz++) for (int ix = -1; ix <= 2; ix++) {
+                map.applyColumn(anchor.reset(), ox + 16 * ix, oz + 16 * jz, true);
+                if (anchor.biome == BiomeType.DESERT) accumulate(ix,jz,true,false);
             }
         }
         if (epic) {
@@ -106,6 +100,9 @@ public final class WildSurface {
                 int index = (dz + 2) * 7 + dx + 2;
                 map.applyColumn(anchor.reset(), x, z, true);
                 heights[index] = anchor.height * scale;
+                // The old 4x4 stencil is exactly the even subset of this 7x7 grid.
+                if (((dx | dz) & 1) == 0 && heights[index] <= sea)
+                    accumulate(dx/2,dz/2,false,true);
                 int y = Math.clamp(Math.round(heights[index]), sea, top);
                 neighbours[index] = Province.of(climate.apply(p.set(x, y, z)), anchor);
             }
@@ -134,6 +131,15 @@ public final class WildSurface {
             if (ctx.preset.caves().cheeseCaveProbability > 0)
                 carve(x, y, z, key, biome, protectedWater);
             if (formation != null && !protectedWater && y > sea + 3 && ground(read(y))) raise(x, y, z);
+        }
+    }
+
+    private void accumulate(int ix, int jz, boolean sand, boolean water) {
+        for (int corner = 0; corner < 4; corner++) {
+            double wx = Math.max(0, 2 - Math.abs(ix - (corner & 1)));
+            double wz = Math.max(0, 2 - Math.abs(jz - (corner >> 1)));
+            if (sand) dry[corner] += wx * wz / 16;
+            if (water) wet[corner] += wx * wz / 16;
         }
     }
 
@@ -246,12 +252,24 @@ public final class WildSurface {
         return SAND;
     }
 
+    private double hardness, fold, fracture;
+    private int rockX = Integer.MIN_VALUE, rockZ;
+
+    private void prepareRock(int x, int z) {
+        if (rockX == x && rockZ == z) return;
+        rockX = x;
+        rockZ = z;
+        hardness = Hillslope.hardness(seed,x,z);
+        fold = Weathering.fold(seed,x,z);
+        fracture = Weathering.displacement(seed,x,z);
+    }
+
     private Block rock(int x, int y, int z, double steep, double grains) {
         if (headwaters) {
-            double hardness = Hillslope.hardness(seed,x,z);
-            double layer = Weathering.stratum(seed,x,y,z);
+            prepareRock(x,z);
+            double layer = Weathering.layer(fold,x,y,z);
             double band = Math.sin(layer*0.21 + 1.2*hardness);
-            double fissure = Weathering.joint(seed,x,y,z);
+            double fissure = Weathering.joint(seed,x,y,z,fracture);
             if (profile.living() && steep > 0.65)
                 grains = mix(grains,noise(seed+271,x+0.32*y,z-0.14*y,27*patchScale),0.4);
             double contrast = 0.54*band + 0.38*grains + 0.35*(hardness-0.5);
@@ -300,6 +318,22 @@ public final class WildSurface {
             case SPECIAL, SEA, BEACH, RIVER -> local;
             default -> other;
         };
+        double aridity = 0;
+        if (headwaters && profile.mosaic()) {
+            // Only terrestrial donors contribute. Preserve water, ice and special owners.
+            if (local != Province.ICE && local != Province.MARSH && !coast && !river && !submerged) {
+                for (int dz = -1; dz <= 2; dz++) for (int dx = -1; dx <= 2; dx++) {
+                    Province donor = neighbours[i + dz*7 + dx];
+                    if (donor == Province.DESERT || donor == Province.MESA)
+                        aridity += Mosaic.weight(dx,a)*Mosaic.weight(dz,b);
+                }
+                double margin = aridity + 4*aridity*(1-aridity)*(0.32*grains + 0.19*patch);
+                if (margin > 0.5) biome = local == Province.MESA || other == Province.MESA
+                    ? Province.MESA : Province.DESERT;
+                else if (biome == Province.DESERT || biome == Province.MESA)
+                    biome = local == Province.DESERT || local == Province.MESA ? Province.SAVANNA : local;
+            } else biome = local;
+        }
         boolean desert = biome == Province.DESERT || biome == Province.MESA;
         boolean mesa = biome == Province.MESA || desert && Relief.redBeds(seed, x, z, level) + grains * 0.14 > 0.5;
         double altitude = h / (double) Math.max(1, snow.height - sea);
@@ -331,6 +365,7 @@ public final class WildSurface {
             if (desert) line += 0.22*(snow.height-sea);
             holding = Math.clamp(holding + 0.19*(damp-0.5) - 0.14*wind,0.42,1.28);
             exposure += 0.055 - 0.18*cover;
+            if (profile.mosaic()) exposure = Mosaic.contact(exposure,slope,hollow,patch,grains);
         }
         Block skin, base;
         int depth = 2;
@@ -384,7 +419,9 @@ public final class WildSurface {
                     soil += 0.55*(0.5-damp) + 0.12*(0.5-Relief.stands(seed,x,z,true));
             }
             base = DIRT;
-            if (exposure > 0.53 && soil > -0.27) {
+            if (aridity > 0.18 && soil + aridity > 0.35) {
+                skin = COARSE_DIRT;
+            } else if (exposure > 0.53 && soil > -0.27) {
                 skin = soil > 0.30 ? GRAVEL : COARSE_DIRT;
                 if (skin == GRAVEL) base = ANDESITE;
             } else skin = switch (biome) {

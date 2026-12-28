@@ -49,6 +49,7 @@ jobs:
       - name: Tree shapes, landforms and biome scatter
         run: |
           bash tools/check-living.sh
+          bash tools/check-mosaic.sh
           python3 tools/checkwoodland.py
           bash tools/check-headwaters.sh
           bash tools/checkhighlands.sh
@@ -93,7 +94,7 @@ jobs:
       - name: Check provider-owned blocks after decoration
         env:
           MODS: "biomes-o-plenty@Gk4Mf9ak terrablender@H1lq3W61"
-          PRESET: living
+          PRESET: mosaic
           SKIP_SELFTEST: '1'
           SKIP_STRUCTURES: '1'
           SEED: '20261013'
@@ -123,7 +124,7 @@ jobs:
       matrix:
         loader: [fabric, neoforge]
     env:
-      PRESET: living
+      PRESET: mosaic
       SEED: '20261013'
       SKIP_SELFTEST: ''
       SKIP_STRUCTURES: '1'
@@ -152,7 +153,7 @@ jobs:
           STREAMSFLOW=1 JAVA="$JAVA_HOME/bin/java" /usr/bin/time -v bash tools/servertest.sh "$LOADER"
           python3 tools/checkwildlands.py "$LOADER"
           unzip -p "run/server-$LOADER/reterraforged-preset.zip" '*preset.json' > /tmp/preset.json
-          python3 -c "import json; assert json.load(open('/tmp/preset.json'))['miscellaneous']['headwaters']['revision']==3"
+          python3 -c "import json; assert json.load(open('/tmp/preset.json'))['miscellaneous']['headwaters']['revision']==4"
           grep -F '[RTF grove]' "run/server-$LOADER/console.log"
           grep -F '[RTF Highlands] Surface sampling active' "run/server-$LOADER/console.log"
       - uses: actions/upload-artifact@v7

@@ -53,6 +53,7 @@ public final class ForestDecoration {
     final TreePlacementEngine engine;
     private final ChunkAccess chunk;
     private final int sea;
+    private final GeneratorContext context;
     private final Tile.Chunk cells;
     private final List<Site> sites;
     private final byte[] structures = new byte[9];
@@ -92,6 +93,7 @@ public final class ForestDecoration {
     private ForestDecoration(WorldGenRegion level, ChunkAccess chunk, GeneratorContext ctx) {
         this.level = level;
         this.chunk = chunk;
+        this.context = ctx;
         this.settings = ctx.preset.miscellaneous();
         this.sea = ctx.levels.waterY;
         var cp = chunk.getPos();
@@ -155,6 +157,13 @@ public final class ForestDecoration {
         return 16;
     }
 
+    double plantMoisture(int x, int z, double regional, double riverMask) {
+        if (!settings.headwaters.mosaic() || !settings.watershed()) return regional;
+        var map = context.generator.getHeightmap();
+        return raccoonman.reterraforged.world.worldgen.wildlands.Mosaic.moisture(
+            map.landforms().soil(map,x,z),regional,riverMask,settings.headwaters.rainShadow()*0.01);
+    }
+
     private int stage(Site site, BlockPos pos, double suitability) {
         int x = site.x(), z = site.z();
         var cell = cells.getCell(x & 15, z & 15);
@@ -193,7 +202,7 @@ public final class ForestDecoration {
         }
         double chance = TreePlacementEngine.waterWeight(distance, suitability);
         chance *= Field.mix(1.0, TreePlacementEngine.mountainWeight(level.getSeed(), x, z), exposure);
-        double moisture = cell.regionMoisture;
+        double moisture = plantMoisture(x,z,cell.regionMoisture,cell.riverMask);
         int cap = 5;
         if (settings.watershed() && settings.headwaters.living()) {
             var stand = raccoonman.reterraforged.world.worldgen.wildlands.Succession.stand(

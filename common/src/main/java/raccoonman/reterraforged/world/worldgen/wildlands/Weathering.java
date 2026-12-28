@@ -32,11 +32,22 @@ public final class Weathering {
         return ramp(0.48,0.84,swath);
     }
     public static double stratum(long seed,int x,int y,int z) {
-        double fold = 9*noise(seed+211,x,z,138) + 2.1*noise(seed+81,x,z,31);
+        return layer(fold(seed,x,z),x,y,z);
+    }
+    static double fold(long seed,int x,int z) {
+        return 9*noise(seed+211,x,z,138) + 2.1*noise(seed+81,x,z,31);
+    }
+    static double layer(double fold,int x,int y,int z) {
         return y - fold - 0.035*x + 0.022*z;
     }
     public static double joint(long seed,int x,int y,int z) {
-        double line = x*0.72 + z*0.46 + y*0.18 + 4*noise(seed+840,x,z,35);
+        return joint(seed,x,y,z,displacement(seed,x,z));
+    }
+    static double displacement(long seed,int x,int z) {
+        return 4*noise(seed+840,x,z,35);
+    }
+    static double joint(long seed,int x,int y,int z,double displacement) {
+        double line = x*0.72 + z*0.46 + y*0.18 + displacement;
         return ramp(0.19,0.025,Math.abs(noise(seed+773,line,z*0.16,16)));
     }
 }

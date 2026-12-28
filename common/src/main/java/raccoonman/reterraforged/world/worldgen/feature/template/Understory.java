@@ -64,7 +64,8 @@ final class Understory {
             double vigor = ramp(-0.65, 0.46, swath) * ramp(0.82, 0.29, cell.gradient);
             double daylight = 1;
             if (living && forest && plan != null) {
-                var stand = Succession.stand(seed,x,z,plan.engine.heat(x,z),cell.regionMoisture,
+                var stand = Succession.stand(seed,x,z,plan.engine.heat(x,z),
+                    plan.plantMoisture(x,z,cell.regionMoisture,cell.riverMask),
                     cell.gradient,ramp(0.72,1.0,(y-sea)/(double)Math.max(1,settings.snowLine.height-sea)),
                     ramp(0,0.28,cell.biomeRegionEdge),(int)(16*ramp(0.02,0.87,cell.riverMask)));
                 daylight = stand.light();

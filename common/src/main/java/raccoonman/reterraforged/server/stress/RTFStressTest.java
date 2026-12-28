@@ -261,11 +261,13 @@ public final class RTFStressTest {
 		if (spec.matches("wildlands:([1-9]|10)")) {
 			return raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.create(Integer.parseInt(spec.substring(10)));
 		}
-		if (spec.matches("living(:([1-9]|10|native|crowns|outposts))?")) {
-            var p = raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.living();
+		if (spec.matches("(living|mosaic)(:([1-9]|10|native|crowns|outposts))?")) {
+            var p = spec.startsWith("mosaic")
+                ? raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.mosaic()
+                : raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.living();
             if (spec.endsWith(":native")) p.miscellaneous().enhancedTreeLibrary = false;
             else if (spec.endsWith(":crowns")) p.miscellaneous().proceduralTrees = true;
-            else if (spec.endsWith(":outposts")) p.miscellaneous().headwaters = new raccoonman.reterraforged.world.worldgen.wildlands.Headwaters(3,2,65,100,65,true,true,true);
+            else if (spec.endsWith(":outposts")) p.miscellaneous().headwaters = new raccoonman.reterraforged.world.worldgen.wildlands.Headwaters(p.miscellaneous().headwaters.revision(),2,65,100,65,true,true,true);
             else if (spec.contains(":")) raccoonman.reterraforged.world.worldgen.wildlands.WildlandsPreset.applyScale(p,Integer.parseInt(spec.split(":")[1]));
             return p;
         }
