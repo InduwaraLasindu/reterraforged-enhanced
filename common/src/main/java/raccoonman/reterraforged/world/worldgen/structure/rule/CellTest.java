@@ -56,6 +56,7 @@ record CellTest(float cutoff, Set<Terrain> terrainTypeBlacklist) implements Stru
                         && cell.height>generatorContext.levels.water) {
                     int middle=generatorContext.levels.scale(cell.height);
                     int min=middle, max=middle;
+                    int sum=0;
                     for(int i=0;i<8;i++){
                         int x=pos.getX()+(i<3?-9:i<5?0:9);
                         int z=pos.getZ()+(i<3?i-1:i<5?2*i-7:i-6)*9;
@@ -63,8 +64,13 @@ record CellTest(float cutoff, Set<Terrain> terrainTypeBlacklist) implements Stru
                         int y=generatorContext.levels.scale(cell.height);
                         min=Math.min(min,y);
                         max=Math.max(max,y);
-                        if (max-min>12 || cell.terrain.isVolcano() || cell.terrain.isLake()) return false;
+                        sum+=y-middle;
+                        if (max-min>12 || cell.terrain.isVolcano() || cell.terrain.isLake()
+                                || cell.fakeWaterBiome!=FakeWaterBiomeTarget.NONE || cell.riverMask<this.cutoff
+                                || cell.height<=generatorContext.levels.water) return false;
                     }
+                    // A narrow pinnacle or a sinkhole can have a modest range but no building pad.
+                    if (Math.abs(sum)>32) return false;
                 }
                 if(!water && !river && !blacklisted) {
 					return true;

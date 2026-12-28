@@ -32,6 +32,21 @@ public final class TrailCooling {
                 world.setBlock(p,LAVA.defaultBlockState(),2);
                 world.scheduleTick(p,net.minecraft.world.level.material.Fluids.LAVA,30);
                 world.scheduleTick(p,LAVA,delay(r,Field.unit(vent.salt(),bx,bz)));
+                if (r>.19 && r<.26 && !world.isOutsideBuildHeight(p.above(3))
+                        && world.isEmptyBlock(p.above()) && world.isEmptyBlock(p.above(2))
+                        && world.isEmptyBlock(p.above(3))) {
+                    // Only bridge a channel from a real abutment inside this chunk.
+                    BlockPos roof=p.above(2);
+                    for (var side:net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                        BlockPos bank=roof.relative(side);
+                        if ((bank.getX()>>4)!=cp.x() || (bank.getZ()>>4)!=cp.z()) continue;
+                        var wall=world.getBlockState(bank);
+                        if (wall.is(DEEPSLATE) || wall.is(COBBLED_DEEPSLATE) || wall.is(BASALT)) {
+                            world.setBlock(roof,DEEPSLATE.defaultBlockState(),2);
+                            break;
+                        }
+                    }
+                }
             }
         }
     }

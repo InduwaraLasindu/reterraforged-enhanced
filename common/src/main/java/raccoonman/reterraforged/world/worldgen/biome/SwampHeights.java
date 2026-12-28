@@ -111,6 +111,7 @@ public final class SwampHeights {
 
 	/** The biome of the quart: biome itself, unless it is a swamp too high up or no swamp on a lowland swamp's surface */
 	public Holder<Biome> limit(int quartX, int quartY, int quartZ, Holder<Biome> biome, Supplier<Holder<Biome>> pickAgain) {
+        if (trails!=null && !TrailBiomes.owned(biome)) return biome;
 		Holder<Biome> chosen = resolve(quartX, quartY, quartZ, biome, pickAgain);
         if (trails == null || !TrailBiomes.owned(chosen)) return chosen;
         Columns c = columns.get();

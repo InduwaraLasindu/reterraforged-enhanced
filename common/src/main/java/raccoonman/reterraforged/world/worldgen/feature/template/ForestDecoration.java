@@ -380,13 +380,9 @@ public final class ForestDecoration {
                     && !(source == Biomes.FOREST) && !(source == Biomes.FLOWER_FOREST) && !(source == Biomes.WINDSWEPT_FOREST)) continue;
             double suitability = plains ? ForestDensity.grove(level.getSeed(), site.x(), site.z())
                 : acacia || (source == Biomes.SPARSE_JUNGLE) ? 0.23 : 0.95;
-            if (habitat != null) suitability = switch (habitat.cover()) {
-                case HEATH, SCREE -> suitability*.42;
-                case THICKET -> Math.max(.78,suitability);
-                case SPRINGS -> Math.max(.42,suitability);
-                default -> suitability;
-            };
             if (mountain) suitability = 0.19;
+            if (habitat != null) suitability=TrailPalette.of(habitat).density(
+                habitat,level.getSeed(),site.x(),site.z(),suitability);
             if (river) suitability = 0.48;
             if (suitability == 0 && waterDistance(site, pos) >= 16) continue;
             int stage = stage(site, pos, suitability);

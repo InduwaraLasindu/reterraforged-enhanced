@@ -158,6 +158,7 @@ final class TreeGeometry {
             }
             boolean overlap = original && plan.settings.headwaters.living();
             if (this.preflight(level, anchor, depth, mirror, rotation, states, positions, nativeTree, beach, overlap)) {
+                if (original && plan.settings.headwaters.trails() && !grounded(level,positions)) continue;
                 for (int index = 0; index < this.voxels.length; index++) {
                     int voxel = this.voxels[index];
                     int code = state(voxel);
@@ -184,6 +185,20 @@ final class TreeGeometry {
             }
         }
         return false;
+    }
+
+    // A one-block shelf above a cave or a suspended sand block cannot carry a trunk.
+    // Check every transformed foot before making the first write, including leaning palms.
+    private boolean grounded(WorldGenRegion level, BlockPos[] positions) {
+        for (int i=0;i<voxels.length;i++) {
+            if (y(voxels[i])!=0 || !isWood(state(voxels[i]))) continue;
+            BlockPos p=positions[i].below(2);
+            if (level.isOutsideBuildHeight(p)) return false;
+            BlockState support=level.getBlockState(p);
+            if (!support.getFluidState().isEmpty() || support.is(BlockTags.LEAVES)
+                    || support.is(BlockTags.LOGS) || !support.isFaceSturdy(level,p,Direction.UP)) return false;
+        }
+        return true;
     }
 
     private boolean preflight(WorldGenRegion level, BlockPos anchor, int depth, Mirror mirror, Rotation rotation,

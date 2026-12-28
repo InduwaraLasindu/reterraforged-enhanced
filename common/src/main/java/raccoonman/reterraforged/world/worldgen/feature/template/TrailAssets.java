@@ -12,21 +12,26 @@ import static raccoonman.reterraforged.world.worldgen.wildlands.Field.*;
 /** A single exposed site, read only after the canopy has been written. */
 final class TrailAssets {
     static boolean dress(WorldGenRegion world, BlockPos pos, BlockState floor, Site site, long seed,
-                         double roll, double grade, double moisture, double heat, int sea) {
-        if (roll>.24 || heat<.24) return false;
+                         double roll, double grade, double moisture, double heat, int sea, boolean freshwater) {
+        if (roll>.24 || heat<.16) return false;
         int x=pos.getX(),z=pos.getZ();
-        double cluster=noise(seed+1331,x,z,11)+.32*noise(seed+1375,x,z,4);
+        var palette=site==null ? null : TrailPalette.of(site);
+        double cluster=site==null ? noise(seed+1331,x,z,11)+.32*noise(seed+1375,x,z,4) : palette.patch(site,seed,x,z);
         Block asset=null;
         if (floor.is(WATER)) {
-            if (roll>.08 || cluster<.32 || !floor.getFluidState().isSource()
+            if (!freshwater || heat<.32 || roll>.055 || cluster<.32 || !floor.getFluidState().isSource()
                     || world.getBlockState(pos.below(3)).is(WATER)
                     || !world.getBlockState(pos.below(2)).getFluidState().isEmpty()) return false;
             asset=LILY_PAD;
         } else if (floor.is(SAND) && pos.getY()<=sea+4) {
-            if (roll<.018 && cluster>.41) asset=SANDSTONE_SLAB;
-        } else if (floor.is(STONE)||floor.is(ANDESITE)||floor.is(TUFF)||floor.is(COBBLESTONE)) {
+            if (roll<.025 && cluster>.35) asset=cluster>.64 ? SANDSTONE : SANDSTONE_SLAB;
+            else if (roll<.009 && cluster<-.56 && pos.getY()>sea+1) asset=DEAD_BUSH;
+        } else if (floor.is(STONE)||floor.is(ANDESITE)||floor.is(TUFF)||floor.is(COBBLESTONE)||floor.is(DEEPSLATE)||floor.is(MOSSY_COBBLESTONE)) {
             if (grade<.09 || cluster<.09) return false;
-            if (moisture>.39 && cluster>.36 && roll<.18) {
+            if (cluster>.58 && roll<.036 && grade>.20 && world.getBlockState(pos.above()).isAir()) {
+                // A stone rib sits on a solid ledge, never over air.
+                asset=palette!=null ? palette.rock() : moisture>.59 ? MOSSY_COBBLESTONE : TUFF;
+            } else if (moisture>.39 && cluster>.36 && roll<.18) {
                 if (roll<.075 && world.getBlockState(pos.below(2)).isSolidRender()) {
                     world.setBlock(pos.below(),MOSS_BLOCK.defaultBlockState(),2);
                     asset=FERN;
@@ -37,10 +42,10 @@ final class TrailAssets {
             asset=switch(site.cover()) {
                 case HEATH -> roll<.08 ? SHORT_DRY_GRASS : SHORT_GRASS;
                 case FERN -> cluster>.51 ? MOSS_CARPET : FERN;
-                case FLOWERS -> cluster>.55 ? ALLIUM : cluster>.32 ? OXEYE_DAISY : CORNFLOWER;
-                case SCREE -> roll<.055 ? ANDESITE_SLAB : null;
-                case THICKET -> roll<.045 && moisture>.45 ? SWEET_BERRY_BUSH : FERN;
-                case SPRINGS -> moisture>.42 && grade<.23 ? BLUE_ORCHID : SHORT_GRASS;
+                case FLOWERS -> cluster>.43 ? palette.bloom() : palette.companion();
+                case SCREE -> roll<.09 ? (cluster>.47 ? palette.rock() : ANDESITE_SLAB) : null;
+                case THICKET -> roll<.045 && moisture>.45 && heat<.59 ? SWEET_BERRY_BUSH : palette.companion();
+                case SPRINGS -> moisture>.42 && grade<.23 ? (cluster>.55 ? BLUE_ORCHID : palette.companion()) : SHORT_GRASS;
             };
         }
         if (asset==null || !floor.is(WATER) && !floor.isFaceSturdy(world,pos.below(),Direction.UP)) return false;

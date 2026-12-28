@@ -192,8 +192,10 @@ public class ClimateModule {
 			float islTemp = grid==null ? region.temperature : cell.regionTemperature;
 			float islMoist = grid==null ? region.moisture : cell.regionMoisture;
 			cell.biome = BiomeType.get(islTemp, islMoist);
-			cell.temperature = cell.biome.getTemperature(cell.biomeRegionId);
-			cell.moisture = cell.biome.getMoisture(cell.biomeRegionId);
+			if (grid==null) {
+                cell.temperature = cell.biome.getTemperature(cell.biomeRegionId);
+                cell.moisture = cell.biome.getMoisture(cell.biomeRegionId);
+            }
 			// a beach has the climate of its island (a snowy beach on a snowy one); this colour shows it in the preset screen's preview
 			if (cell.terrain == TerrainType.ISLAND_BEACH) {
 				cell.biome = BiomeType.SAVANNA;

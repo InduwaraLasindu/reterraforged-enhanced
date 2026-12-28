@@ -104,62 +104,92 @@ public final class SculptedCrown {
         double bearing = tree.rng.nextDouble(2 * PI);
         switch (style) {
             case BAMBOO -> tree.canes(band, bearing);
-            case PALM -> tree.fronds(band, bearing);
-            case COLUMN, REDWOOD, CONIFER -> tree.spire(band, bearing);
+            case PALM -> tree.palm(band, bearing);
+            case COLUMN, REDWOOD, CONIFER -> tree.spire(band, bearing,true);
+            case JOSHUA -> tree.dry(band,bearing);
             default -> tree.forked(band, bearing, variant);
         }
         return tree.finish(band, bearing, false, style == Style.WILLOW, false, style == Style.TROPICAL,true);
     }
 
+    // Fork height, lateral reach, crown depth, lean and missing sector in radians.
+    // Profiles describe an architecture, independent of species, age and rotation.
+    private record Form(double fork,double reach,double depth,double lean,double gap) {}
+    private static final Form[] FORMS={
+        new Form(.34,.86,.84,.03,0),    // spreading park tree
+        new Form(.48,.64,1.13,.05,.3),  // woodland competitor
+        new Form(.27,.78,.76,.21,1.2),  // exposed headland
+        new Form(.24,.92,.62,.02,.6),   // low orchard
+        new Form(.42,.59,1.24,.10,0),   // narrow ravine
+        new Form(.31,.77,.93,.14,.8),   // river bend
+        new Form(.38,.82,.67,.04,1.4),  // lost scaffold
+        new Form(.56,.69,.78,.07,.2),   // high canopy
+        new Form(.28,.86,1.04,.09,.4),  // open-grown veteran
+        new Form(.45,.72,.81,.16,1.1),  // wind flag
+        new Form(.39,.64,1.05,.02,.7),  // forked spire
+        new Form(.33,.84,.69,.12,.5),   // layered crown
+        new Form(.52,.55,1.18,.04,.3),  // shaded sapling
+        new Form(.30,.74,.92,.17,.9),   // bank lean
+        new Form(.26,.88,.74,.06,1.0),  // hollow centre
+        new Form(.37,.73,.99,.08,0)     // round crown
+    };
+
     private void forked(int band, double wind, int variant) {
-        boolean flat = style == Style.TABLE || style == Style.SCRUB;
-        boolean curtain = style == Style.WISTERIA || style == Style.WILLOW || style == Style.RACEME;
-        boolean tall = style == Style.BIRCH || style == Style.TROPICAL;
-        boolean stout = style == Style.WIDE || style == Style.BOTTLE || style == Style.STILT;
-        P root = new P(0,0,0);
-        wood(root,10);
-        int cap = max(2,height-2);
-        int split = max(1,(int)(cap * (tall ? .56 : stout ? .22 : .32) * rng.nextDouble(.8,1.22)));
-        double drift = band * (variant % 4) * .16;
-        P fork = root.shift(drift*cos(wind),split,drift*sin(wind));
-        limb(root,fork);
-        if (band >= 3 && (stout || variant % 4 == 0)) {
-            for (int i=0;i<4;i++) {
-                if (!stout && i == variant/4%4) continue;
-                P foot=root.shift(cos(i*PI/2),0,sin(i*PI/2));
-                wood(foot,10);
-                limb(foot,foot.shift(0,1+rng.nextInt(split),0));
+        Form form=FORMS[variant%FORMS.length];
+        boolean flat=style==Style.TABLE || style==Style.SCRUB;
+        boolean curtain=style==Style.WISTERIA || style==Style.WILLOW || style==Style.RACEME;
+        boolean tall=style==Style.BIRCH || style==Style.TROPICAL;
+        boolean stout=style==Style.WIDE || style==Style.BOTTLE || style==Style.STILT;
+        int cap=max(2,height-2);
+        int split=min(cap-1,max(band<2?1:3,(int)(cap*(flat?.58:tall?.51:stout?.26:form.fork))));
+        double drift=radius*form.lean, dx=cos(wind), dz=sin(wind);
+        P foot=new P(0,0,0);
+        wood(foot,10);
+        P stem=foot.shift(0,min(split,3),0);
+        limb(foot,stem);
+        P fork=foot.shift(dx*drift*.55,split,dz*drift*.55);
+        limb(stem,fork);
+        // Root flares terminate in soil. Never put a horizontal log shelf at knee height.
+        if (band>=4 && (stout || variant%5==0)) {
+            for(int i=0;i<4;i++) {
+                if(i==variant%4 && !stout)continue;
+                P p=foot.shift(cos(i*PI/2),0,sin(i*PI/2));
+                wood(p,10);
+                limb(p,p.shift(0,1+rng.nextInt(min(split,band)),0));
             }
         }
-        double spread = max(1,radius*(tall?.39:flat?.83:.65));
-        int arms = 3 + band + rng.nextInt(3);
-        double pad = 1.21 + .32*band;
-        for (int i=0;i<arms;i++) {
-            double a = wind + 2.39996323*i + rng.nextDouble(-.27,.27);
-            double extension = spread * rng.nextDouble(.54,1.05);
-            double rise = (cap-split)*(flat?.92:rng.nextDouble(.31,.88));
-            P elbow = fork.shift(extension*.48*cos(a), rise*.32, extension*.48*sin(a));
-            limb(fork,elbow);
-            P tip = fork.shift(extension*cos(a),rise,extension*sin(a));
+        double spread=radius*(tall?.43:flat?.84:form.reach);
+        double pad=1.22+.34*band;
+        int arms=flat ? 3+band/2 : 3+band+rng.nextInt(3);
+        P previous=fork;
+        for(int i=0;i<arms;i++) {
+            double t=i/(double)arms;
+            double a=wind+PI+form.gap/2+((i*.38196601125+.12)%1)*(2*PI-form.gap);
+            int y=split+(int)((cap-split)*t*(flat?.28:.73));
+            P base=foot.shift(dx*drift*(.55+t),y,dz*drift*(.55+t));
+            limb(previous,base);
+            previous=base;
+            double len=spread*(1-.39*t*t)*rng.nextDouble(.71,1.04);
+            double up=(cap-y)*(flat?.90:curtain?.57:rng.nextDouble(.35,.87));
+            P elbow=base.shift(.48*len*cos(a),up*(curtain?.78:.28),.48*len*sin(a));
+            P tip=base.shift(len*cos(a),up,len*sin(a));
+            limb(base,elbow);
             limb(elbow,tip);
-            clump(tip,pad,flat?1.12:tall?pad*1.26:pad*.84);
-            if (band >= 2) {
-                double side = a + (i%2==0 ? .82 : -.82);
-                P twig = elbow.shift(extension*.51*cos(side),rise*.49,extension*.51*sin(side));
+            double size=pad*rng.nextDouble(.87,1.15)*(flat?1.32:1.08);
+            clump(tip,size,flat?1.16:size*form.depth);
+            if(band>=2) {
+                double side=a+((i&1)==0?.87:-.87);
+                P twig=elbow.shift(.49*len*cos(side),up*(flat?.74:.56),.49*len*sin(side));
                 limb(elbow,twig);
-                clump(twig,pad*.81,flat?1.03:pad*.72);
-            }
-            if (curtain) {
-                P edge=tip.shift(cos(a),0,sin(a));
-                for (int j=0;j<=min(tip.y-1,1+band);j++) {
-                    P q=edge.shift(0,-j,0);
-                    if (inside(q)) grid.putIfAbsent(q.key(),-1);
-                }
+                clump(twig,size*.79,flat?1.08:size*.66);
+                // Offset sprays break the spherical envelope without exposing log ends.
+                P spray=tip.shift(-sin(side)*size*.71,.45,cos(side)*size*.71);
+                clump(spray,size*.69,flat?1.01:size*.58);
             }
         }
-        P leader = fork.shift(drift*.65*cos(wind),cap-split,drift*.65*sin(wind));
-        limb(fork,leader);
-        clump(leader,pad,flat?1.06:pad);
+        P leader=foot.shift(dx*drift*1.5,cap,dz*drift*1.5);
+        limb(previous,leader);
+        clump(leader,pad,flat?1.08:pad*form.depth);
     }
 
     private void canes(int band, double a) {
@@ -178,6 +208,37 @@ public final class SculptedCrown {
             }
             clump(foot.shift(0,h+1,0),1.1,1.0);
         }
+    }
+
+    private void palm(int band,double angle) {
+        P root=new P(0,0,0);
+        wood(root,10);
+        int rise=height-3;
+        double lean=min(radius*.36,rise*rng.nextDouble(.09,.26));
+        P neck=root.shift(0,max(1,rise/3),0);
+        P tip=root.shift(lean*cos(angle),rise,lean*sin(angle));
+        limb(root,neck);
+        limb(neck,tip);
+        int count=6+rng.nextInt(4);
+        for(int i=0;i<count;i++) {
+            double a=angle+2*PI*i/count;
+            double length=min(radius*.76,2+band*1.08)*rng.nextDouble(.84,1.14);
+            P last=tip;
+            for(int j=1;j<=length;j++) {
+                double u=j/length;
+                P next=tip.shift(j*cos(a),4*u*(1-u)-u*u,j*sin(a));
+                // Short woody ribs anchor the long leaves within six face steps.
+                if(j<=min(3,band)) limb(last,next);
+                else {
+                    P corner=new P(next.x,last.y,last.z);
+                    for(P q:List.of(corner,new P(next.x,last.y,next.z),next))
+                        if(inside(q)&&q.y>0)grid.putIfAbsent(q.key(),-1);
+                }
+                if(u<.84)clump(next,1.19,1.08);
+                last=next;
+            }
+        }
+        clump(tip.shift(0,1,0),1.81,1.48);
     }
 
     private void fronds(int band, double a) {
@@ -205,7 +266,7 @@ public final class SculptedCrown {
         clump(tip.shift(0,1,0),1.34,1.32);
     }
 
-    private void spire(int band, double a) {
+    private void spire(int band,double a,boolean trail) {
         boolean column = style==Style.COLUMN, red = style==Style.REDWOOD;
         P root = new P(0,0,0);
         wood(root,10);
@@ -218,6 +279,7 @@ public final class SculptedCrown {
             limb(foot,foot.shift(0,flare,0));
         }
         int start = max(1,(int)(cap*rng.nextDouble(red?.38:.14,red?.59:.33)));
+        if(trail && band>=3) start=max(start,cap/4);
         for (int y=start;y<cap;y+=rng.nextInt(2,4)) {
             double u=(cap-y)/(double)(cap-start);
             double spread=min(radius-1,(column? .27:red?.52:.74)*radius*pow(u,column?.24:.73));
@@ -230,7 +292,10 @@ public final class SculptedCrown {
                 P tip=base.shift(length*cos(t),-length*.22,length*sin(t));
                 limb(base,tip);
                 clump(tip,1.12+min(1.25,length*.28),column?2.0:rng.nextDouble(1.05,1.76));
-                if(length>3) clump(base.shift(.51*length*cos(t),0,.51*length*sin(t)),1.8,1.19);
+                if(trail && length>3) {
+                    for(int d=1;d<length-1;d+=2)
+                        clump(base.shift(d*cos(t),-.22*d,d*sin(t)),1.62,1.23);
+                } else if(length>3) clump(base.shift(.51*length*cos(t),0,.51*length*sin(t)),1.8,1.19);
             }
         }
         clump(root.shift(0,cap,0),1.48,1.67);
@@ -271,7 +336,7 @@ public final class SculptedCrown {
             case BAMBOO -> canes(band,a);
             case PALM -> fronds(band,a);
             case JOSHUA, TABLE, BOTTLE -> dry(band,a);
-            case CONIFER, COLUMN, REDWOOD -> spire(band,a);
+            case CONIFER, COLUMN, REDWOOD -> spire(band,a,false);
             default -> crown(band,white,weep,bloom,vine,giant,slender,a);
         }
         return finish(band,a,white,weep,bloom,vine,false);

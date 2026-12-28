@@ -168,7 +168,7 @@ public abstract class BaseRiverGenerator<T extends Continent> implements RiverGe
                 previous=h;
             }
             double score=Math.min(90,previous-mouth)-1.8*loss-3*Math.abs(k);
-            if (score>best && previous>=mouth-12) { best=score; bearing=a; }
+            if (score>best && previous>=mouth && loss<=Math.max(9,length*.025)) { best=score; bearing=a; }
         }
         return bearing;
     }

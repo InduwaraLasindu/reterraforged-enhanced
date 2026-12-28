@@ -49,10 +49,12 @@ final class Understory {
             if (living && (holder.is(ForestDecoration.EXCLUDED)
                     || !TrailBiomes.owned(holder))) continue;
             var habitat = TrailBiomes.site(holder);
+            Province b = Province.of(holder, cell);
             if (settings.headwaters.trails() && old.isAir() && settings.plantDensity>0
                     && TrailAssets.dress(world,pos,base,habitat,seed,plant/settings.plantDensity,
-                        cell.gradient,cell.regionMoisture,cell.regionTemperature,sea)) continue;
-            Province b = Province.of(holder, cell);
+                        cell.gradient,cell.regionMoisture,cell.regionTemperature,sea,
+                        b!=Province.SEA && b!=Province.BEACH && (b==Province.MARSH || b==Province.RIVER
+                            || cell.terrain.isLake() || y>sea+2))) continue;
             if (b == Province.SPECIAL || b == Province.SEA) continue;
             boolean forest = b == Province.WOOD || b == Province.PINE || b == Province.JUNGLE;
             boolean soil = base.is(GRASS_BLOCK) || base.is(PODZOL) || base.is(MOSS_BLOCK) || base.is(ROOTED_DIRT);

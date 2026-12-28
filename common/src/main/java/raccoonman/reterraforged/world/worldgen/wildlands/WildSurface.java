@@ -178,6 +178,17 @@ public final class WildSurface {
         double run=vent.run(x,z,r);
         double grain=noise(seed+21,x+.26*y,z-.33*y,17);
         boolean flow=TrailCooling.active(vent,x,z,r) && ground(read(y-1)) && ground(read(y-2));
+        // Cut the vent mouth into the upper run. Leave room for a cap
+        // and the marked magma bed for the subsequent fluid scheduling pass.
+        if (r>.19 && r<.26 && run<3.1 && y+4<=top && ground(read(y-3)) && ground(read(y-4))) {
+            if (flow) {
+                set(y-3,COBBLED_DEEPSLATE);
+                set(y-2,MAGMA_BLOCK);
+                set(y-1,AIR);
+                set(y,AIR);
+                return;
+            }
+        }
         for(int d=0;d<5 && ground(read(y-d));d++) {
             Block stone=grain>.37 ? COBBLED_DEEPSLATE : grain<-.44 ? BASALT : DEEPSLATE;
             if (flow && d==0) stone=MAGMA_BLOCK;
@@ -191,14 +202,15 @@ public final class WildSurface {
         int water = lake.water();
         int bed = Math.clamp(Math.round(cell.height * scale), water - 12, water + 6);
         double distance = lake.distance(x, z);
-        if (distance > 1.01) bed = Math.max(water + 1, bed);
+        if (profile.trails()) bed=TrailRelief.bed(water,distance,bed);
+        else if (distance > 1.01) bed = Math.max(water + 1, bed);
         if (epic && distance < 0.80) bed = Math.min(water - 2, bed);
         // The inside of the shoreline has a sealed two-block liner, even over a vanilla cave.
-        for (int k = bed - 2; k <= Math.max(y, Math.max(water, bed)); k++) {
+        for (int k = profile.trails() ? Math.min(bed - 2,water - 4) : bed - 2; k <= Math.max(y, Math.max(water, bed)); k++) {
             BlockState old = read(k);
             if (!old.isAir() && !ground(old) && !old.is(WATER) && !old.is(SNOW)
                     && !(profile.trails() && (old.is(BlockTags.DIRT) || old.is(ICE) || old.is(PACKED_ICE)))) continue;
-            if (k < bed) set(k, k == bed - 2 ? STONE : ANDESITE);
+            if (k < bed) set(k, k <= bed - 2 ? STONE : ANDESITE);
             else if (k == bed) set(k, bed > water + 1 && cell.gradient < 0.4 ? GRASS_BLOCK
                 : epic ? shore(x, z, bed - water, noise(seed + 82, x, z, 24), true)
                 : Strata.TARN.pick(key, seed, x, k, z));
@@ -410,9 +422,15 @@ public final class WildSurface {
         if (profile.trails()) {
             line += (snow.height-sea)*(.23*(cell.regionTemperature-.37)
                 + 1.8*ramp(.48,.68,cell.regionTemperature));
-            if (cell.regionTemperature>=.68) line=top+1;
+            line=TrailRelief.snow(line,top,cell.regionTemperature,patch,grains);
             if (coast && h>=0 && slope<.39) {
                 bank=h<=2.5+1.65*patch+.65*grains;
+            }
+            if (!river && !submerged && water>.07 && slope<.32 && h>=0 && h<5) {
+                // Let the continuous water stencil take over from the binary beach tag.
+                double width=1.25+2.7*ramp(.07,.45,water)+1.1*patch+.6*grains;
+                coast=water>.12+.05*grains;
+                bank=h<=width;
             }
         }
         Block skin, base;
@@ -491,6 +509,12 @@ public final class WildSurface {
         if (profile.trails() && skin==MUD && coast && !river && local!=Province.MARSH) {
             skin=h<=1 ? SAND : GRASS_BLOCK;
             base=h<=1 ? SANDSTONE : DIRT;
+        }
+        if (profile.trails() && !river && !coast && !bank && !submerged && h>4 && bed<line
+                && (skin==GRASS_BLOCK || skin==PODZOL) && cell.riverMask>.68
+                && TrailRelief.footpath(seed,x,z,slope,damp,Math.abs(hollow))) {
+            skin=grains>.34 ? GRAVEL : patch<-.1 ? ROOTED_DIRT : COARSE_DIRT;
+            base=DIRT;
         }
         if (read(y).is(SNOW) && (crag || profile.trails() && bed<line)) set(y, AIR);
         for (int d = 0; d < depth && ground(read(bed - d)); d++) {
