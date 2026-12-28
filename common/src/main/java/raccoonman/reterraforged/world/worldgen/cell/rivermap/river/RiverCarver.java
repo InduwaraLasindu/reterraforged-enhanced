@@ -16,12 +16,12 @@ public class RiverCarver implements Comparable<RiverCarver> {
     private Channel channel;
     private final float block;
 
-    double route(long seed, Channel.Join[] joins, boolean braid) {
+    double route(long seed, Channel.Join[] joins, boolean braid, boolean mosaic) {
         channel = new Channel(seed,river.x1,river.z1,river.dx,river.dz, t -> {
             if (!warp.test((float)t)) return 0;
             long offset = warp.getOffset((float)(river.x1 + t*river.dx),(float)(river.z1 + t*river.dz),(float)t,river);
             return PosUtil.unpackLeftf(offset)*river.normX + PosUtil.unpackRightf(offset)*river.normZ;
-        },joins,braid && main && config.bedWidth >= 10);
+        },joins,braid && main && config.bedWidth >= 10,mosaic);
         return channel.mouth();
     }
 

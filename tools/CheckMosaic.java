@@ -36,7 +36,33 @@ public final class CheckMosaic {
         return sum;
     }
 
+    private static void checkChannels() {
+        var empty = new Channel.Join[0];
+        for (long seed : new long[]{0,1,-987654321,Long.MAX_VALUE,20261013}) {
+            var base = new Channel(seed,0,0,5000,0,t->0,empty,true,true);
+            var old = new Channel(seed,0,0,5000,0,t->0,empty,true);
+            var legacy = new Channel(seed,0,0,5000,0,t->0,
+                new Channel.Join[]{new Channel.Join(1,300)},true);
+            require(Math.abs(legacy.mouth()-old.mouth()-150)<1e-8);
+            for (int join=0;join<=100;join++) {
+                var links = new Channel.Join[]{new Channel.Join(join/100.0,300),
+                    new Channel.Join(0.99,200),new Channel.Join(0.02,75)};
+                var c = new Channel(seed,0,0,5000,0,t->0,links,true,true);
+                require(c.flow(0)==0 && Math.abs(c.mouth()-base.mouth()-575)<1e-8);
+                for (int k=1;k<=256;k++) {
+                    double t=k/256.0, previous=(k-1)/256.0;
+                    require(c.flow(t)>=c.flow(previous));
+                    require(c.size(t)>=c.size(previous) && c.size(t)<=1.241);
+                    require(c.depth(t,0)>=c.depth(previous,0) && c.depth(t,0)<=1.191);
+                    require(c.bar(t,0)==0);
+                }
+            }
+        }
+        System.out.println("PASS 505 three-tributary reaches, endpoint conservation, monotone size and depth, legacy parity");
+    }
+
     public static void main(String[] args) {
+        checkChannels();
         for (int k=0;k<=8;k++) {
             double t=k/8.0, sum=0;
             for(int d=-1;d<=2;d++) sum+=Mosaic.weight(d,t);

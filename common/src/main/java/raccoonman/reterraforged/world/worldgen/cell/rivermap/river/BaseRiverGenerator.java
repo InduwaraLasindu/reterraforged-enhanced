@@ -87,7 +87,7 @@ public abstract class BaseRiverGenerator<T extends Continent> implements RiverGe
             double t = ((r.x2 - parent.x1)*parent.dx + (r.z2 - parent.z1)*parent.dz) / Math.max(1, parent.length2);
             links[i] = new raccoonman.reterraforged.world.worldgen.wildlands.Channel.Join(Math.clamp(t,0,1),route(child,braids));
         }
-        return reach.carver.route(guide.seed.root(), links, braids);
+        return reach.carver.route(guide.seed.root(), links, braids, guide.preset.miscellaneous().headwaters.mosaic());
     }
 
     public List<Network.Builder> generateRoots(int x, int z, Random random, GenWarp warp) {
