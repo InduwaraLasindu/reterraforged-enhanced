@@ -504,6 +504,8 @@ public final class RTFWorldChecks {
             RTFCommon.LOGGER.info("[Highlands transect] N={} p50={} p95={} p99={} worst={} at x={} z={}",deltas.size(),
                     deltas.get(2400),deltas.get(4560),deltas.get(4752),worst,wx,wz);
             java.util.List<String> area = new java.util.ArrayList<>();
+            var survey = state.preset().miscellaneous().watershed() && state.preset().miscellaneous().headwaters.mosaic()
+                ? new MosaicSurvey(java.util.Objects.requireNonNull(state.generatorContext()), level.getSeed()) : null;
             int[][] spots = {{-466,-6419},{-346,-6419},{-466,-6219},{6048,192},{7736,-4624},{536,2056},{5872,208},{1600,-1024}};
             var times = new java.util.ArrayList<Long>();
             var states = new java.util.ArrayList<String>();
@@ -549,6 +551,7 @@ public final class RTFWorldChecks {
                             y0--;
                         }
                         geom.update(y0);geom.update(y0>>>8);
+                        if (survey != null) survey.record(level,c,idx,ca*16+ix,cb*16+iz,y0);
                     }
                     states.add(ca+" "+cb+" "+crc.getValue()+" "+geom.getValue()+" "+climate.getValue()+" "+rock.getValue());
                     for (int u=0;u<16;u++) for (int v=0;v<16;v++) {
@@ -571,6 +574,7 @@ public final class RTFWorldChecks {
                 Files.write(server.getServerDirectory().resolve("rtf-states.txt"),states);
                 Files.write(server.getServerDirectory().resolve("rtf-profile.txt"),profile);
                 Files.write(server.getServerDirectory().resolve("rtf-area.txt"),area);
+                if (survey != null) Files.write(server.getServerDirectory().resolve("rtf-mosaic.csv"),survey.rows);
             } catch (IOException e) { throw new RuntimeException(e); }
 
 		}
