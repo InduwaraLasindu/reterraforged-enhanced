@@ -1,5 +1,6 @@
 package raccoonman.reterraforged.world.worldgen.feature.template;
 
+import raccoonman.reterraforged.world.worldgen.wildlands.TrailBiomes;
 import java.util.SplittableRandom;
 
 import net.minecraft.core.BlockPos;
@@ -35,6 +36,8 @@ public final class Woodland {
         if ((!settings.enhancedTreeLibrary && !settings.wildlands) || StructureUtils.hasOvergroundStructure(
                 level.holderLookup(Registries.STRUCTURE), chunk)) return;
 
+        if (settings.watershed() && settings.headwaters.trails())
+            raccoonman.reterraforged.world.worldgen.wildlands.TrailCooling.schedule(level,chunk,state.generatorContext());
         if (settings.watershed() && settings.headwaters.outposts()) Waystation.build(level, chunk, state.generatorContext());
         ForestDecoration forestPlan = ForestDecoration.active(world);
         if (forestPlan != null) forestPlan.finish();
@@ -71,7 +74,7 @@ public final class Woodland {
             BlockPos pos = surface(chunk, x, z);
             var biome = level.getBiome(pos);
             if (settings.headwaters.living() && (biome.is(ForestDecoration.EXCLUDED)
-                    || !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))) continue;
+                    || !TrailBiomes.owned(biome))) continue;
             boolean field = plain(level, pos);
             boolean forest = biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA)
                 || biome.is(BiomeTags.IS_JUNGLE) || biome.is(Biomes.CHERRY_GROVE);
@@ -119,7 +122,7 @@ public final class Woodland {
             if (!ground(world, chunk, p) || !world.getBlockState(p).isAir()) continue;
             var biome = world.getBiome(p);
             if (plan.settings.headwaters.living() && (biome.is(ForestDecoration.EXCLUDED)
-                    || !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))) continue;
+                    || !TrailBiomes.owned(biome))) continue;
             boolean taiga = biome.is(BiomeTags.IS_TAIGA);
             if (!taiga && !biome.is(BiomeTags.IS_FOREST) && !biome.is(BiomeTags.IS_JUNGLE)) continue;
             BlockState old = world.getBlockState(p.below());

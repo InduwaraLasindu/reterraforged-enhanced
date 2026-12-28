@@ -15,6 +15,7 @@ public final class Landforms {
     private final int ceiling;
     private final double poolScale;
     private final boolean living;
+    final Caldera caldera;
     private final AtomicReferenceArray<Gradient> slopes = new AtomicReferenceArray<>(4096);
     private final AtomicReferenceArray<Basin> bowls = new AtomicReferenceArray<>(1024);
 
@@ -25,6 +26,7 @@ public final class Landforms {
         this.poolScale = level > 0 ? 1 + (level - 1) * 0.013 : 1;
         this.levels = levels;
         this.ceiling = worldHeight - 18;
+        this.caldera = profile.trails() ? new Caldera(seed,level,ceiling) : null;
     }
 
     Hillslope.Window window(Heightmap map, int x, int z) {
@@ -39,6 +41,7 @@ public final class Landforms {
     public void uplift(Heightmap map, Cell cell, float x, float z) {
         if (uplands != null) {
             uplands.shape(map, cell, x, z);
+            if (caldera != null) caldera.uplift(map,cell,x,z);
             return;
         }
         double y = cell.height * levels.worldHeight, h = y - levels.waterY;

@@ -106,8 +106,7 @@ public final class WildSurface {
                     accumulate(dx/2,dz/2,false,true);
                 int y = Math.clamp(Math.round(heights[index]), sea, top);
                 var donor = climate.apply(p.set(x, y, z));
-                neighbours[index] = profile.alpine() && !donor.unwrapKey()
-                    .map(key -> key.identifier().getNamespace().equals("minecraft")).orElse(false)
+                neighbours[index] = profile.alpine() && !TrailBiomes.owned(donor)
                     ? Province.SPECIAL : Province.of(donor, anchor);
             }
             if (HIGHLANDS.compareAndSet(false, true))
@@ -119,13 +118,19 @@ public final class WildSurface {
             int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x & 15, z & 15);
             if (y < bottom + 6 || y > top - 1) continue;
             var owner = biomes.apply(p.set(x, y, z));
+            // The basin is terrain. A per-column surface owner veto slices the water table.
+            if (profile.trails() && lake.water() > 0 && lake.distance(x,z)<1.15) {
+                fill(x,y,z,cell,-1);
+                continue;
+            }
             // The foreign surface rule has already run. Its top, filler and features are one unit.
-            if (headwaters && !owner.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) continue;
+            if (headwaters && !TrailBiomes.owned(owner)) continue;
             Province biome = Province.of(owner, cell);
             if (biome == Province.SPECIAL) continue;
             int key = epic ? -1 : Strata.recipe(seed, x, z, cell.gradient);
-            boolean tarn = lake.water() > 0 && lake.distance(x, z) < 1.15;
+            boolean tarn = !profile.trails() && lake.water() > 0 && lake.distance(x, z) < 1.15;
             if (tarn) fill(x, y, z, cell, key);
+            else if (profile.trails() && cell.terrain.isVolcano()) volcanic(x,y,z);
             else if (!cell.terrain.isVolcano()) {
                 if (epic) surface(x, y, z, biome, cell);
                 else paint(x, y, z, biome, cell, key);
@@ -165,6 +170,23 @@ public final class WildSurface {
             || s.is(Clay.PALE) || s.is(Clay.GREY) || s.is(GRAVEL) || s.is(SAND) || s.is(RED_SAND) || s.is(CLAY) || s.is(SNOW_BLOCK);
     }
 
+    private void volcanic(int x,int y,int z) {
+        var vent=terrain.landforms().caldera.at(terrain,x,z);
+        if(vent==null || y<sea+14 || !ground(read(y)))return;
+        double r=vent.distance(x,z);
+        if(r>.74)return;
+        double run=vent.run(x,z,r);
+        double grain=noise(seed+21,x+.26*y,z-.33*y,17);
+        boolean flow=TrailCooling.active(vent,x,z,r) && ground(read(y-1)) && ground(read(y-2));
+        for(int d=0;d<5 && ground(read(y-d));d++) {
+            Block stone=grain>.37 ? COBBLED_DEEPSLATE : grain<-.44 ? BASALT : DEEPSLATE;
+            if (flow && d==0) stone=MAGMA_BLOCK;
+            else if(flow && d==1)stone=COBBLED_DEEPSLATE;
+            else if(run<3.8 && d==0 && r>.14)stone=TrailCooling.cooled(r,unit(vent.salt()+92,x,z));
+            set(y-d,stone);
+        }
+    }
+
     private void fill(int x, int y, int z, Cell cell, int key) {
         int water = lake.water();
         int bed = Math.clamp(Math.round(cell.height * scale), water - 12, water + 6);
@@ -174,7 +196,8 @@ public final class WildSurface {
         // The inside of the shoreline has a sealed two-block liner, even over a vanilla cave.
         for (int k = bed - 2; k <= Math.max(y, Math.max(water, bed)); k++) {
             BlockState old = read(k);
-            if (!old.isAir() && !ground(old) && !old.is(WATER) && !old.is(SNOW)) continue;
+            if (!old.isAir() && !ground(old) && !old.is(WATER) && !old.is(SNOW)
+                    && !(profile.trails() && (old.is(BlockTags.DIRT) || old.is(ICE) || old.is(PACKED_ICE)))) continue;
             if (k < bed) set(k, k == bed - 2 ? STONE : ANDESITE);
             else if (k == bed) set(k, bed > water + 1 && cell.gradient < 0.4 ? GRASS_BLOCK
                 : epic ? shore(x, z, bed - water, noise(seed + 82, x, z, 24), true)
@@ -265,6 +288,13 @@ public final class WildSurface {
             if (profile.living() && steep > 0.65)
                 grains = mix(grains,noise(seed+271,x+0.32*y,z-0.14*y,27*patchScale),0.4);
             double contrast = 0.54*band + 0.38*grains + 0.35*(hardness-0.5);
+            if (profile.trails()) {
+                double fracture=noise(seed+890,x+y*.71,z-y*.38,13);
+                double lens=noise(seed+623,x+.28*y,z-.37*y,43);
+                contrast=.18*band+.54*lens+.34*fracture+.22*grains;
+                if (contrast<-.37 && hardness<.52) return TUFF;
+                if (fracture>.56 && steep<1.1 && lens<-.1) return MOSSY_COBBLESTONE;
+            }
             if (hardness > 0.54 && (contrast < -0.42 || fissure > 0.85 && steep > 1)) return DEEPSLATE;
             if (hardness < 0.34 && fissure > 0.59 && steep < 1.16) return COBBLESTONE;
             return contrast > 0.43 ? ANDESITE : STONE;
@@ -363,8 +393,8 @@ public final class WildSurface {
             }
             cover = 0.9*damp + 0.36*hollow + 0.45*talus - 0.45*soil.hard() - 0.18*soil.cut();
             line += Weathering.snowBias(damp,wind,snow.height-sea);
-            if (local == Province.ICE) line -= 0.11*(snow.height-sea);
-            if (desert) line += 0.22*(snow.height-sea);
+            if (!profile.trails() && local == Province.ICE) line -= 0.11*(snow.height-sea);
+            if (!profile.trails() && desert) line += 0.22*(snow.height-sea);
             holding = Math.clamp(holding + 0.19*(damp-0.5) - 0.14*wind,0.42,1.28);
             exposure += 0.055 - 0.18*cover;
             if (profile.mosaic()) exposure = Mosaic.contact(exposure,slope,hollow,patch,grains);
@@ -375,6 +405,14 @@ public final class WildSurface {
                 // Fan deposits fade into the grass at the foot of the slope.
                 talus *= Math.clamp(0.89 + 0.42*grains + 0.36*hollow + 0.24*run,0.36,1.5);
                 exposure += 0.16*ramp(0.45,1.0,altitude)*Math.max(0,-shelter);
+            }
+        }
+        if (profile.trails()) {
+            line += (snow.height-sea)*(.23*(cell.regionTemperature-.37)
+                + 1.8*ramp(.48,.68,cell.regionTemperature));
+            if (cell.regionTemperature>=.68) line=top+1;
+            if (coast && h>=0 && slope<.39) {
+                bank=h<=2.5+1.65*patch+.65*grains;
             }
         }
         Block skin, base;
@@ -446,11 +484,15 @@ public final class WildSurface {
                 case WOOD -> soil > 0.46 ? ROOTED_DIRT : soil < -0.51 ? MOSS_BLOCK : GRASS_BLOCK;
                 case JUNGLE, MARSH -> soil < -0.22 ? MOSS_BLOCK : soil > 0.49 ? ROOTED_DIRT : GRASS_BLOCK;
                 case SAVANNA -> soil > 0.26 ? COARSE_DIRT : GRASS_BLOCK;
-                case ICE -> snow.enabled && soil < -0.07 && altitude > 0.48 ? SNOW_BLOCK : GRASS_BLOCK;
+                case ICE -> !profile.trails() && snow.enabled && soil < -0.07 && altitude > 0.48 ? SNOW_BLOCK : GRASS_BLOCK;
                 default -> GRASS_BLOCK;
             };
         }
-        if (read(y).is(SNOW) && crag) set(y, AIR);
+        if (profile.trails() && skin==MUD && coast && !river && local!=Province.MARSH) {
+            skin=h<=1 ? SAND : GRASS_BLOCK;
+            base=h<=1 ? SANDSTONE : DIRT;
+        }
+        if (read(y).is(SNOW) && (crag || profile.trails() && bed<line)) set(y, AIR);
         for (int d = 0; d < depth && ground(read(bed - d)); d++) {
             Block material = bands ? clay(x, bed - d, z) : d == 0 ? skin
                 : crag ? rock(x, bed - d, z, slope, grains) : base;

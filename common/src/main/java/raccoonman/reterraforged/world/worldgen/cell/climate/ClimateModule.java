@@ -44,7 +44,13 @@ public class ClimateModule {
 	private final Levels levels;
 	
 	public ClimateModule(Seed seed, Continent continent, WorldSettings.ControlPoints controlPoints, ClimateSettings climateSettings, Levels levels) {
-		int biomeSize = climateSettings.biomeShape.biomeSize;
+		this(seed,continent,controlPoints,climateSettings,levels,false);
+    }
+
+    private final ThreadLocal<ClimateGrid> grid;
+    ClimateModule(Seed seed, Continent continent, WorldSettings.ControlPoints controlPoints, ClimateSettings climateSettings, Levels levels, boolean trails) {
+        grid=trails ? ThreadLocal.withInitial(ClimateGrid::new) : null;
+        int biomeSize = climateSettings.biomeShape.biomeSize;
 		
 		float tempScaler = (float) climateSettings.temperature.scale;
 		float moistScaler = climateSettings.moisture.scale * 2.5F;
@@ -153,6 +159,7 @@ public class ClimateModule {
 		cell.biomeRegionId = region.id;
 		cell.regionMoisture = region.moisture;
 		cell.regionTemperature = region.temperature;
+        if (grid!=null) grid.get().apply(cell,x*4,z*4);
 		cell.macroBiomeId = region.macroBiome;
 		float continentEdge = region.continentEdge;
 		if (mask) {
@@ -166,6 +173,13 @@ public class ClimateModule {
 
         cell.temperature = cell.biome.getTemperature(cell.biomeRegionId);
         cell.moisture = cell.biome.getMoisture(cell.biomeRegionId);
+        if (grid!=null) {
+            float heat=2*cell.regionTemperature-1;
+            // Wet tropics share the warm band, leaving the hottest band for dry terrain.
+            float ceiling=.98F-.49F*Math.clamp((cell.regionMoisture-.32F)*4,0F,1F);
+            cell.temperature=Math.clamp(heat,-1F,ceiling);
+            cell.moisture=Math.clamp(2*cell.regionMoisture-1,-1F,1F);
+        }
         // the ocean of a rainforest region as warm as a desert's (#35): only the sea, the land keeps its biomes
         if (this.warmRainforestOceans && cell.biome == BiomeType.TROPICAL_RAINFOREST && (cell.terrain.isDeepOcean() || cell.terrain.isShallowOcean())) {
         	cell.temperature = Temperature.LEVEL_4.mid();
@@ -175,8 +189,8 @@ public class ClimateModule {
 		// region's center, which made snowy peaks next to deserts)
 
 		if (cell.terrain == TerrainType.ISLAND || cell.terrain == TerrainType.ISLAND_BEACH || cell.terrain == TerrainType.ISLAND_MOUNTAINS) {
-			float islTemp = region.temperature;
-			float islMoist = region.moisture;
+			float islTemp = grid==null ? region.temperature : cell.regionTemperature;
+			float islMoist = grid==null ? region.moisture : cell.regionMoisture;
 			cell.biome = BiomeType.get(islTemp, islMoist);
 			cell.temperature = cell.biome.getTemperature(cell.biomeRegionId);
 			cell.moisture = cell.biome.getMoisture(cell.biomeRegionId);
@@ -187,7 +201,33 @@ public class ClimateModule {
 		}
 	}
 
-	private float modifyTemp(float height, float temp, float x, float z) {
+	    // Four samples per biome width. Every worker owns its lattice and never shares a mutable Cell.
+    private final class ClimateGrid {
+        private final long[] keys = new long[64];
+        private final float[] heat = new float[64], rain = new float[64];
+        ClimateGrid() { java.util.Arrays.fill(keys, Long.MIN_VALUE); }
+        int sample(int x, int z) {
+            int slot = (x&7) | ((z&7)<<3);
+            long key = ((long)x<<32) | (z&0xffffffffL);
+            if (keys[slot]!=key) {
+                heat[slot]=temperature.compute(x*.25F,z*.25F,0);
+                rain[slot]=moisture.compute(x*.25F,z*.25F,0);
+                keys[slot]=key;
+            }
+            return slot;
+        }
+        void apply(Cell cell,float x,float z) {
+            int i=(int)Math.floor(x), j=(int)Math.floor(z);
+            float u=x-i,v=z-j;
+            u*=u*(3-2*u);
+            v*=v*(3-2*v);
+            int a=sample(i,j),b=sample(i+1,j),c=sample(i,j+1),d=sample(i+1,j+1);
+            cell.regionTemperature=(1-v)*((1-u)*heat[a]+u*heat[b])+v*((1-u)*heat[c]+u*heat[d]);
+            cell.regionMoisture=(1-v)*((1-u)*rain[a]+u*rain[b])+v*((1-u)*rain[c]+u*rain[d]);
+        }
+    }
+
+    private float modifyTemp(float height, float temp, float x, float z) {
 		if (height > 0.75F) {
 			return Math.max(0.0F, temp - 0.05F);
 		}

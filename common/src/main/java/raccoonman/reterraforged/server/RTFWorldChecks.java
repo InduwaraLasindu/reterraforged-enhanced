@@ -511,6 +511,7 @@ public final class RTFWorldChecks {
             var states = new java.util.ArrayList<String>();
             boolean reverse = Boolean.getBoolean("rtf.reverseSurvey");
             var generation = new java.util.ArrayList<Long>();
+            long startBatch = System.nanoTime();
             // Finish the entire neighbourhood before hashing. Avoid interleaving a read with ongoing features.
             for(int[] loc:spots) {
                 int cx=loc[0]>>4,cz=loc[1]>>4;
@@ -520,6 +521,9 @@ public final class RTFWorldChecks {
                     generation.add((System.nanoTime()-t)/1000000L);
                 }
             }
+            long elapsed = System.nanoTime() - startBatch;
+            RTFCommon.LOGGER.info("[Trails FULL requests] chunks={} elapsedNs={} chunksPerSecond={}",
+                generation.size(),elapsed, generation.size()*1.0e9/elapsed);
             java.util.Collections.sort(generation);
             RTFCommon.LOGGER.info("[Groves requested chunks] n={} medianMs={} p95Ms={}", generation.size(),generation.get(36),generation.get(68));
             for (int idx = 0; idx < spots.length; idx++) {

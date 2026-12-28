@@ -105,7 +105,7 @@ PY=$(command -v python3 >/dev/null && python3 -c '' 2>/dev/null && echo python3 
 HEAP=$([ -n "$MODS$VEGETATION" ] && echo 4G || echo 3G)
 # Tall chunks, a second remote mountain, and the extended sampling grid on 1.21.x.
 height_wait=300
-if [[ "$PRESET" == wildlands* || "$PRESET" == mosaic || "$PRESET" == mosaic:* || "$PRESET" == alpine || "$PRESET" == alpine:* ]]; then
+if [[ "$PRESET" == trails* || "$PRESET" == wildlands* || "$PRESET" == mosaic || "$PRESET" == mosaic:* || "$PRESET" == alpine || "$PRESET" == alpine:* ]]; then
     HEAP=${WILDLANDS_HEAP:-6G}
     height_wait=1200
 fi

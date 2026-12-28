@@ -1,5 +1,6 @@
 package raccoonman.reterraforged.world.worldgen.feature.template;
 
+import raccoonman.reterraforged.world.worldgen.wildlands.TrailBiomes;
 import net.minecraft.core.BlockPos;
 import raccoonman.reterraforged.world.worldgen.wildlands.Succession;
 import raccoonman.reterraforged.world.worldgen.wildlands.Relief;
@@ -37,7 +38,7 @@ final class Understory {
             boolean candidate = plan == null && !settings.watershed() && settings.enhancedTreeLibrary && wood < 0.031 * settings.treeDensity;
             if (!candidate && plant > 0.43 * Math.max(settings.grassDensity, settings.plantDensity)) continue;
             var cell = tile.getCell(lx, lz);
-            if (cell.gradient >= 0.79) continue;
+            if (cell.gradient >= 0.79 && !settings.headwaters.trails()) continue;
             int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, lx, lz) + 1;
             BlockPos pos = new BlockPos(x, y, z);
             if (y < sea || world.isOutsideBuildHeight(pos)) continue;
@@ -46,7 +47,11 @@ final class Understory {
             var base = world.getBlockState(pos.below());
             var holder = world.getBiome(pos);
             if (living && (holder.is(ForestDecoration.EXCLUDED)
-                    || !holder.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))) continue;
+                    || !TrailBiomes.owned(holder))) continue;
+            var habitat = TrailBiomes.site(holder);
+            if (settings.headwaters.trails() && old.isAir() && settings.plantDensity>0
+                    && TrailAssets.dress(world,pos,base,habitat,seed,plant/settings.plantDensity,
+                        cell.gradient,cell.regionMoisture,cell.regionTemperature,sea)) continue;
             Province b = Province.of(holder, cell);
             if (b == Province.SPECIAL || b == Province.SEA) continue;
             boolean forest = b == Province.WOOD || b == Province.PINE || b == Province.JUNGLE;
@@ -124,7 +129,7 @@ final class Understory {
                     boolean spruce = alpine && unit(local, 7, 8) < 0.90;
                     // Never populate a modded forest with vanilla canopy trees. Its native features
                     // retain the log/leaf pairing chosen by the biome's own worldgen.
-                    if (holder.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)
+                    if (TrailBiomes.owned(holder)
                             && TreeGeometry.plantStand(world, pos, stage,
                                 (cherry ? CHERRY_LOG : acacia ? ACACIA_LOG : spruce ? SPRUCE_LOG : birch ? BIRCH_LOG : OAK_LOG).defaultBlockState(),
                                 (cherry ? CHERRY_LEAVES : acacia ? ACACIA_LEAVES : spruce ? SPRUCE_LEAVES : birch ? BIRCH_LEAVES : OAK_LEAVES).defaultBlockState(),
@@ -134,9 +139,10 @@ final class Understory {
             if (!old.isAir() || plan != null && !settings.forestFloor) continue;
             double colour = noise(seed + 112, x, z, 18) + 0.19 * noise(seed + 328, x, z, 5);
             Block block;
-            if ((bank || sand || cell.gradient < 0.18 && cell.riverMask < 0.82) && plant < 0.22 && touchesWater(world, pos)) {
+            if ((bank || sand || cell.gradient < 0.18 && cell.riverMask < 0.82) && plant < (settings.headwaters.trails() ? .035 : .22) && touchesWater(world, pos)) {
                 block = SUGAR_CANE;
             } else if (sand || b == Province.MESA || b == Province.DESERT) {
+                if (settings.headwaters.trails() && sand && (bank || plant>.003)) continue;
                 if (plant > (0.002 + 0.021 * vigor) * settings.plantDensity || b == Province.BEACH) continue;
                 block = sand && colour > 0.24 && !bank ? CACTUS : DEAD_BUSH;
             } else if (!soil && !base.is(MUD) || b == Province.ICE && y > treeLine - 23) continue;

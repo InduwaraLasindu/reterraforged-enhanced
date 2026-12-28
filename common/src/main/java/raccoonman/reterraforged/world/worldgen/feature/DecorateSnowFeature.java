@@ -83,6 +83,8 @@ public record DecorateSnowFeature(Config config) implements Feature {
                     if (generatorContext.preset.miscellaneous().epic()) {
                         pos.set(chunkPos.getBlockX(x), surfaceY, chunkPos.getBlockZ(z));
                         BlockState face = chunk.getBlockState(pos);
+                        if (generatorContext.preset.miscellaneous().headwaters.trails()
+                                && (!face.is(Blocks.SNOW_BLOCK) || cell.regionTemperature>=.68F)) continue;
                         if (face.is(Blocks.STONE) || face.is(Blocks.DEEPSLATE) || face.is(Blocks.ANDESITE)
                                 || face.is(Blocks.COBBLESTONE) || face.is(Blocks.GRAVEL)) continue;
                     }

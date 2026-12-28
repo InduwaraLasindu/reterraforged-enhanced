@@ -13,6 +13,7 @@
 		"MixinChunkAccess",
 		"MixinRandomState",
 		"MixinChunkMap",
+        "MixinTrailCooling",
 		"MixinUtil",
 		"MixinBlockableEventLoop",
 		"MixinBiomeGenerationSettings",

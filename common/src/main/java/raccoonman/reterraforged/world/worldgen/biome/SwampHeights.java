@@ -1,6 +1,8 @@
 package raccoonman.reterraforged.world.worldgen.biome;
 
 import java.util.Arrays;
+import raccoonman.reterraforged.world.worldgen.OverworldRegistries;
+import raccoonman.reterraforged.world.worldgen.wildlands.TrailBiomes;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -48,7 +50,14 @@ public final class SwampHeights {
 	private static final ThreadLocal<long[]> OFFSET = ThreadLocal.withInitial(() -> new long[3]);
 	private static final AtomicInteger OFFSETTING = new AtomicInteger();
 
-	private final WorldLookup lookup;
+	private final TrailBiomes trails;
+    private final int seed;
+
+    public static java.util.Set<Holder<Biome>> possible(SwampHeights h, java.util.Set<Holder<Biome>> original) {
+        return h == null || h.trails == null ? original : h.trails.expand(original);
+    }
+
+    private final WorldLookup lookup;
 	private final Levels levels;
 	private final int maxY;
 	private final boolean lowlands;
@@ -66,7 +75,10 @@ public final class SwampHeights {
 	 * @param basinsOnly without Lowland Swamps: most columns are told apart by their terrain region alone
 	 */
 	public SwampHeights(GeneratorContext context, int maxAboveSea, boolean lowlands, boolean basinsOnly) {
-		this.lookup = context.lookup;
+		this.seed = context.seed.root();
+        this.trails = context.preset.miscellaneous().headwaters.trails()
+            ? new TrailBiomes(java.util.Objects.requireNonNull(OverworldRegistries.get()).lookupOrThrow(Registries.BIOME)) : null;
+        this.lookup = context.lookup;
 		this.levels = context.levels;
 		this.maxY = maxAboveSea > 0 ? context.levels.waterLevel + maxAboveSea : Integer.MAX_VALUE;
 		this.lowlands = lowlands;
@@ -99,7 +111,20 @@ public final class SwampHeights {
 
 	/** The biome of the quart: biome itself, unless it is a swamp too high up or no swamp on a lowland swamp's surface */
 	public Holder<Biome> limit(int quartX, int quartY, int quartZ, Holder<Biome> biome, Supplier<Holder<Biome>> pickAgain) {
-		if (!this.swamp(biome)) {
+		Holder<Biome> chosen = resolve(quartX, quartY, quartZ, biome, pickAgain);
+        if (trails == null || !TrailBiomes.owned(chosen)) return chosen;
+        Columns c = columns.get();
+        int slot = Columns.slot(quartX,quartZ);
+        long key = PosUtil.pack(quartX,quartZ);
+        if (c.regionKeys[slot] != key) {
+            c.region[slot] = TrailBiomes.region(seed,quartX << 2,quartZ << 2);
+            c.regionKeys[slot] = key;
+        }
+        return trails.pick(chosen,c.region[slot]);
+    }
+
+    private Holder<Biome> resolve(int quartX,int quartY,int quartZ,Holder<Biome> biome,Supplier<Holder<Biome>> pickAgain) {
+        if (!this.swamp(biome)) {
 			return this.lowlands ? this.lowland(quartX, quartY, quartZ, biome, pickAgain) : biome;
 		}
 		if (this.maxY == Integer.MAX_VALUE) {
@@ -201,7 +226,9 @@ public final class SwampHeights {
 	private static final class Columns {
 		private static final int SIZE = 16;
 		// quart x, z packed; surface; lowland swamp
-		private final long[] keys = new long[SIZE];
+		private final long[] regionKeys = new long[SIZE];
+        private final int[] region = new int[SIZE];
+        private final long[] keys = new long[SIZE];
 		private final int[] surface = new int[SIZE];
 		private final boolean[] lowland = new boolean[SIZE];
 		// for basinsOnly: quart x, z packed; in a basin's region
@@ -209,7 +236,8 @@ public final class SwampHeights {
 		private final boolean[] basin = new boolean[SIZE];
 
 		private Columns() {
-			Arrays.fill(this.keys, Long.MIN_VALUE);
+			Arrays.fill(this.regionKeys,Long.MIN_VALUE);
+            Arrays.fill(this.keys, Long.MIN_VALUE);
 			Arrays.fill(this.basinKeys, Long.MIN_VALUE);
 		}
 

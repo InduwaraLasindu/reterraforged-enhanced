@@ -73,6 +73,8 @@ public final class SculptedCrown {
             case "cherry_log" -> Style.WISTERIA;
             case "bamboo_log" -> Style.BAMBOO;
             case "joshua_log" -> Style.JOSHUA;
+            case "mangrove_log" -> Style.STILT;
+            case "pale_oak_log" -> Style.WIDE;
             case "white_mangrove_log" -> Style.STILT;
             case "socotra_log" -> Style.TABLE;
             case "sakura_log", "magnolia_log", "jacaranda_log" -> Style.BLOSSOM;
@@ -93,6 +95,71 @@ public final class SculptedCrown {
                 default -> throw new IllegalArgumentException(family);
             };
         };
+    }
+
+    /** Trails grows a scaffold first. Only the tips carry foliage, leaving windows between boughs. */
+    public static int[] trail(Style style, int band, int variant, String wood) {
+        if (band < 0 || band >= H.length || variant < 0 || variant >= VARIANTS) throw new IllegalArgumentException();
+        var tree = new SculptedCrown(style, band, variant, 0x9E3779B97F4A7C15L * wood.hashCode() + 87031);
+        double bearing = tree.rng.nextDouble(2 * PI);
+        switch (style) {
+            case BAMBOO -> tree.canes(band, bearing);
+            case PALM -> tree.fronds(band, bearing);
+            case COLUMN, REDWOOD, CONIFER -> tree.spire(band, bearing);
+            default -> tree.forked(band, bearing, variant);
+        }
+        return tree.finish(band, bearing, false, style == Style.WILLOW, false, style == Style.TROPICAL,true);
+    }
+
+    private void forked(int band, double wind, int variant) {
+        boolean flat = style == Style.TABLE || style == Style.SCRUB;
+        boolean curtain = style == Style.WISTERIA || style == Style.WILLOW || style == Style.RACEME;
+        boolean tall = style == Style.BIRCH || style == Style.TROPICAL;
+        boolean stout = style == Style.WIDE || style == Style.BOTTLE || style == Style.STILT;
+        P root = new P(0,0,0);
+        wood(root,10);
+        int cap = max(2,height-2);
+        int split = max(1,(int)(cap * (tall ? .56 : stout ? .22 : .32) * rng.nextDouble(.8,1.22)));
+        double drift = band * (variant % 4) * .16;
+        P fork = root.shift(drift*cos(wind),split,drift*sin(wind));
+        limb(root,fork);
+        if (band >= 3 && (stout || variant % 4 == 0)) {
+            for (int i=0;i<4;i++) {
+                if (!stout && i == variant/4%4) continue;
+                P foot=root.shift(cos(i*PI/2),0,sin(i*PI/2));
+                wood(foot,10);
+                limb(foot,foot.shift(0,1+rng.nextInt(split),0));
+            }
+        }
+        double spread = max(1,radius*(tall?.39:flat?.83:.65));
+        int arms = 3 + band + rng.nextInt(3);
+        double pad = 1.21 + .32*band;
+        for (int i=0;i<arms;i++) {
+            double a = wind + 2.39996323*i + rng.nextDouble(-.27,.27);
+            double extension = spread * rng.nextDouble(.54,1.05);
+            double rise = (cap-split)*(flat?.92:rng.nextDouble(.31,.88));
+            P elbow = fork.shift(extension*.48*cos(a), rise*.32, extension*.48*sin(a));
+            limb(fork,elbow);
+            P tip = fork.shift(extension*cos(a),rise,extension*sin(a));
+            limb(elbow,tip);
+            clump(tip,pad,flat?1.12:tall?pad*1.26:pad*.84);
+            if (band >= 2) {
+                double side = a + (i%2==0 ? .82 : -.82);
+                P twig = elbow.shift(extension*.51*cos(side),rise*.49,extension*.51*sin(side));
+                limb(elbow,twig);
+                clump(twig,pad*.81,flat?1.03:pad*.72);
+            }
+            if (curtain) {
+                P edge=tip.shift(cos(a),0,sin(a));
+                for (int j=0;j<=min(tip.y-1,1+band);j++) {
+                    P q=edge.shift(0,-j,0);
+                    if (inside(q)) grid.putIfAbsent(q.key(),-1);
+                }
+            }
+        }
+        P leader = fork.shift(drift*.65*cos(wind),cap-split,drift*.65*sin(wind));
+        limb(fork,leader);
+        clump(leader,pad,flat?1.06:pad);
     }
 
     private void canes(int band, double a) {
@@ -207,7 +274,7 @@ public final class SculptedCrown {
             case CONIFER, COLUMN, REDWOOD -> spire(band,a);
             default -> crown(band,white,weep,bloom,vine,giant,slender,a);
         }
-        return finish(band,a,white,weep,bloom,vine);
+        return finish(band,a,white,weep,bloom,vine,false);
     }
     private void crown(int band,boolean white,boolean weep,boolean bloom,boolean vine,boolean giant,boolean slender,double a) {
         double r=radius*(slender?.70:style==Style.SCRUB?.68:1);
@@ -265,7 +332,7 @@ public final class SculptedCrown {
             clump(apex.shift(-sin(a)*mass,.2,cos(a)*mass),mass*.83,mass*.71);
         }
     }
-    private int[] finish(int band,double a,boolean white,boolean weep,boolean bloom,boolean vine) {
+    private int[] finish(int band,double a,boolean white,boolean weep,boolean bloom,boolean vine,boolean trail) {
         // Native wisteria hangs in live flowering clusters. Its mod supplies the colour.
         if (style==Style.RACEME || weep) {
             for (int p:new ArrayList<>(grid.keySet())) {
@@ -315,7 +382,7 @@ public final class SculptedCrown {
                 }
             }
         }
-        if((white||style==Style.BROAD)&&band>=2){
+        if(!trail && (white||style==Style.BROAD)&&band>=2){
             // A few short twigs span a gap from real branch wood to a leaf cluster.
             int twigs=0;
             for(int p:new ArrayList<>(grid.keySet())){

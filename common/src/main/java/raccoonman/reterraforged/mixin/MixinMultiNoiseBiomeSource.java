@@ -22,7 +22,12 @@ import raccoonman.reterraforged.world.worldgen.biome.SwampHeights;
 // getNoiseBiome(x, y, z, sampler); the resolvers they return are wrapped
 @Mixin(MultiNoiseBiomeSource.class)
 @Implements(@Interface(iface = RTFBiomeSource.class, prefix = "reterraforged$RTFBiomeSource$"))
-abstract class MixinMultiNoiseBiomeSource {
+abstract class MixinMultiNoiseBiomeSource extends net.minecraft.world.level.biome.BiomeSource {
+    @Override
+    public java.util.Set<Holder<Biome>> possibleBiomes() {
+        return SwampHeights.possible(this.swampHeights, super.possibleBiomes());
+    }
+
 	@Unique
 	@Nullable
 	private volatile SwampHeights swampHeights;

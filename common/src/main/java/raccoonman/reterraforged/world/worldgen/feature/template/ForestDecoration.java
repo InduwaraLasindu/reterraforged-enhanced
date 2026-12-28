@@ -1,5 +1,6 @@
 package raccoonman.reterraforged.world.worldgen.feature.template;
 
+import raccoonman.reterraforged.world.worldgen.wildlands.TrailBiomes;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
@@ -276,9 +277,9 @@ public final class ForestDecoration {
         // EnhancedTrees already rejects custom root placers, decorators and nonstandard soil.
         if (mapped && !biome.unwrapKey().map(k -> {
             String namespace=k.identifier().getNamespace();
-            return namespace.equals("minecraft") || wood.startsWith(namespace+":");
+            return TrailBiomes.owned(biome) || wood.startsWith(namespace+":");
         }).orElse(false)) return Placement.ORIGINAL;
-        if (settings.watershed() && settings.headwaters.revision()==1 && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false))
+        if (settings.watershed() && settings.headwaters.revision()==1 && !TrailBiomes.owned(biome))
             return Placement.ORIGINAL;
         Block ground = level.getBlockState(origin.below()).getBlock();
         for (int i = 0; i < sites.size(); i++) {
@@ -308,7 +309,7 @@ public final class ForestDecoration {
             band = Math.min(3, band);
         }
         return TreeGeometry.placePlanned(this, sites.get(best), band, family, anchor, log, leaves, nativeTree,
-            soil, logs, foliage) ? Placement.REPLACED : provider || living ? Placement.ORIGINAL : Placement.CLEARING;
+            soil, logs, foliage) ? Placement.REPLACED : provider || living && !settings.headwaters.trails() ? Placement.ORIGINAL : Placement.CLEARING;
     }
 
     private void supplement(String id, Site site, BlockPos pos, BiConsumer<BlockPos, BlockState> write) {
@@ -343,38 +344,48 @@ public final class ForestDecoration {
             if (level.isOutsideBuildHeight(pos) || !level.getBlockState(pos).getFluidState().isEmpty()) continue;
             var biome = level.getBiome(pos);
             if (biome.is(EXCLUDED)) continue;
-            if (settings.watershed() && settings.headwaters.revision()==1 && !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) continue;
+            if (settings.watershed() && settings.headwaters.revision()==1 && !TrailBiomes.owned(biome)) continue;
             if (TERRA_BLENDER || LITHOSTITCHED) {
                 var key = biome.unwrapKey().orElse(null);
-                if (key != null && !key.identifier().getNamespace().equals("minecraft")) {
+                if (key != null && !TrailBiomes.owned(biome)) {
                     supplement(key.identifier().toString(), site, pos, write);
                     continue;
                 }
             }
-            if (biome.is(Biomes.BEACH) && level.getBlockState(pos.below()).is(Blocks.SAND)) {
+            boolean trails = settings.headwaters.trails();
+            if ((biome.is(Biomes.BEACH) || trails && pos.getY() <= sea+4 && pos.getY() >= sea)
+                    && level.getBlockState(pos.below()).is(Blocks.SAND)) {
                 var cell = cells.getCell(site.x() & 15, site.z() & 15);
                 int distance = waterDistance(site, pos);
-                if (cell != null && cell.gradient < 0.18 && cell.regionTemperature > 0.48
-                        && distance >= 2 && distance <= 10 && Field.unit(site.seed(), 3, 8) < 0.12) {
+                if (cell != null && cell.gradient < 0.18 && cell.regionTemperature > (trails ? .57 : .48)
+                        && distance >= 2 && distance <= 10 && Field.unit(site.seed(), 3, 8) < (trails ? .38 : .12)) {
                     TreeGeometry.plantPalm(this, site, pos, write);
                 }
                 continue;
             }
-            boolean mountain = biome.is(Biomes.WINDSWEPT_HILLS) || biome.is(Biomes.WINDSWEPT_GRAVELLY_HILLS)
-                || biome.is(Biomes.STONY_PEAKS);
-            boolean river = biome.is(Biomes.RIVER) || settings.headwaters.revision()>=2 && biome.is(Biomes.SWAMP);
-            boolean plains = biome.is(Biomes.PLAINS) || biome.is(Biomes.SUNFLOWER_PLAINS) || biome.is(Biomes.MEADOW);
-            boolean birch = biome.is(Biomes.BIRCH_FOREST) || biome.is(Biomes.OLD_GROWTH_BIRCH_FOREST);
-            boolean spruce = biome.is(Biomes.TAIGA) || biome.is(Biomes.SNOWY_TAIGA) || biome.is(Biomes.GROVE)
-                || biome.is(Biomes.OLD_GROWTH_PINE_TAIGA) || biome.is(Biomes.OLD_GROWTH_SPRUCE_TAIGA);
-            boolean dark = biome.is(Biomes.DARK_FOREST);
-            boolean cherry = biome.is(Biomes.CHERRY_GROVE);
-            boolean acacia = biome.is(Biomes.SAVANNA) || biome.is(Biomes.SAVANNA_PLATEAU);
-            boolean jungle = biome.is(Biomes.JUNGLE) || biome.is(Biomes.SPARSE_JUNGLE);
+            var habitat = TrailBiomes.site(biome);
+            var source = habitat == null ? biome.unwrapKey().orElse(null) : habitat.range().source();
+            boolean mountain = (source == Biomes.WINDSWEPT_HILLS) || (source == Biomes.WINDSWEPT_GRAVELLY_HILLS)
+                || (source == Biomes.STONY_PEAKS);
+            boolean river = (source == Biomes.RIVER) || settings.headwaters.revision()>=2 && (source == Biomes.SWAMP);
+            boolean plains = (source == Biomes.PLAINS) || (source == Biomes.SUNFLOWER_PLAINS) || (source == Biomes.MEADOW);
+            boolean birch = (source == Biomes.BIRCH_FOREST) || (source == Biomes.OLD_GROWTH_BIRCH_FOREST);
+            boolean spruce = (source == Biomes.TAIGA) || (source == Biomes.SNOWY_TAIGA) || (source == Biomes.GROVE)
+                || (source == Biomes.OLD_GROWTH_PINE_TAIGA) || (source == Biomes.OLD_GROWTH_SPRUCE_TAIGA);
+            boolean dark = (source == Biomes.DARK_FOREST);
+            boolean cherry = (source == Biomes.CHERRY_GROVE);
+            boolean acacia = (source == Biomes.SAVANNA) || (source == Biomes.SAVANNA_PLATEAU);
+            boolean jungle = (source == Biomes.JUNGLE) || (source == Biomes.SPARSE_JUNGLE);
             if (!mountain && !river && !plains && !birch && !spruce && !dark && !cherry && !acacia && !jungle
-                    && !biome.is(Biomes.FOREST) && !biome.is(Biomes.FLOWER_FOREST) && !biome.is(Biomes.WINDSWEPT_FOREST)) continue;
+                    && !(source == Biomes.FOREST) && !(source == Biomes.FLOWER_FOREST) && !(source == Biomes.WINDSWEPT_FOREST)) continue;
             double suitability = plains ? ForestDensity.grove(level.getSeed(), site.x(), site.z())
-                : acacia || biome.is(Biomes.SPARSE_JUNGLE) ? 0.23 : 0.95;
+                : acacia || (source == Biomes.SPARSE_JUNGLE) ? 0.23 : 0.95;
+            if (habitat != null) suitability = switch (habitat.cover()) {
+                case HEATH, SCREE -> suitability*.42;
+                case THICKET -> Math.max(.78,suitability);
+                case SPRINGS -> Math.max(.42,suitability);
+                default -> suitability;
+            };
             if (mountain) suitability = 0.19;
             if (river) suitability = 0.48;
             if (suitability == 0 && waterDistance(site, pos) >= 16) continue;

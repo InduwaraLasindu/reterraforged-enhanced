@@ -50,7 +50,23 @@ record CellTest(float cutoff, Set<Terrain> terrainTypeBlacklist) implements Stru
 				// swamps grow there: the swamp huts (and the swamp structures of other mods) were never placed (#34)
 				boolean river = cell.riverMask < this.cutoff && !cell.terrain.isWetland();
 				boolean blacklisted = this.terrainTypeBlacklist.contains(cell.terrain);
-				if(!water && !river && !blacklisted) {
+				if (generatorContext.preset.miscellaneous().headwaters.trails()
+                        && !water && !river && !blacklisted && !cell.terrain.isWetland()
+                        && pos.getY()>=generatorContext.levels.scale(cell.height)-DEEP
+                        && cell.height>generatorContext.levels.water) {
+                    int middle=generatorContext.levels.scale(cell.height);
+                    int min=middle, max=middle;
+                    for(int i=0;i<8;i++){
+                        int x=pos.getX()+(i<3?-9:i<5?0:9);
+                        int z=pos.getZ()+(i<3?i-1:i<5?2*i-7:i-6)*9;
+                        worldLookup.applyCell(cell.reset(),x,z,false,false);
+                        int y=generatorContext.levels.scale(cell.height);
+                        min=Math.min(min,y);
+                        max=Math.max(max,y);
+                        if (max-min>12 || cell.terrain.isVolcano() || cell.terrain.isLake()) return false;
+                    }
+                }
+                if(!water && !river && !blacklisted) {
 					return true;
 				}
 				int surface = generatorContext.levels.scale(cell.height);

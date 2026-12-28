@@ -19,6 +19,13 @@ public final class WildlandsPreset {
         return p;
     }
 
+    public static Preset trails() {
+        Preset p = headwaters();
+        p.miscellaneous().headwaters = new Headwaters(6,2,65,100,65,true,true,false);
+        p.miscellaneous().proceduralTrees = true;
+        return p;
+    }
+
     public static Preset alpine() {
         Preset p = headwaters();
         p.miscellaneous().headwaters = new Headwaters(5,2,65,100,65,true,true,false);

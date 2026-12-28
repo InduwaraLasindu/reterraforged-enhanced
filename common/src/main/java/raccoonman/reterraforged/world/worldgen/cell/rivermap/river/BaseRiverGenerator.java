@@ -117,6 +117,14 @@ public abstract class BaseRiverGenerator<T extends Continent> implements RiverGe
                 if (this.continent.getEdgeValue(x1, z1) >= this.minEdgeValue) {
                     float x2 = x1 - dx * length;
                     float z2 = z1 - dz * length;
+                    if (guide != null && guide.generator != null && guide.preset.miscellaneous().headwaters.trails()
+                            && guide.preset.miscellaneous().headwaters.channels()) {
+                        // Keep the confluence fixed. Prefer a rising upstream profile, reject intervening ridges.
+                        float chosen = headwater(x1,z1,angle,length);
+                        if (!Float.isFinite(chosen)) continue;
+                        x2=x1-NoiseUtil.sin(chosen)*length;
+                        z2=z1-NoiseUtil.cos(chosen)*length;
+                    }
                     if (this.continent.getEdgeValue(x2, z2) >= this.minEdgeValue) {
                         RiverConfig forkConfig = depth == 0 && !this.branchSizeFromMain ? config : parent.carver.createForkConfig(offset, this.levels);
                         River river = new River(x2, z2, x1, z1);
@@ -139,6 +147,32 @@ public abstract class BaseRiverGenerator<T extends Continent> implements RiverGe
         this.addLake(parent, random, warp);
     }
     
+    private float headwater(float x,float z,float angle,float length) {
+        var map=guide.generator.getHeightmap();
+        var sample=new raccoonman.reterraforged.world.worldgen.cell.Cell();
+        map.applyTerrain(sample,x,z);
+        double mouth=sample.height*levels.worldHeight;
+        double best=Double.NEGATIVE_INFINITY;
+        float bearing=Float.NaN;
+        for (int k=-2;k<=2;k++) {
+            float a=angle+.12F*k;
+            float dx=-NoiseUtil.sin(a)*length/6, dz=-NoiseUtil.cos(a)*length/6;
+            if (continent.getEdgeValue(x+6*dx,z+6*dz)<minEdgeValue) continue;
+            double previous=mouth, loss=0;
+            for (int step=1;step<=6;step++) {
+                // applyTerrain excludes rivers. Calling applyColumn here would re-enter this network.
+                map.applyTerrain(sample.reset(),x+step*dx,z+step*dz);
+                double h=sample.height*levels.worldHeight;
+                if (sample.terrain.isVolcano() || h<levels.waterY-4) { loss=Double.POSITIVE_INFINITY; break; }
+                loss+=Math.max(0,previous-h-3)+.35*Math.max(0,h-previous-.36*length/6);
+                previous=h;
+            }
+            double score=Math.min(90,previous-mouth)-1.8*loss-3*Math.abs(k);
+            if (score>best && previous>=mouth-12) { best=score; bearing=a; }
+        }
+        return bearing;
+    }
+
     public void generateWetlands(Network.Builder builder, Random random) {
         int skip = random.nextInt(this.wetland.skipSize);
         if (skip == 0) {

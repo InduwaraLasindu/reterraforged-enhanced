@@ -80,10 +80,12 @@ public final class EnhancedTrees {
         if (family == Family.CONIFER && log.is(Blocks.SPRUCE_LOG) && nativeHeight >= 17) {
             family = Family.REDWOOD;
         }
-        if (family == null) {
-            return Placement.ORIGINAL;
-        }
         ForestDecoration forest = ForestDecoration.active(level);
+        if (family == null) {
+            if (forest == null || !forest.settings.headwaters.trails() || !TreeGeometry.nativePair(log,leaves))
+                return Placement.ORIGINAL;
+            family = Family.ROUND;
+        }
         java.util.function.Consumer<BlockPos> soilSetter = below -> {
             BlockState soil = ground.getOptionalState(level, geometryRandom, below);
             if (soil != null) {

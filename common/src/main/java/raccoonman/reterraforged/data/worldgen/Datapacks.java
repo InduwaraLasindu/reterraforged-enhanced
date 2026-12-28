@@ -38,6 +38,7 @@ public class Datapacks {
 		packGenerator.addProvider((output) -> {
 			return PackMetadataGenerator.forFeaturePack(output, Component.translatable(RTFTranslationKeys.PRESET_METADATA_DESCRIPTION));
 		});
+        if (preset.miscellaneous().headwaters.trails()) packGenerator.addProvider(output -> new TrailData(output, registryAccess));
 		return dataGenerator;
 	}
 }

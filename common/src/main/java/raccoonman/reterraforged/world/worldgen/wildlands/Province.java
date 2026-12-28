@@ -12,6 +12,8 @@ public enum Province {
     SEA, BEACH, RIVER, MARSH, MESA, DESERT, SAVANNA, ICE, PINE, JUNGLE, MEADOW, WOOD, OPEN, SPECIAL;
 
     public static Province of(Holder<Biome> b, Cell cell) {
+        var site = TrailBiomes.site(b);
+        if (site != null) return site.range().province();
         if (b.is(Biomes.MUSHROOM_FIELDS) || b.is(Biomes.DEEP_DARK)) return SPECIAL;
         if (b.is(BiomeTags.IS_OCEAN)) return SEA;
         if (b.is(BiomeTags.IS_BEACH) || b.is(Biomes.STONY_SHORE)) return BEACH;
