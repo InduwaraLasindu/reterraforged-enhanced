@@ -16,6 +16,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import raccoonman.reterraforged.RTFCommon;
 import raccoonman.reterraforged.data.worldgen.preset.settings.MiscellaneousSettings;
 import raccoonman.reterraforged.world.worldgen.RTFRandomState;
+import raccoonman.reterraforged.world.worldgen.cell.Cell;
 import raccoonman.reterraforged.world.worldgen.feature.DecorateSnowFeature;
 import raccoonman.reterraforged.world.worldgen.noise.module.Noise;
 
@@ -69,13 +70,39 @@ public final class RTFSnowLineTest {
 		var rs = level.getChunkSource().randomState();
 		BlockPos spawn = level.getRespawnData().pos();
 		int bestX = spawn.getX(), bestZ = spawn.getZ(), bestY = Integer.MIN_VALUE;
-		for (int x = -1536; x <= 1536; x += 64) {
-			for (int z = -1536; z <= 1536; z += 64) {
-				int y = gen.getFirstFreeHeight(spawn.getX() + x, spawn.getZ() + z, Heightmap.Types.WORLD_SURFACE_WG, level, rs);
-				if (y > bestY) {
-					bestY = y;
-					bestX = spawn.getX() + x;
-					bestZ = spawn.getZ() + z;
+		// Trails deliberately keeps warm summits bare. Find a cold summit by climate
+		// and elevation alone, before reading any blocks or deciding pass/fail.
+		if ((Object) rs instanceof RTFRandomState state && state.preset() != null
+				&& state.preset().miscellaneous().headwaters.trails() && state.generatorContext() != null) {
+			var context = state.generatorContext();
+			var map = context.generator.getHeightmap();
+			var cell = new Cell();
+			for (int step = 256; step >= 4; step /= 4) {
+				int radius = step == 256 ? 48 : 4;
+				int cx = bestX, cz = bestZ;
+				for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+					int x = cx + dx * step, z = cz + dz * step;
+					map.applyColumn(cell.reset(), x, z, true);
+					if (cell.regionTemperature > 0.18F || cell.terrain.isVolcano()) continue;
+					int y = context.levels.scale(cell.height);
+					if (y > bestY) {
+						bestX = x;
+						bestZ = z;
+						bestY = y;
+					}
+				}
+			}
+			bestY = gen.getFirstFreeHeight(bestX, bestZ, Heightmap.Types.WORLD_SURFACE_WG, level, rs);
+			RTFCommon.LOGGER.info("[Trails cold summit] x={} z={} y={}", bestX, bestZ, bestY);
+		} else {
+			for (int x = -1536; x <= 1536; x += 64) {
+				for (int z = -1536; z <= 1536; z += 64) {
+					int y = gen.getFirstFreeHeight(spawn.getX() + x, spawn.getZ() + z, Heightmap.Types.WORLD_SURFACE_WG, level, rs);
+					if (y > bestY) {
+						bestY = y;
+						bestX = spawn.getX() + x;
+						bestZ = spawn.getZ() + z;
+					}
 				}
 			}
 		}

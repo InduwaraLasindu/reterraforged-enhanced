@@ -229,7 +229,7 @@ public final class RTFWorldChecks {
 			}
 		}
 		check.accept("swamp trees are spread over their chunks (" + trunks + " trunks at " + places.size() + " places in the chunk, " + corner + " on its corner; swamp at "
-			+ swamp.getFirst().getX() + " " + swamp.getFirst().getZ() + ")", trunks < 5 || (places.size() >= 8 && corner * 2 < trunks));
+			+ swamp.getFirst().getX() + " " + swamp.getFirst().getZ() + ")", trunks < 5 || (places.size() >= Math.min(8, trunks) && corner * 2 < trunks));
 	}
 
 	// a preset with its own deepslate level (#32, tools/servertest.sh PRESET=set:world().properties.deepslateLevel=40):

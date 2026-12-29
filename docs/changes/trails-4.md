@@ -21,3 +21,13 @@ The local preview overlays compiled changes and two assembled mixins on Mosaic.2
 ## In-game checks still required
 
 Survey lakes across chunk boundaries, snow next to warm provinces, high banks and tree foundations on steep ground. Compare canopy spacing in two adjacent habitats, check BOP maple colours with TerraBlender, and follow a trail across a pass to a waystation. Revisit active volcanic channels after server ticks. Compare both loaders, with Distant Horizons and Voxy in separate runs. No universal provider support or complete game throughput result is claimed.
+
+## First clean build and server checks
+
+[Headwaters 52449267290](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/52449267290) superseded the local overlay build. Both clean jars matched CI hashes and passed the 195 common tests again. Both loaders booted and placed procedural crowns. The provider job passed with TerraBlender and BOP, including a confirmed custom redwood. The standalone self-tests each flagged two issues.
+
+- The old test required eight different swamp positions from seven observed trunks. The revised test requires every trunk to have a distinct local position in samples of five to seven. The corner guard and eight-position rule for larger samples remain.
+- The nearest summit rose one block above the altitude cutoff. Trails deliberately uses climate, so the revised test locates a cold summit by field elevation and heat before reading blocks. The minimum 50 eligible columns, 95% snow and depth thresholds remain. The standalone survey also checks for snow on warm ground.
+- The workflow now requires the procedural crown log. The old grove marker only fires for library placement, which Trails bypasses.
+
+The original 72-request surveys measured Fabric 5.02, NeoForge 7.88 and Fabric with providers 5.52 chunks/s on separate hosts. These rates include synchronous requests for neighbours already available. A 1,089-point provider height survey included 65 Trails biome samples. In-game rendering and visual quality still require client inspection.
