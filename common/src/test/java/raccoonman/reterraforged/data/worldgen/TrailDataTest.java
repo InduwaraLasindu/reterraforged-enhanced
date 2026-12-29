@@ -20,7 +20,11 @@ class TrailDataTest {
         var pack=new PackOutput(temp);
         new TrailData(pack,access).run(CachedOutput.NO_CACHE).join();
         assertEquals(108,TrailBiomes.SITES.size());
+        var floors=new java.util.HashSet<raccoonman.reterraforged.world.worldgen.wildlands.GroveFloor>();
         for(var site:TrailBiomes.SITES.values()) {
+            var floor=raccoonman.reterraforged.world.worldgen.wildlands.GroveFloor.of(site);
+            assertTrue(floors.add(floor),site.id().toString());
+            assertTrue(floor.ceiling()>=1 && floor.ceiling()<=5);
             var path=pack.createRegistryElementsPathProvider(Registries.BIOME).json(site.id().identifier());
             var json=JsonParser.parseString(Files.readString(path));
             var biome=Biome.DIRECT_CODEC.parse(ops,json).getOrThrow();

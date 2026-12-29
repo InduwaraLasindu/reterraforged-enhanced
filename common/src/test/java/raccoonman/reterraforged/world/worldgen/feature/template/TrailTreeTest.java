@@ -6,6 +6,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TrailTreeTest {
+    @Test void mapleFallback() {
+        Set<String> leaves=new HashSet<>();
+        for(int x=-400;x<=400;x+=4) {
+            var pair=ForestBiomes.resolve("biomesoplenty:maple_woods",42,x,21,true,false);
+            leaves.add(pair.alternativeLeaves());
+        }
+        assertEquals(Set.of("biomesoplenty:pink_maple_leaves","biomesoplenty:magenta_maple_leaves",
+            "biomesoplenty:purple_maple_leaves"),leaves);
+        assertNull(ForestBiomes.resolve("biomesoplenty:bayou",42,0,0,true,false).alternativeLeaves());
+    }
+
     @Test void catalog() throws Exception {
         Set<String> woods = new HashSet<>();
         int min = Integer.MAX_VALUE;
@@ -20,8 +31,8 @@ class TrailTreeTest {
                 Set<Integer> shapes=new HashSet<>();
                 byte[] grid=new byte[42*1024];
                 for (int b=0;b<6;b++) for (int v=0;v<SculptedCrown.VARIANTS;v++) {
-                    int[] voxels=SculptedCrown.trail(style,b,v,fields[0]);
-                    if(v==0) assertArrayEquals(voxels,SculptedCrown.trail(style,b,v,fields[0]));
+                    int[] voxels=SculptedCrown.grove(style,b,v,fields[0]);
+                    if(v==0) assertArrayEquals(voxels,SculptedCrown.grove(style,b,v,fields[0]));
                     Arrays.fill(grid,(byte)0);
                     for(int cell:voxels) {
                         int pos=cell&65535;

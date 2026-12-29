@@ -20,7 +20,7 @@ public class TrailGallery {
             for(int b=0;b<6;b++) for(int v=0;v<SculptedCrown.VARIANTS;v++) {
                 var bytes=new ByteArrayOutputStream();
                 try(var out=new GZIPOutputStream(bytes)) {
-                    for(int cell:SculptedCrown.trail(style,b,v,id)) {
+                    for(int cell:SculptedCrown.grove(style,b,v,id)) {
                         out.write(cell);
                         out.write(cell>>>8);
                         out.write(cell>>>16);

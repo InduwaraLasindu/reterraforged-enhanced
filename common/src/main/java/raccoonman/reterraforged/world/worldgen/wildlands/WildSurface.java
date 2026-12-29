@@ -134,7 +134,7 @@ public final class WildSurface {
             if (tarn) fill(x, y, z, cell, key);
             else if (profile.trails() && cell.terrain.isVolcano()) volcanic(x,y,z);
             else if (!cell.terrain.isVolcano()) {
-                if (epic) surface(x, y, z, biome, cell);
+                if (epic) surface(x, y, z, biome, cell, profile.grove() ? TrailBiomes.site(owner) : null);
                 else paint(x, y, z, biome, cell, key);
             }
             boolean protectedWater = tarn || cell.terrain.isSubmerged() || cell.erosionMask;
@@ -320,7 +320,7 @@ public final class WildSurface {
         return seam > 0.46 ? ANDESITE : STONE;
     }
 
-    private void surface(int x, int y, int z, Province local, Cell cell) {
+    private void surface(int x, int y, int z, Province local, Cell cell, TrailBiomes.Site grove) {
         int bed = y;
         while (bed > y - 16 && bed > bottom + 6 && (read(bed).is(WATER) || read(bed).is(SNOW))) bed--;
         if (!ground(read(bed))) return;
@@ -507,6 +507,10 @@ public final class WildSurface {
                 case ICE -> !profile.trails() && snow.enabled && soil < -0.07 && altitude > 0.48 ? SNOW_BLOCK : GRASS_BLOCK;
                 default -> GRASS_BLOCK;
             };
+        }
+        if (grove!=null && !submerged && !river && !bank && !coast && h>2 && bed<line
+                && (skin==GRASS_BLOCK || skin==PODZOL || skin==ROOTED_DIRT || skin==COARSE_DIRT)) {
+            skin=GroveFloor.of(grove).ground(grove.cover(),seed,x,z,slope,damp,skin);
         }
         if (profile.trails() && skin==MUD && coast && !river && local!=Province.MARSH) {
             skin=h<=1 ? SAND : GRASS_BLOCK;

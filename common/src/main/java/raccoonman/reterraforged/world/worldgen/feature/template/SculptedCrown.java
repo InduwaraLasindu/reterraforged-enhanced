@@ -115,6 +115,110 @@ public final class SculptedCrown {
     // Fork height, lateral reach, crown depth, lean and missing sector in radians.
     // Profiles describe an architecture, independent of species, age and rotation.
     private record Form(double fork,double reach,double depth,double lean,double gap) {}
+    // Each bough is a clock direction (a..l), start height and terminal height
+    // in tenths. Separate leaders leave light wells through the crown.
+    private static final String[] BOUGHS={
+        "a29 g37 d56 k58 e79",       // twin leader
+        "j26 a38 d48 g57 l69 b79",   // orchard
+        "b38 l46 c57 a69",           // leeward
+        "a25 f27 i48 c58 g79",       // low fork
+        "k48 c59 h69 b79",           // raised canopy
+        "a36 d37 g36 j37 b69 h69",   // pollard
+        "e28 f47 j59 b67",           // split saddle
+        "i26 k37 a48 c59 e68",       // crescent
+        "b37 f38 k39 h58 d68",       // vase
+        "a24 h37 e49 k57 c79",       // veteran
+        "j39 b49 d57 i68",           // narrow cleft
+        "a28 e27 i28 c59 g59 k59",   // cathedral
+        "j25 a36 c47 l58 b69",       // prevailing wind
+        "c38 h39 a47 j58 f79",       // open centre
+        "a47 e58 i69 l79",           // high spiral
+        "l26 c38 f48 i57 a69 e79"    // broken ring
+    };
+    public static int[] grove(Style style,int band,int variant,String wood) {
+        if(band<0 || band>=H.length || variant<0 || variant>=VARIANTS) throw new IllegalArgumentException();
+        if(style==Style.BROAD && !wood.startsWith("minecraft:")) {
+            String path=wood.substring(wood.indexOf(':')+1);
+            if(path.endsWith("palm_log")) style=Style.PALM;
+            else if(path.endsWith("willow_log")) style=Style.WILLOW;
+            else if(path.endsWith("birch_log")) style=Style.BIRCH;
+            else if(path.endsWith("maple_log")) style=Style.BLOSSOM;
+            else if(path.endsWith("pine_log") || path.endsWith("spruce_log") || path.endsWith("fir_log")) style=Style.CONIFER;
+        }
+        switch(style) {
+            case BAMBOO, PALM, COLUMN, REDWOOD, CONIFER, JOSHUA:
+                return trail(style,band,variant,wood);
+            default: break;
+        }
+        var tree=new SculptedCrown(style,band,variant,wood.hashCode()*0x9E3779B97F4A7C15L+295117);
+        double wind=tree.rng.nextDouble(2*PI);
+        tree.boughs(band,variant,wind);
+        return tree.finish(band,wind,false,style==Style.WILLOW,false,style==Style.TROPICAL,true);
+    }
+
+    private void boughs(int band,int variant,double wind) {
+        boolean tall=style==Style.BIRCH, flat=style==Style.TABLE;
+        boolean heavy=style==Style.BOTTLE || style==Style.WIDE;
+        boolean flower=style==Style.WISTERIA || style==Style.BLOSSOM || style==Style.RACEME;
+        int h=flat ? max(3,height*3/4) : height;
+        int treatment=variant/16;
+        double lean=radius*(treatment==0?.08:treatment==1?.24:.34);
+        double mass=(1.24+band*.49)*(tall?.79:heavy?1.15:1);
+        double depth=flat?1.2:mass*(tall?1.38:flower?.71:.89);
+        P root=new P(0,0,0);
+        wood(root,10);
+        P[] spine=new P[h+1];
+        spine[0]=root;
+        int leader=tall?h:max(2,h*(treatment==2?7:8)/10);
+        for(int y=1;y<=leader;y++) {
+            double u=(double)y/leader;
+            double bend=lean*u*u, bow=sin(u*PI)*radius*.105;
+            spine[y]=root.shift(bend*cos(wind)-bow*sin(wind),y,bend*sin(wind)+bow*cos(wind));
+            limb(spine[y-1],spine[y]);
+        }
+        if(band>=3 && !tall) {
+            int n=style==Style.STILT?5:heavy?4:3;
+            for(int i=0;i<n;i++) {
+                double angle=wind+2*PI*i/n;
+                double r=style==Style.STILT?band*.8:heavy?1.5:1;
+                limb(spine[min(leader,heavy?h/3:band)],root.shift(r*cos(angle),0,r*sin(angle)));
+            }
+        }
+        if(tall && band>=2) clump(spine[h*3/4],mass*1.14,depth);
+        if(tall || treatment!=2) clump(spine[leader],mass,depth);
+        String plan=BOUGHS[variant%16];
+        int count=min((plan.length()+1)/4,band+2);
+        for(int i=0;i<count;i++) {
+            int j=i*4;
+            double a=wind+(plan.charAt(j)-'a')*PI/6+rng.nextDouble(-.12,.12);
+            int start=min(leader,max(1,h*(plan.charAt(j+1)-'0')/10));
+            int end=max(start+1,flat?h-i%2:h*(plan.charAt(j+2)-'0')/10);
+            double reach=radius*(tall?.34:flat?.82:.66)*rng.nextDouble(.78,1.12);
+            P base=spine[start];
+            P elbow=base.shift(cos(a-.32)*reach*.47,(end-start)*(treatment==1?.33:.63),sin(a-.32)*reach*.47);
+            P tip=base.shift(reach*cos(a),end-start,reach*sin(a));
+            limb(base,elbow);
+            limb(elbow,tip);
+            clump(tip,mass,depth);
+            if(band>=2) {
+                double split=a+(i%2==0?1.1:-1.35);
+                P spur=elbow.shift(.46*reach*cos(split),flat?end-elbow.y:max(1,(end-elbow.y)/2),.46*reach*sin(split));
+                limb(elbow,spur);
+                clump(spur,mass*.79,depth*.84);
+                if(band>=3) {
+                    P bud=tip.shift(-sin(a)*mass*.78,flower?-1:1,cos(a)*mass*.78);
+                    clump(bud,mass*.63,depth*.69);
+                    if(flower) {
+                        for(int drop=1;drop<=2;drop++) {
+                            P tassel=bud.shift(0,-drop,0);
+                            if(inside(tassel)) grid.putIfAbsent(tassel.key(),-1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private static final Form[] FORMS={
         new Form(.34,.86,.84,.03,0),    // spreading park tree
         new Form(.48,.64,1.13,.05,.3),  // woodland competitor

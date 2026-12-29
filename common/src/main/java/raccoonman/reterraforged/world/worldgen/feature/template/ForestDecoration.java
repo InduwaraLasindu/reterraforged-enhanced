@@ -1,6 +1,7 @@
 package raccoonman.reterraforged.world.worldgen.feature.template;
 
 import raccoonman.reterraforged.world.worldgen.wildlands.TrailBiomes;
+import raccoonman.reterraforged.world.worldgen.wildlands.GroveFloor;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
@@ -228,6 +229,15 @@ public final class ForestDecoration {
             interior *= 1 - 0.90*disturbance;
             moisture = Math.clamp(moisture + 0.20*Field.ramp(12,2,distance) - 0.11*exposure,0,1);
         }
+        if(settings.headwaters.grove()) {
+            var grove=TrailBiomes.site(biome);
+            if(grove!=null) {
+                var floor=GroveFloor.of(grove);
+                cap=Math.min(cap,floor.ceiling());
+                double patch=floor.patch(level.getSeed(),x,z);
+                chance*=floor.density()*(1+(grove.cover()==TrailBiomes.Habitat.SCREE ? -.45 : .22)*patch);
+            }
+        }
         var habitat = new Habitat(slope, moisture, interior, bank,
             limit - pos.getY(), !level.getFluidState(pos.below()).isEmpty());
         int stage = Math.min(cap,engine.stage(site, habitat, chance));
@@ -323,10 +333,14 @@ public final class ForestDecoration {
         if (stage < 0) return;
         var log = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(palette.log()));
         var leaves = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(palette.leaves()));
+        if (settings.headwaters.grove() && leaves.isEmpty() && palette.alternativeLeaves()!=null) {
+            leaves=BuiltInRegistries.BLOCK.getOptional(Identifier.parse(palette.alternativeLeaves()));
+        }
         if (log.isEmpty() || leaves.isEmpty()) return;
         var trunk = log.get().defaultBlockState();
         var crown = leaves.get().defaultBlockState();
         var family = TreeGeometry.family(trunk, crown);
+        if (family==null && settings.headwaters.grove() && TreeGeometry.nativePair(trunk,crown)) family=Family.ROUND;
         if (family == null) return;
         if (settings.watershed() && (settings.headwaters.revision()==1 || settings.headwaters.living() && !settings.proceduralTrees)) {
             switch (TreeForms.Habit.of(palette.log(),family)) {

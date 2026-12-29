@@ -426,12 +426,12 @@ final class TreeGeometry {
     private static final int[] MAX_STAGE_HEIGHT = {4, 8, 13, 18, 26, 41};
 
     /** Select an intact shape inside the reservation. No resizing or clipping to fit a site. */
-    private record CrownKey(String wood, SculptedCrown.Style style, int band, int variant, boolean trails) {}
+    private record CrownKey(String wood, SculptedCrown.Style style, int band, int variant, boolean trails, boolean grove) {}
     private static final java.util.concurrent.ConcurrentMap<CrownKey,TreeGeometry> CROWNS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Set<String> SEEN = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private static TreeGeometry shaped(String wood, SculptedCrown.Style style, int band, int variant, boolean trails) {
-        return CROWNS.computeIfAbsent(new CrownKey(wood,style,band,variant,trails), k -> {
-            int[] a=trails ? SculptedCrown.trail(style,band,variant,wood) : SculptedCrown.grow(style,band,variant,wood);
+    private static TreeGeometry shaped(String wood, SculptedCrown.Style style, int band, int variant, boolean trails, boolean grove) {
+        return CROWNS.computeIfAbsent(new CrownKey(wood,style,band,variant,trails,grove), k -> {
+            int[] a=grove ? SculptedCrown.grove(style,band,variant,wood) : trails ? SculptedCrown.trail(style,band,variant,wood) : SculptedCrown.grow(style,band,variant,wood);
             int height=0, radius=0;
             for (int v:a) {
                 height=Math.max(height,y(v));
@@ -465,7 +465,7 @@ final class TreeGeometry {
             for (int i=0;i<3;i++) {
                 int band=Math.max(0,stage-(i==2 ? 1:0));
                 int index=random.nextInt(SculptedCrown.VARIANTS);
-                var tree=shaped(wood,style,band,index,forest.settings.headwaters.trails());
+                var tree=shaped(wood,style,band,index,forest.settings.headwaters.trails(),forest.settings.headwaters.grove());
                 if (living && tree.radius > TreePlacementEngine.crownLimit(band)) continue;
                 if(tree.voxels.length+2>forest.remaining || !forest.safeArea(origin,tree.radius))continue;
                 if(tree.place(forest.level,origin,Mirror.NONE,turning,log,leaves,nativeTree,soil,logs,foliage,null)) {
@@ -549,7 +549,7 @@ final class TreeGeometry {
         TreeGeometry shape;
         if (forest.settings.watershed() && (forest.settings.headwaters.trails() || forest.settings.headwaters.revision()==2 || forest.settings.headwaters.living() && forest.settings.proceduralTrees)) {
             shape=shaped(BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString(), SculptedCrown.Style.PALM,
-                stage, rng.nextInt(SculptedCrown.VARIANTS),forest.settings.headwaters.trails());
+                stage, rng.nextInt(SculptedCrown.VARIANTS),forest.settings.headwaters.trails(),forest.settings.headwaters.grove());
         } else if (!forest.settings.watershed() && forest.settings.proceduralTrees) {
             shape = form(BuiltInRegistries.BLOCK.getKey(log.getBlock()).toString(), Family.PALM, stage, rng, true);
         } else {

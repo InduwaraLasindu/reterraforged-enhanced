@@ -32,18 +32,19 @@ class PackedTreeTest {
     @Test
     void newRevisionsAreOptIn() {
         assertFalse(Headwaters.OFF.enabled());
-        for (int revision = 1; revision <= 7; revision++) {
+        for (int revision = 1; revision <= 8; revision++) {
             var input = JsonParser.parseString("{\"revision\":" + revision + "}");
             var settings = Headwaters.CODEC.parse(JsonOps.INSTANCE, input).getOrThrow();
             assertEquals(revision >= 4, settings.mosaic());
             assertEquals(revision >= 5, settings.alpine());
             assertEquals(revision >= 6, settings.trails());
-            assertEquals(revision == 7, settings.hiking());
+            assertEquals(revision >= 7, settings.hiking());
+            assertEquals(revision == 8, settings.grove());
             assertEquals(revision >= 3, settings.living());
             var encoded = Headwaters.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow();
             assertEquals(settings, Headwaters.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
         }
         assertTrue(Headwaters.CODEC.parse(JsonOps.INSTANCE,
-            JsonParser.parseString("{\"revision\":8}")).error().isPresent());
+            JsonParser.parseString("{\"revision\":9}")).error().isPresent());
     }
 }

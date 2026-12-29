@@ -1,0 +1,23 @@
+# Trails 0.0.43-trails.4 • 26.4 playtest
+
+Select Trails when creating a fresh world. This selects revision 8. Saved revisions 1 through 7 retain their previous generator paths. Keep the biome pack with the save.
+
+## Changes since Trails.3
+
+- Broadleaf crowns previously used a shared radial fork system. Sixteen authored branch plans now set the azimuth and split and terminal heights of each limb. Three trunk treatments and six growth stages vary the silhouette. Birch leaders, flat savanna crowns, hanging blooms and spreading forks vary by species. Specialist palms, cane clusters, Joshua trees and spires keep the earlier generators. These are procedural models.
+- The 108 biomes inherited parent features and used a parent palette and habitat mask. Each now has its own substrate, stand scale, recruitment multiplier and growth ceiling. A common noise field links soil to stand density. Scree thins trees and exposes rock, springs respond to moisture and windswept moors limit height. The new ground pass skips foreign owners, banks, coasts, water and snow. Trail beds take priority.
+- Supplemental maples used three unavailable leaf IDs on Biomes O' Plenty 26.3.0.0.31 for Minecraft 26.4. Prefer existing shades, then resolve matching pink, magenta or purple leaves. Verify native tags and properties before placement. Unknown compatible broadleaf pairs can select specialist silhouettes from the supplied log path. Trees requiring custom decorators or roots can retain provider behavior.
+- The Headwaters workflow verifies the preset and reports the measured rate of 72 synchronous FULL requests. Loaded chunks may count. Use a fresh world and the same seed for comparisons.
+
+## Evidence and limits
+
+The local preview overlays compiled changes and two assembled mixins on Mosaic.2 loader files. Architectury Loom failed during a local Unix socket probe. Neither loader was launched locally.
+
+- 195 common tests passed against each packaged jar. All 108 exported biomes decoded and their floor recipes were distinct.
+- 83 wood IDs × 288 models passed extent, face connectivity and leaf distance checks. The smallest set contained 266 distinct voxel hashes. The preview sheet uses generator voxels with illustrative colours. It cannot test grounding after world decoration.
+- Run python3 tools/audit-trail-providers.py with provider jars. The cached BOP file resolved 13 of 13 catalog pairs including three alternates. Resource presence alone cannot confirm registry behavior. The Regions Unexplored 0.6.3 sample targets 1.21.1 and lacks two catalog pairs. It was excluded from 26.4 testing.
+- TrailBenchmark routes on the final Fabric preview measured 693.82 and 714.95 chunks/s over 1,024 interior chunks each. Earlier development measurements varied with host load. This excludes surface blocks, decoration, structures, lighting and rendering.
+
+## In-game checks still required
+
+Survey lakes across chunk boundaries, snow next to warm provinces, high banks and tree foundations on steep ground. Compare canopy spacing in two adjacent habitats, check BOP maple colours with TerraBlender, and follow a trail across a pass to a waystation. Revisit active volcanic channels after server ticks. Compare both loaders, with Distant Horizons and Voxy in separate runs. No universal provider support or complete game throughput result is claimed.

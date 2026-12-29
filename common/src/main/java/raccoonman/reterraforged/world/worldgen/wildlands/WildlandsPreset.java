@@ -21,7 +21,7 @@ public final class WildlandsPreset {
 
     public static Preset trails() {
         Preset p = headwaters();
-        p.miscellaneous().headwaters = new Headwaters(7,2,65,100,65,true,true,true);
+        p.miscellaneous().headwaters = new Headwaters(8,2,65,100,65,true,true,true);
         p.miscellaneous().proceduralTrees = true;
         return p;
     }

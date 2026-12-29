@@ -4,6 +4,17 @@ import raccoonman.reterraforged.world.worldgen.wildlands.Field;
 
 /** Only supplement known resolved biomes. Never sample the vanilla climate in place of a region provider. */
 record ForestBiomes(String log, String leaves, double abundance) {
+    // Only used when the provider does not register the original shade.
+    String alternativeLeaves() {
+        if(!log.equals("biomesoplenty:maple_log")) return null;
+        return switch(leaves) {
+            case "biomesoplenty:yellow_maple_leaves" -> "biomesoplenty:pink_maple_leaves";
+            case "biomesoplenty:orange_maple_leaves" -> "biomesoplenty:magenta_maple_leaves";
+            case "biomesoplenty:red_maple_leaves" -> "biomesoplenty:purple_maple_leaves";
+            default -> null;
+        };
+    }
+
     private static ForestBiomes wood(String namespace, String wood, double abundance) {
         return new ForestBiomes(namespace + ":" + wood + "_log", namespace + ":" + wood + "_leaves", abundance);
     }
