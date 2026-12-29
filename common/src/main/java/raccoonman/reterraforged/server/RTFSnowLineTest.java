@@ -35,7 +35,7 @@ public final class RTFSnowLineTest {
 	private RTFSnowLineTest() {
 	}
 
-	public record Result(int line, int variation, int top, int above, int snowyAbove, int below, int snowyBelow, int bare, int depthChecked, int depthRight, String layers) {
+	public record Result(int line, int variation, int top, int above, int snowyAbove, int below, int snowyBelow, int bare, int depthChecked, int depthRight, String layers, boolean substrateDepthOk) {
 		public double share() {
 			return this.above == 0 ? 0.0 : 100.0 * this.snowyAbove / this.above;
 		}
@@ -72,8 +72,9 @@ public final class RTFSnowLineTest {
 		int bestX = spawn.getX(), bestZ = spawn.getZ(), bestY = Integer.MIN_VALUE;
 		// Trails deliberately keeps warm summits bare. Find a cold summit by climate
 		// and elevation alone, before reading any blocks or deciding pass/fail.
-		if ((Object) rs instanceof RTFRandomState state && state.preset() != null
-				&& state.preset().miscellaneous().headwaters.trails() && state.generatorContext() != null) {
+		boolean trails = (Object) rs instanceof RTFRandomState active && active.preset() != null
+				&& active.preset().miscellaneous().headwaters.trails();
+		if (trails && (Object) rs instanceof RTFRandomState state && state.generatorContext() != null) {
 			var context = state.generatorContext();
 			var map = context.generator.getHeightmap();
 			var cell = new Cell();
@@ -109,6 +110,7 @@ public final class RTFSnowLineTest {
 		int high = snowLine.height + snowLine.variation, low = snowLine.height - snowLine.variation;
 		int above = 0, snowyAbove = 0, below = 0, snowyBelow = 0, bare = 0, depthChecked = 0, depthRight = 0;
 		// columns above the line by their number of snow layers
+		int banks = 0, dust = 0, bankRight = 0, dustRight = 0;
 		int[] layerCounts = new int[MiscellaneousSettings.SnowLine.MAX_DEPTH + 1];
 		List<String> wrong = new ArrayList<>();
 		Noise rand = (Object) rs instanceof RTFRandomState rtfState && rtfState.generatorContext() != null ? DecorateSnowFeature.randomNoise(rtfState.generatorContext()) : null;
@@ -133,6 +135,17 @@ public final class RTFSnowLineTest {
 							int ground = state.is(Blocks.SNOW) ? top - 1 : top;
 							int expected = rand == null ? 0 : DecorateSnowFeature.snowLineLayers(ground, pos.getX(), pos.getZ(), snowLine.height, snowLine.variation, snowLine.depth, snowLine.peakDepth, snowLine.depthRange, rand);
 							if (expected >= 2) {
+								// Trails only builds deep layers on packed snow. Vanilla frost
+								// may still leave one layer on the exposed ribs. Check both.
+								BlockState substrate = c.getBlockState(pos.setY(ground));
+								if (trails && !substrate.is(Blocks.SNOW_BLOCK)) {
+									expected = 1;
+									dust++;
+									if (layers == expected) dustRight++;
+								} else {
+									banks++;
+									if (layers == expected) bankRight++;
+								}
 								depthChecked++;
 								if (layers == expected) depthRight++;
 								else if (wrong.size() < 8) wrong.add(pos.toShortString() + " " + layers + "/" + expected + " " + state.getBlock().getDescriptionId());
@@ -152,6 +165,14 @@ public final class RTFSnowLineTest {
 		StringBuilder layers = new StringBuilder();
 		for (int i = 1; i < layerCounts.length; i++) layers.append(i == 1 ? "" : " ").append(i).append(':').append(layerCounts[i]);
 		if (!wrong.isEmpty()) layers.append("; wrong depth (layers/expected) at ").append(String.join(", ", wrong));
-		return new Result(snowLine.height, snowLine.variation, bestY, above, snowyAbove, below, snowyBelow, bare, depthChecked, depthRight, layers.toString());
+		boolean substrateDepthOk = true;
+		if (trails) {
+			RTFCommon.LOGGER.info("[Trails depth] snowbanks={}/{} dusting={}/{}", bankRight, banks, dustRight, dust);
+			// A large number of correct dustings must not hide missing deep snow.
+			boolean deepSummit = snowLine.peakDepth >= 2 && bestY > high + snowLine.depthRange;
+			substrateDepthOk = (!deepSummit || banks >= 50) && 100L * bankRight >= 95L * banks
+				&& 100L * dustRight >= 95L * dust;
+		}
+		return new Result(snowLine.height, snowLine.variation, bestY, above, snowyAbove, below, snowyBelow, bare, depthChecked, depthRight, layers.toString(), substrateDepthOk);
 	}
 }

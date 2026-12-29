@@ -31,3 +31,5 @@ Survey lakes across chunk boundaries, snow next to warm provinces, high banks an
 - The workflow now requires the procedural crown log. The old grove marker only fires for library placement, which Trails bypasses.
 
 The original 72-request surveys measured Fabric 5.02, NeoForge 7.88 and Fabric with providers 5.52 chunks/s on separate hosts. These rates include synchronous requests for neighbours already available. A 1,089-point provider height survey included 65 Trails biome samples. In-game rendering and visual quality still require client inspection.
+
+[Second survey](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/52450724129) found 15,354 snowy columns out of 15,354 eligible on a cold peak. It exposed a depth-test conflict. DecorateSnowFeature explicitly reserves deep snow for snow blocks in Trails. Vanilla can frost exposed stone with one layer. The revised diagnostic uses the supporting block to choose the expected depth, checks both classes separately at 95%, and requires at least 50 deep samples on a summit above the depth range. No terrain generation code changed in the diagnostic commits.
