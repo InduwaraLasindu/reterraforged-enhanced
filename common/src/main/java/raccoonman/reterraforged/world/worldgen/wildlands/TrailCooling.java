@@ -29,9 +29,15 @@ public final class TrailCooling {
             int y=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z);
             BlockPos p=new BlockPos(bx,y,bz);
             if (chunk.getBlockState(p).is(MAGMA_BLOCK) && chunk.getBlockState(p.below()).is(COBBLED_DEEPSLATE)) {
-                world.setBlock(p,LAVA.defaultBlockState(),2);
-                world.scheduleTick(p,net.minecraft.world.level.material.Fluids.LAVA,30);
-                world.scheduleTick(p,LAVA,delay(r,Field.unit(vent.salt(),bx,bz)));
+                double jitter=Field.unit(vent.salt(),bx,bz);
+                if(ctx.preset.miscellaneous().headwaters.hiking()) {
+                    // The magma bed stays sealed until the advancing front reaches this ring.
+                    world.scheduleTick(p,MAGMA_BLOCK,arrival(r,jitter));
+                } else {
+                    world.setBlock(p,LAVA.defaultBlockState(),2);
+                    world.scheduleTick(p,net.minecraft.world.level.material.Fluids.LAVA,30);
+                    world.scheduleTick(p,LAVA,delay(r,jitter));
+                }
                 if (r>.19 && r<.26 && !world.isOutsideBuildHeight(p.above(3))
                         && world.isEmptyBlock(p.above()) && world.isEmptyBlock(p.above(2))
                         && world.isEmptyBlock(p.above(3))) {
@@ -51,6 +57,9 @@ public final class TrailCooling {
         }
     }
 
+    static int arrival(double radius,double jitter) {
+        return 15+(int)(680*(radius-.155)+18*jitter);
+    }
     static int delay(double r,double jitter) {
         return 480+(int)(2200*(.63-r)+420*jitter);
     }
@@ -63,18 +72,26 @@ public final class TrailCooling {
         return grain<.50 ? COBBLESTONE : STONE;
     }
     public static void cool(ServerLevel level,BlockPos pos,Block scheduled) {
-        if (scheduled!=LAVA || level.dimension()!=Level.OVERWORLD
+        if ((scheduled!=LAVA && scheduled!=MAGMA_BLOCK) || level.dimension()!=Level.OVERWORLD
                 || !((Object)level.getChunkSource().randomState() instanceof RTFRandomState state)) return;
         var ctx=state.generatorContext();
         if(ctx==null || !ctx.preset.miscellaneous().headwaters.trails())return;
         var block=level.getBlockState(pos);
-        if (!block.is(LAVA) || !block.getFluidState().isSource()
-                || !level.getBlockState(pos.below()).is(COBBLED_DEEPSLATE))return;
+        if (!block.is(scheduled) || !level.getBlockState(pos.below()).is(COBBLED_DEEPSLATE))return;
+        if (scheduled==MAGMA_BLOCK && !ctx.preset.miscellaneous().headwaters.hiking())return;
+        if (scheduled==LAVA && !block.getFluidState().isSource())return;
         var map=ctx.generator.getHeightmap();
         int x=pos.getX(),z=pos.getZ();
         var vent=map.landforms().caldera.at(map,x,z);
         if(vent==null)return;
         double r=vent.distance(x,z);
-        if(active(vent,x,z,r))level.setBlock(pos,cooled(r,Field.unit(vent.salt()+92,x,z)).defaultBlockState(),3);
+        if(!active(vent,x,z,r))return;
+        if(scheduled==MAGMA_BLOCK) {
+            double jitter=Field.unit(vent.salt(),x,z);
+            if(level.setBlock(pos,LAVA.defaultBlockState(),3)) {
+                level.scheduleTick(pos,net.minecraft.world.level.material.Fluids.LAVA,30);
+                level.scheduleTick(pos,LAVA,delay(r,jitter)-arrival(r,jitter));
+            }
+        } else level.setBlock(pos,cooled(r,Field.unit(vent.salt()+92,x,z)).defaultBlockState(),3);
     }
 }

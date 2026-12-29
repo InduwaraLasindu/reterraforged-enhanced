@@ -73,18 +73,23 @@ public final class TrailBiomes {
     }
     // Domain warp a jittered Voronoi grid. A quarter of cells keep their native biome.
     public static int region(long seed,int x,int z) {
+        long key=regionKey(seed,x,z);
+        return (int)hash(seed+173,(int)(key>>32),(int)key)&7;
+    }
+    static long regionKey(long seed,int x,int z) {
         double u=(x+68*noise(seed+49,x,z,163)+13*noise(seed+59,x,z,37))/364;
         double v=(z+68*noise(seed+61,x,z,163)+13*noise(seed+82,x,z,37))/364;
         int a=(int)Math.floor(u),b=(int)Math.floor(v);
         double best=Double.POSITIVE_INFINITY;
-        int index=0;
+        long index=0;
         for(int i=a-1;i<=a+1;i++)for(int j=b-1;j<=b+1;j++){
             double dx=i+.19+.62*unit(seed+121,i,j)-u,dz=j+.19+.62*unit(seed+128,i,j)-v;
             double score=dx*dx+dz*dz;
-            if(score<best){best=score;index=(int)hash(seed+173,i,j)&7;}
+            if(score<best){best=score;index=((long)i<<32)|(j&0xffffffffL);}
         }
         return index;
     }
+    public boolean eligible(Holder<Biome> base) {return bands.containsKey(base.unwrapKey().orElse(null));}
     public Holder<Biome> pick(Holder<Biome> base,int index) {
         if(index>=6)return base;
         var row=bands.get(base.unwrapKey().orElse(null));

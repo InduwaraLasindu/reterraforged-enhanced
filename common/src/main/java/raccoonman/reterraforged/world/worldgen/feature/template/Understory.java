@@ -31,9 +31,12 @@ final class Understory {
         var cp = chunk.getPos();
         int cx = cp.getBlockX(0) >> 4, cz = cp.getBlockZ(0) >> 4;
         var tile = ctx.cache.provideAtChunk(cx, cz).getChunkReader(cx, cz);
+        var route=plan==null?null:plan.route;
+        int scenes=0;
         for (int i = 0; i < 256; i++) {
             int lx = i & 15, lz = i >> 4;
             int x = cp.getBlockX(lx), z = cp.getBlockZ(lz);
+            if (route!=null && route.path(x,z)) continue;
             double plant = unit(seed + 932, x, z), wood = unit(seed + 1147, x, z);
             boolean candidate = plan == null && !settings.watershed() && settings.enhancedTreeLibrary && wood < 0.031 * settings.treeDensity;
             if (!candidate && plant > 0.43 * Math.max(settings.grassDensity, settings.plantDensity)) continue;
@@ -50,6 +53,12 @@ final class Understory {
                     || !TrailBiomes.owned(holder))) continue;
             var habitat = TrailBiomes.site(holder);
             Province b = Province.of(holder, cell);
+            if (route!=null && scenes<2 && settings.plantDensity>0 && old.isAir() && !cell.terrain.isVolcano()
+                    && wood<(route.reserved(x,z)?.026:.009)*settings.plantDensity
+                    && TrailScenes.place(world,pos,base,b,habitat,route,cell.regionMoisture,cell.gradient,sea,seed)) {
+                scenes++;
+                continue;
+            }
             if (settings.headwaters.trails() && old.isAir() && settings.plantDensity>0
                     && TrailAssets.dress(world,pos,base,habitat,seed,plant/settings.plantDensity,
                         cell.gradient,cell.regionMoisture,cell.regionTemperature,sea,

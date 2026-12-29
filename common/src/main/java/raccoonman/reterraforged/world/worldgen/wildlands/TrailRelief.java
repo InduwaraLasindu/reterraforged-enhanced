@@ -21,6 +21,21 @@ public final class TrailRelief {
         return mix(line,Math.max(line,top+12),ramp(.48,.64,heat+.024*patch+.012*grains));
     }
 
+    // Fold a narrow crest into broad uplands. Preserve saddles and low foothills.
+    static double ridges(long seed,double x,double z,double land,double ceiling,
+                         double flow,double hardness,double dry) {
+        double gain=ramp(22,Math.max(76,.32*ceiling),land)*ramp(ceiling,ceiling*.78,land);
+        if(gain<=0)return land;
+        double warp=noise(seed+646,x,z,160);
+        double seam=Math.abs(noise(seed+647,x+warp*44,z-warp*31,237));
+        double rib=ramp(.32,.015,seam);
+        double fold=noise(seed+648,x+.25*z,z,59);
+        double lift=(rib*(.55+.45*hardness)+.16*fold)*(1-ramp(.16,.80,flow));
+        double cut=ramp(.16,.71,flow)*(.42+.25*fold);
+        double delta=gain*Math.min(84,ceiling*.085)*(lift-cut)*(1-.55*dry);
+        return Math.min(ceiling-1,land+delta);
+    }
+
     static boolean footpath(long seed,int x,int z,double slope,double wet,double drop) {
         if(slope>.33 || wet>.69 || drop>.52)return false;
         double contour=noise(seed+8121,x,z,127);

@@ -1,6 +1,7 @@
 package raccoonman.reterraforged.world.worldgen.biome;
 
 import java.util.Arrays;
+import raccoonman.reterraforged.world.worldgen.wildlands.HabitatMap;
 import raccoonman.reterraforged.world.worldgen.OverworldRegistries;
 import raccoonman.reterraforged.world.worldgen.wildlands.TrailBiomes;
 import java.util.Map;
@@ -52,6 +53,7 @@ public final class SwampHeights {
 
 	private final TrailBiomes trails;
     private final int seed;
+    private final HabitatMap habitats;
 
     public static java.util.Set<Holder<Biome>> possible(SwampHeights h, java.util.Set<Holder<Biome>> original) {
         return h == null || h.trails == null ? original : h.trails.expand(original);
@@ -76,6 +78,7 @@ public final class SwampHeights {
 	 */
 	public SwampHeights(GeneratorContext context, int maxAboveSea, boolean lowlands, boolean basinsOnly) {
 		this.seed = context.seed.root();
+        this.habitats=context.preset.miscellaneous().headwaters.hiking() ? new HabitatMap(seed) : null;
         this.trails = context.preset.miscellaneous().headwaters.trails()
             ? new TrailBiomes(java.util.Objects.requireNonNull(OverworldRegistries.get()).lookupOrThrow(Registries.BIOME)) : null;
         this.lookup = context.lookup;
@@ -113,12 +116,13 @@ public final class SwampHeights {
 	public Holder<Biome> limit(int quartX, int quartY, int quartZ, Holder<Biome> biome, Supplier<Holder<Biome>> pickAgain) {
         if (trails!=null && !TrailBiomes.owned(biome)) return biome;
 		Holder<Biome> chosen = resolve(quartX, quartY, quartZ, biome, pickAgain);
-        if (trails == null || !TrailBiomes.owned(chosen)) return chosen;
+        if (trails == null || !TrailBiomes.owned(chosen) || !trails.eligible(chosen)) return chosen;
         Columns c = columns.get();
         int slot = Columns.slot(quartX,quartZ);
         long key = PosUtil.pack(quartX,quartZ);
         if (c.regionKeys[slot] != key) {
-            c.region[slot] = TrailBiomes.region(seed,quartX << 2,quartZ << 2);
+            c.region[slot] = habitats==null ? TrailBiomes.region(seed,quartX << 2,quartZ << 2)
+                : habitats.select(lookup.getHeightmap(),quartX<<2,quartZ<<2);
             c.regionKeys[slot] = key;
         }
         return trails.pick(chosen,c.region[slot]);

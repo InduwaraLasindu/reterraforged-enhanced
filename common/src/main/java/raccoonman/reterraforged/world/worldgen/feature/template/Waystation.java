@@ -19,7 +19,22 @@ final class Waystation {
         int x = chunk.getPos().getBlockX(0), z = chunk.getPos().getBlockZ(0);
         int cx = x >> 4, cz = z >> 4, i = Math.floorDiv(cx,20), j = Math.floorDiv(cz,20);
         long salt = hash(world.getSeed()+93678,i,j);
-        if (Math.floorMod(cx,20) != 3+(int)(14*unit(salt,0,0))
+        boolean hiking=ctx.preset.miscellaneous().headwaters.hiking();
+        boolean south=false;
+        if (hiking) {
+            var map=ctx.generator.getHeightmap();
+            var route=map.landforms().route(map,x,z);
+            // Accept a junction along one porch edge, never across the foundation.
+            if(route==null || route.links()<2 || unit(salt+45,cx,cz)>.14)return;
+            boolean north=false;
+            for(int k=3;k<=12;k++){
+                north|=route.path(x+k,z+1);
+                south|=route.path(x+k,z+14);
+            }
+            if(!north && !south)return;
+            for(int u=3;u<=12;u++)for(int v=3;v<=12;v++)
+                if(route.path(x+u,z+v))return;
+        } else if (Math.floorMod(cx,20) != 3+(int)(14*unit(salt,0,0))
                 || Math.floorMod(cz,20) != 3+(int)(14*unit(salt,1,0))) return;
         var cell = ctx.cache.provideAtChunk(cx,cz).getChunkReader(cx,cz).getCell(8,8);
         if (cell.terrain.isVolcano() || cell.erosionMask || cell.riverMask < 0.58 || cell.gradient > 0.21) return;
@@ -27,7 +42,8 @@ final class Waystation {
         BlockPos middle = new BlockPos(x+8,y,z+8);
         if (y < ctx.levels.waterY+3 || world.isOutsideBuildHeight(middle.above(9))) return;
         var biome = world.getBiome(middle);
-        if (!biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) return;
+        if (hiking ? !raccoonman.reterraforged.world.worldgen.wildlands.TrailBiomes.owned(biome)
+                : !biome.unwrapKey().map(k -> k.identifier().getNamespace().equals("minecraft")).orElse(false)) return;
         var home = Province.of(biome,cell);
         boolean sand = home == Province.DESERT || home == Province.MESA;
         boolean cold = home == Province.PINE || home == Province.ICE;
@@ -35,7 +51,7 @@ final class Waystation {
         boolean ruin = unit(salt,2,1) < 0.27;
         int highest = y, lowest = y;
         int[][] floor = new int[16][16];
-        boolean turn = unit(salt,0,4) < 0.5;
+        boolean turn = hiking ? !south : unit(salt,0,4) < 0.5;
         // Validate the whole construction and both approaches before the first write.
         for (int v=1; v<=14; v++) for (int u=1;u<=14;u++) {
             int a = turn ? 15-u : u, b = turn ? 15-v : v;
@@ -45,11 +61,13 @@ final class Waystation {
             if (highest-lowest > 2) return;
             floor[u][v] = h;
             BlockPos p = new BlockPos(x+a,h,z+b);
+            if (hiking && (!raccoonman.reterraforged.world.worldgen.wildlands.TrailBiomes.owned(world.getBiome(p))
+                    || !world.getBlockState(p.below()).isFaceSturdy(world,p.below(),net.minecraft.core.Direction.UP))) return;
             var state = world.getBlockState(p);
             if (!world.ensureCanWrite(p) || !state.getFluidState().isEmpty()
                     || !state.isFaceSturdy(world,p,net.minecraft.core.Direction.UP)
                     || !(state.is(GRASS_BLOCK) || state.is(DIRT) || state.is(PODZOL) || state.is(COARSE_DIRT)
-                    || state.is(SAND) || state.is(RED_SAND) || state.is(STONE) || state.is(SANDSTONE))) return;
+                    || hiking && (state.is(GRAVEL) || state.is(ROOTED_DIRT) || state.is(ANDESITE)) || state.is(SAND) || state.is(RED_SAND) || state.is(STONE) || state.is(SANDSTONE))) return;
             for (int dy=1;dy<=8;dy++) {
                 var old = world.getBlockState(p.above(dy));
                 if (!old.isAir() && !old.is(SHORT_GRASS) && !old.is(FERN)) return;

@@ -57,6 +57,7 @@ public final class ForestDecoration {
     private final GeneratorContext context;
     private final Tile.Chunk cells;
     private final List<Site> sites;
+    final raccoonman.reterraforged.world.worldgen.wildlands.TrailNetwork.Plan route;
     private final byte[] structures = new byte[9];
     private static final int[] WATER_RINGS = {1, 2, 4, 7, 10, 14};
     private final byte[] distances = new byte[16];
@@ -103,6 +104,8 @@ public final class ForestDecoration {
         this.engine = new TreePlacementEngine(level.getSeed(), settings.treeDensity, settings.forestSpacing,
             settings.forestClearings, settings.forestVariation, settings.oldGrowthRarity, settings.forestEdges,
             settings.epic() ? settings.epicScale : 1);
+        var map=ctx.generator.getHeightmap();
+        this.route=settings.headwaters.hiking() ? map.landforms().route(map,cx<<4,cz<<4) : null;
         this.sites = engine.plan(cx, cz);
     }
 
@@ -167,6 +170,7 @@ public final class ForestDecoration {
 
     private int stage(Site site, BlockPos pos, double suitability) {
         int x = site.x(), z = site.z();
+        if (route!=null && route.reserved(x,z)) return -1;
         var cell = cells.getCell(x & 15, z & 15);
         if (cell == null || cell.isAbsent() || cell.terrain.isVolcano()
                 || level.isOutsideBuildHeight(pos) || level.isOutsideBuildHeight(pos.below())
@@ -352,6 +356,7 @@ public final class ForestDecoration {
                     continue;
                 }
             }
+            if (route!=null && route.reserved(site.x(),site.z())) continue;
             boolean trails = settings.headwaters.trails();
             if ((biome.is(Biomes.BEACH) || trails && pos.getY() <= sea+4 && pos.getY() >= sea)
                     && level.getBlockState(pos.below()).is(Blocks.SAND)) {

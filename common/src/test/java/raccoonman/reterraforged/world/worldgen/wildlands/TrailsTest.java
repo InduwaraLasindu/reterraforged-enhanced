@@ -25,6 +25,14 @@ class TrailsTest {
             assertEquals(vent.run(-1700,560,100.0/radius),vent.run(-1700,560-1e-9,100.0/radius),1e-6);
         }
     }
+    @Test void frontsOpenFromSummitToFoot() {
+        assertTrue(TrailCooling.arrival(.155,1)<TrailCooling.arrival(.26,0));
+        assertTrue(TrailCooling.arrival(.26,1)<TrailCooling.arrival(.58,0));
+        for(int i=155;i<=580;i++){
+            double r=i*.001;
+            assertTrue(TrailCooling.delay(r,0)-TrailCooling.arrival(r,1)>200);
+        }
+    }
     @Test void coolingOrder() {
         assertTrue(TrailCooling.delay(.58,1)<TrailCooling.delay(.155,0));
         assertTrue(TrailCooling.delay(.58,0)>30);

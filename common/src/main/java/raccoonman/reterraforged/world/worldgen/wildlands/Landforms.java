@@ -16,11 +16,26 @@ public final class Landforms {
     private final double poolScale;
     private final boolean living;
     final Caldera caldera;
+    private final TrailNetwork network;
+    public TrailNetwork.Plan route(Heightmap map,int x,int z) {
+        if(network==null)return null;
+        Cell probe=new Cell();
+        return network.at(x,z,(px,pz)->{
+            map.applyGroundColumn(probe.reset(),px,pz);
+            int y=levels.scale(probe.height);
+            if(y<=levels.waterY+2 || y>=ceiling || probe.terrain.isVolcano() ||
+                probe.terrain.isSubmerged() || probe.terrain.isWetland() || probe.riverMask<.47)
+                return Integer.MIN_VALUE;
+            var b=basin(map,px,pz);
+            return b.water()>0 && b.distance(px,pz)<1.16 ? Integer.MIN_VALUE : y;
+        });
+    }
     private final AtomicReferenceArray<Gradient> slopes = new AtomicReferenceArray<>(4096);
     private final AtomicReferenceArray<Basin> bowls = new AtomicReferenceArray<>(1024);
 
     public Landforms(long seed, Levels levels, int worldHeight, int level, Headwaters profile) {
         this.uplands = level == 0 ? null : new Uplands(seed, level, worldHeight, profile);
+        network=profile.hiking() ? new TrailNetwork(seed) : null;
         this.seed = seed;
         this.living = level > 0 && profile.living();
         this.poolScale = level > 0 ? 1 + (level - 1) * 0.013 : 1;

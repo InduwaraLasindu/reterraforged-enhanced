@@ -156,7 +156,7 @@ jobs:
           python3 tools/checkwildlands.py "$LOADER"
           python3 tools/mosaic-atlas.py "run/server-$LOADER"
           unzip -p "run/server-$LOADER/reterraforged-preset.zip" '*preset.json' > /tmp/preset.json
-          python3 -c "import json; assert json.load(open('/tmp/preset.json'))['miscellaneous']['headwaters']['revision']==6"
+          python3 -c "import json; assert json.load(open('/tmp/preset.json'))['miscellaneous']['headwaters']['revision']==7"
           grep -F '[RTF grove]' "run/server-$LOADER/console.log"
           grep -F '[RTF Highlands] Surface sampling active' "run/server-$LOADER/console.log"
       - uses: actions/upload-artifact@v7

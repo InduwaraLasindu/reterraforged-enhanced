@@ -133,7 +133,9 @@ final class Uplands {
         if (!profile.living() || worn <= 5 || profile.erosion() == 0) return worn;
         double carved = Succession.relief(seed,x,z,worn,top-sea,Math.max(dry,mesa),Math.max(cone,volcanic),
             soil,profile.erosion()*0.01);
-        return profile.mosaic() ? Mosaic.land(carved, top-sea, Math.max(dry,mesa),
+        double land=profile.mosaic() ? Mosaic.land(carved, top-sea, Math.max(dry,mesa),
             Math.max(cone,volcanic), soil, profile.erosion()*0.01) : carved;
+        if (!profile.hiking() || land<18 || cone>.4 || volcanic>.5)return land;
+        return TrailRelief.ridges(seed,x,z,land,top-sea,soil.flow(),soil.hard(),Math.max(dry,mesa));
     }
 }

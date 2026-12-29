@@ -24,9 +24,19 @@ public class TrailBenchmark {
                 System.out.println("batch 1/4 terrain digest "+actual);
             }
             long start=System.nanoTime();
-            for(int i=0;i<16;i++) gen.generate(2*i-11,i+8).join();
+            int chunks=0;
+            for(int i=0;i<16;i++) {
+                var tile=gen.generate(2*i-11,i+8).join();
+                int width=tile.getChunksSize().size();
+                chunks+=width*width;
+                if(trails && args.length>0 && args[0].equals("routes")) {
+                    var map=gen.getHeightmap();
+                    for(int z=0;z<width;z++)for(int x=0;x<width;x++)
+                        map.landforms().route(map,tile.getBlockX()+16*x,tile.getBlockZ()+16*z);
+                }
+            }
             long elapsed=System.nanoTime()-start;
-            System.out.printf("Terrain %s chunks=%d seconds=%.3f chunks/s=%.2f%n",trails?"Trails":"Alpine",1024,elapsed/1e9,1024e9/elapsed);
+            System.out.printf("Terrain %s chunks=%d seconds=%.3f chunks/s=%.2f%n",trails?"Trails":"Alpine",chunks,elapsed/1e9,chunks*1e9/elapsed);
         }
     }
 

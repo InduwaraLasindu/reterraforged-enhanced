@@ -32,6 +32,19 @@ class TrailReliefTest {
         assertEquals(200,TrailRelief.snow(200,500,.29,1,1));
         assertTrue(TrailRelief.snow(200,500,.68,-1,-1)>500);
     }
+    @Test void habitatSuitability() {
+        assertEquals(3,HabitatMap.choose(1,.47,.7,86,-13,.9));
+        assertEquals(0,HabitatMap.choose(5,.8,.22,15,-2,.7));
+        assertEquals(5,HabitatMap.choose(4,.55,.54,14,4,.21));
+        assertEquals(7,HabitatMap.choose(7,.45,.21,76,-18,.6));
+    }
+    @Test void foothillsAndSummits() {
+        for(int i=-512;i<=512;i++){
+            assertEquals(20,TrailRelief.ridges(4,i,35,20,450,.5,.5,0));
+            double peak=TrailRelief.ridges(4,i,35,352,450,.23,.68,0);
+            assertTrue(peak>290 && peak<450);
+        }
+    }
     @Test void pathsAvoidCliffsAndMarshes() {
         int count=0;
         for(int x=-128;x<128;x++)for(int z=-128;z<128;z++) {

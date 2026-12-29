@@ -25,6 +25,7 @@ public final class WildSurface {
     private final Function<BlockPos, Holder<Biome>> biomes;
     private final BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
     private final Landforms.Basin lake;
+    private final TrailNetwork.Plan route;
     private final Caverns caves;
     private final boolean epic;
     private final int level;
@@ -65,6 +66,7 @@ public final class WildSurface {
         headwaters = ctx.preset.miscellaneous().watershed();
         patchScale = profile.patchSize() / 100.0;
         int ox = cp.getBlockX(0), oz = cp.getBlockZ(0);
+        route=map.landforms().route(map,ox,oz);
         lake = map.landforms().basin(map, ox, oz);
         epic = ctx.preset.miscellaneous().epic();
         level = ctx.preset.miscellaneous().epicScale;
@@ -510,7 +512,14 @@ public final class WildSurface {
             skin=h<=1 ? SAND : GRASS_BLOCK;
             base=h<=1 ? SANDSTONE : DIRT;
         }
-        if (profile.trails() && !river && !coast && !bank && !submerged && h>4 && bed<line
+        if (route!=null && route.path(x,z) && !submerged && !river && !bank
+                && h>2 && bed<line && slope<.76 && !cell.terrain.isWetland()) {
+            skin=desert ? (mesa ? RED_SANDSTONE : SANDSTONE)
+                : crag || slope>.41 ? ANDESITE : grains>.31 ? GRAVEL : patch<-.18 ? ROOTED_DIRT : COARSE_DIRT;
+            if (skin==GRAVEL && !ground(read(bed-1))) skin=COARSE_DIRT;
+            depth=1;
+            bands=false;
+        } else if (route==null && profile.trails() && !river && !coast && !bank && !submerged && h>4 && bed<line
                 && (skin==GRASS_BLOCK || skin==PODZOL) && cell.riverMask>.68
                 && TrailRelief.footpath(seed,x,z,slope,damp,Math.abs(hollow))) {
             skin=grains>.34 ? GRAVEL : patch<-.1 ? ROOTED_DIRT : COARSE_DIRT;
