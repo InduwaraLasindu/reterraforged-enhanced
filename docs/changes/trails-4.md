@@ -33,3 +33,15 @@ Survey lakes across chunk boundaries, snow next to warm provinces, high banks an
 The original 72-request surveys measured Fabric 5.02, NeoForge 7.88 and Fabric with providers 5.52 chunks/s on separate hosts. These rates include synchronous requests for neighbours already available. A 1,089-point provider height survey included 65 Trails biome samples. In-game rendering and visual quality still require client inspection.
 
 [Second survey](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/52450724129) found 15,354 snowy columns out of 15,354 eligible on a cold peak. It exposed a depth-test conflict. DecorateSnowFeature explicitly reserves deep snow for snow blocks in Trails. Vanilla can frost exposed stone with one layer. The revised diagnostic uses the supporting block to choose the expected depth, checks both classes separately at 95%, and requires at least 50 deep samples on a summit above the depth range. No terrain generation code changed in the diagnostic commits.
+
+## Final validation • 29 December 2026
+
+[Run 52452205391](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/52452205391) passed all four jobs for commit 6409461e. Use these clean artifacts in place of the early overlays. Both verified jars passed all 195 common tests per loader. Each standalone server passed 54 checks including 6,866 correct snowbank depths and 8,468 correct dustings at the cold summit near X −7048 Z 12548. Seed 20261013, fresh Trails preset, scale 3.
+
+| Server | 72 synchronous FULL requests in chunks/s |
+| --- | ---: |
+| Fabric | 7.14 |
+| NeoForge | 4.87 |
+| Fabric with TerraBlender and Biomes O' Plenty | 5.37 |
+
+These measurements can include previously generated chunks, vary across hosts and do not rank loaders. The isolated terrain and route planner measured 646.93 and 640.54 chunks/s. The provider job logged procedural redwood and fir placements. Of 18,432 paired ground samples, 114 had different materials including 36 with different ground heights, concentrated in dappled forest and bamboo jungle. Those figures describe sampled ground after removing leaves and logs. They do not establish block parity. The structure suite was skipped. Client visual checks and the wider mod matrix are outstanding.
