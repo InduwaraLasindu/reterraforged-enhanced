@@ -5,6 +5,56 @@ change a roadmap ID and mention the old and new methods in plain language.
 
 ## Current development
 
+### 26.4 terrain continuity and SeedGen testing
+
+**Short SeedGen runs on 1.21.11, 26.2 and 26.3** — The [earlier run](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48712965636)
+could miss DH completions below the first 250-section log entry. The test now samples the add-on's success
+counter and distinguishes populated Voxy tiles from attempts. Idle Architectury workers can retire during
+26.2 and 26.3 development tests so they need not keep the JVM open after capture. The reporting tests cover
+empty output, mixed dimensions, software rendering and duplicate batches. The four live clients still need
+verification. These changes affect the test harness only and leave player saves and shipped mods unchanged.
+
+**SeedGen compatibility on the game branches** — [1.21.11](https://github.com/InduwaraLasindu/reterraforged-enhanced/commit/f35cad3c4760aa83717ffe5d263fd96bd8a69cfc)
+recovers a missing DH biome ID only when the destination registry contains its key.
+[26.3](https://github.com/InduwaraLasindu/reterraforged-enhanced/compare/ad44d58...e70a15e)
+passes the top-level feature to Minecraft's biome check when SeedGen paints filtered features, including
+sand, gravel and clay. Both fixes are client-only and require both mods. They leave real chunks and
+saves unchanged. [26.2](https://github.com/InduwaraLasindu/reterraforged-enhanced/commit/03e8c4ff1dd5d09e6d8efce8450584ef25241265)
+and 1.21.11 now use the 26.3 foreground check instead of relying on a fixed delay alone. Check the
+client logs for missing chunks, omitted features and invalid biome IDs. Use the [GPU check](../PLAYTEST.md#review-a-change)
+for hardware verification. The standard runs cover both loaders on
+[1.21.11](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48727531889),
+[26.2](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48727539550) and
+[26.3](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48728140315).
+
+**Terrain on 26.4 · COM-01** — The old code wrote sampled columns in 26.3 order. Minecraft 26.4 stores the
+horizontal axes in the opposite order, which broke slopes and river channels at chunk borders. The
+[correction](https://github.com/InduwaraLasindu/reterraforged-enhanced/pull/4) uses the game's own volume
+index. Compare the [before](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48627818970/attempts/2)
+and [after](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48636833301) mountain and
+river captures on seed `20261013`, Default. Fabric and NeoForge each passed 51 server checks with zero mismatches
+across 291 terrain columns. All 1,413 sampled rows matched between loaders. Each client completed 43 captures,
+including the preset editor, before a development shutdown watchdog fired. The [merged build](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48708052707)
+passed both loaders, minimum Fabric, parity and preset exchange. Existing preview chunks keep their blocks.
+Use a fresh world to see the whole correction. Back up older saves before exploring new terrain.
+
+**Rock layers on 26.3** — A [NeoForge client](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48707983408/job/149723913440)
+crashed when a second chunk tried to initialize rock layers on the same thread. The
+[cache change](https://github.com/InduwaraLasindu/reterraforged-enhanced/commit/4d3a02f6069f0d64a041af1addf8bbece0e24b9e)
+creates missing layers outside the map and shares the first completed result. The old method reproduced the
+exception in isolation. The new method passed the nested request and 800 concurrent requests in a standalone
+Java check. No random inputs, saved blocks or preset formats changed. The [26.3 build](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48709610339)
+passed both loaders, existing worlds, fingerprints, parity and preset exchange. The [NeoForge client](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48710033062/job/149730761304)
+completed the nested test and opened the world. The distant render still needs independent verification.
+
+**LOD testing on 1.21.11 and 26.1.2 through 26.3** — Earlier tests could show ordinary chunks even when
+SeedGen failed. The [separate profiles](../PLAYTEST.md#compare-seedgen-with-real-terrain) verify the installed
+files and require positive generation counts. The far view now precedes the close view at a river away from
+previous camera positions. These test-only settings leave player worlds unchanged. Software graphics and
+shutdown issues appear separately in the reports. See the [compatibility record](../COMPATIBILITY.md).
+
+### Earlier development
+
 | Game line | Before | Current method | Advantage and evidence |
 | --- | --- | --- | --- |
 | 26.4, [COM-01](../roadmap/10-compatibility.md#com-01-minecraft-264-port-completion) | The 26.3 generator used a separate surface step and older biome resolver, preview texture and NeoForge editor APIs. | Use the 26.4 terrain builder, explicit vertical anchors and upscaling, the new noise biome resolver and preview textures, and a shared preset-editor hook. | Retains the terrain pipeline and the editor entry point on the new Minecraft line. Fabric, minimum Fabric and NeoForge each passed 50 dedicated-server checks. Both loaders generated identical sampled worlds and each opened the other’s Default preset export. Client preview verification and 26.3-to-26.4 save migration remain open. [26.4 CI](https://github.com/InduwaraLasindu/reterraforged-enhanced/actions/runs/48575316174) |
