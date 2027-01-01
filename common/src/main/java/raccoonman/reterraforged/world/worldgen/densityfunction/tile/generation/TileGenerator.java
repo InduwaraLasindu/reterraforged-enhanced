@@ -69,7 +69,18 @@ public class TileGenerator {
 	}
 
 	// the tile's chunks in batchCount x batchCount batches on the generation threads, then the filters (erosion, smoothing)
-	private CompletableFuture<Tile> generate(Tile tile, float zoom, float translateX, float translateZ, boolean applyOptionalFilters, BooleanSupplier cancelled) {
+	public CompletableFuture<Tile> generatePreview(int x,int z,int zoom,BooleanSupplier cancelled,
+            java.util.function.IntConsumer progress) {
+        float half=this.tileSizeBlocks.size()*zoom/2.0F;
+        return generate(makeTile(0,0),zoom,x-half,z-half,false,cancelled,progress);
+    }
+
+    private CompletableFuture<Tile> generate(Tile tile, float zoom, float translateX, float translateZ, boolean applyOptionalFilters, BooleanSupplier cancelled) {
+        return generate(tile,zoom,translateX,translateZ,applyOptionalFilters,cancelled,null);
+    }
+
+    private CompletableFuture<Tile> generate(Tile tile, float zoom, float translateX, float translateZ, boolean applyOptionalFilters, BooleanSupplier cancelled,java.util.function.IntConsumer progress) {
+        var finished=progress==null?null:new java.util.concurrent.atomic.AtomicInteger();
 		// a cell per block on whole blocks (the world's tiles, a preview at zoom 1): the columns a float does not hold are
 		// interpolated in a world of generation version 1 (FarColumns), as WorldLookup does
 		boolean blockColumns = this.heightmap.farColumns() && zoom == 1.0F && translateX == (int) translateX && translateZ == (int) translateZ;
@@ -85,11 +96,13 @@ public class TileGenerator {
 					if (cancelled.getAsBoolean()) {
 						throw new CancellationException(CANCELLED);
 					}
-					int maxX = Math.min(this.tileSizeChunks.total(), chunkX + this.batchSize);
+					try {
+                    int maxX = Math.min(this.tileSizeChunks.total(), chunkX + this.batchSize);
 					int maxZ = Math.min(this.tileSizeChunks.total(), chunkZ + this.batchSize);
 					for (int cZ = chunkZ; cZ < maxZ; cZ++) {
 						for (int cX = chunkX; cX < maxX; cX++) {
-							Chunk chunk = tile.getChunkWriter(cX, cZ);
+							if(progress!=null && cancelled.getAsBoolean())throw new CancellationException(CANCELLED);
+                            Chunk chunk = tile.getChunkWriter(cX, cZ);
 							int blockX = chunk.getBlockX() + offsetX;
 							int blockZ = chunk.getBlockZ() + offsetZ;
 							if (blockColumns && (FarColumns.reaches(blockX, blockX + 15) || FarColumns.reaches(blockZ, blockZ + 15))) {
@@ -114,7 +127,14 @@ public class TileGenerator {
 							}
 						}
 					}
-					CellSampler.clearThreadLocalCache();
+					} finally {
+                        CellSampler.clearThreadLocalCache();
+                    }
+                    if(progress!=null) {
+                        synchronized(finished) {
+                            progress.accept(100*finished.incrementAndGet()/futures.length);
+                        }
+                    }
 				}, ThreadPools.WORLD_GEN);
 			}
 		}

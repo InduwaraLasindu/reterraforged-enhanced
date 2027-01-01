@@ -27,7 +27,8 @@ public final class Hillslope {
     private final AtomicReferenceArray<Height> heights = new AtomicReferenceArray<>(32768);
     private final AtomicReferenceArray<Node> nodes = new AtomicReferenceArray<>(16384);
     private final Source source;
-    private final int pitch, steps;
+    final int pitch, steps;
+    volatile DrainagePlan plan;
     private final long seed;
     private final double strength;
 
@@ -43,7 +44,7 @@ public final class Hillslope {
         return ramp(-0.75, 0.75, noise(seed + 732, x, z, 376) + 0.23 * noise(seed - 27, x, z, 89));
     }
 
-    private double height(int i, int j) {
+    double height(int i, int j) {
         int slot = (int)hash(seed + 98133, i, j) & (heights.length() - 1);
         Height a = heights.get(slot);
         if (a != null && a.i == i && a.j == j) return a.h;
@@ -100,10 +101,23 @@ public final class Hillslope {
         return strength * ramp(0, 12, receiver) * Math.min(available * 0.19, Math.min(4, l.loose + power));
     }
 
+    byte direction(int i,int j) {
+        Link l=link(i,j);
+        return (byte)((l.dj+1)*3+l.di+1);
+    }
+
     public Soil node(int i, int j) {
         int slot = (int)hash(seed + 9021, i, j) & (nodes.length() - 1);
         Node a = nodes.get(slot);
         if (a != null && a.i == i && a.j == j) return a.soil;
+        DrainagePlan prepared=plan;
+        if(prepared!=null) {
+            Soil saved=prepared.lookup(i,j);
+            if(saved!=null) {
+                nodes.set(slot,new Node(i,j,saved));
+                return saved;
+            }
+        }
         Link l = link(i, j);
         double q = flow(l, steps), receive = 0;
         for (int v = -1; v <= 1; v++) for (int u = -1; u <= 1; u++) {

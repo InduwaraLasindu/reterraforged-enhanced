@@ -48,7 +48,7 @@ public record Climate(int randomSeed, Noise offsetX, Noise offsetZ, int offsetDi
 		WorldSettings worldSettings = preset.world();
 		ClimateSettings climateSettings = preset.climate();
 		
-		ClimateModule biomeNoise = new ClimateModule(context.seed, continent, worldSettings.controlPoints, climateSettings, context.levels, context.preset.miscellaneous().headwaters.trails());
+		ClimateModule biomeNoise = new ClimateModule(context.seed, continent, worldSettings.controlPoints, climateSettings, context.levels, preset.miscellaneous().headwaters.trails(), preset.miscellaneous().headwaters.continuousClimate());
 		Levels levels = context.levels;
 		int randSeed = context.seed.next();
 		

@@ -30,7 +30,12 @@ public final class TrailNetwork {
         drafts.set(i,d);
         return d;
     }
-    public TrailNetwork(long seed) { this.seed=seed; }
+    private final boolean meander;
+    public TrailNetwork(long seed) { this(seed,false); }
+    TrailNetwork(long seed,boolean meander) {
+        this.seed=seed;
+        this.meander=meander;
+    }
 
     @FunctionalInterface public interface Ground {
         // MIN_VALUE denotes a lake, channel, ocean or unsafe volcanic area.
@@ -51,7 +56,7 @@ public final class TrailNetwork {
             int u=px-x,v=pz-z;
             return u>=0 && v>=0 && u<SIDE && v<SIDE && bits.get(v*SIDE+u);
         }
-        private void trace(int[] path,BitSet flexible,long seed) {
+        private void trace(int[] path,BitSet flexible,long seed,boolean meander) {
             // Ease bends only on open ground. Steep saddles and the shared gates are fixed.
             double[] us=new double[path.length],vs=new double[path.length];
             for(int i=0;i<path.length;i++) {
@@ -60,6 +65,14 @@ public final class TrailNetwork {
                 vs[i]=v;
                 if(!flexible.get(p))continue;
                 double freedom=ramp(0,24,Math.min(Math.min(u,v),Math.min(SIDE-u,SIDE-v)));
+                if(meander) {
+                    // Shorter secondary bends only inside the surveyed 3x3 clearance.
+                    // A shared gate or a narrow saddle cannot move.
+                    double free=ramp(0,16,Math.min(Math.min(u,v),Math.min(SIDE-u,SIDE-v)));
+                    us[i]+=free*(2.7*noise(seed+633,x+u,z+v,22)+3.7*Math.sin((z+v)*.17+2.6*noise(seed+637,x+u,z+v,44)));
+                    vs[i]+=free*(2.7*noise(seed+635,x+u,z+v,22)+3.7*Math.sin((x+u)*.19+2.6*noise(seed+639,x+u,z+v,42)));
+                    continue;
+                }
                 us[i]+=freedom*5.5*noise(seed+633,x+u,z+v,19);
                 vs[i]+=freedom*5.5*noise(seed+635,x+u,z+v,19);
             }
@@ -108,7 +121,7 @@ public final class TrailNetwork {
             if(neighbour.paths[side^2]==null || neighbour.passes[side^2]!=d.passes[side])continue;
             plan.passes[side]=d.passes[side];
             plan.links++;
-            plan.trace(path,d.flexible,seed);
+            plan.trace(path,d.flexible,seed,meander);
         }
         cache.set(index,plan);
         return plan;

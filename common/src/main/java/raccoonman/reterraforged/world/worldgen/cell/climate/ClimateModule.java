@@ -44,11 +44,16 @@ public class ClimateModule {
 	private final Levels levels;
 	
 	public ClimateModule(Seed seed, Continent continent, WorldSettings.ControlPoints controlPoints, ClimateSettings climateSettings, Levels levels) {
-		this(seed,continent,controlPoints,climateSettings,levels,false);
+		this(seed,continent,controlPoints,climateSettings,levels,false,false);
     }
 
     private final ThreadLocal<ClimateGrid> grid;
+    private final boolean continuousClimate;
     ClimateModule(Seed seed, Continent continent, WorldSettings.ControlPoints controlPoints, ClimateSettings climateSettings, Levels levels, boolean trails) {
+        this(seed,continent,controlPoints,climateSettings,levels,trails,false);
+    }
+    ClimateModule(Seed seed, Continent continent, WorldSettings.ControlPoints controlPoints, ClimateSettings climateSettings, Levels levels, boolean trails, boolean continuousClimate) {
+        this.continuousClimate = continuousClimate;
         grid=trails ? ThreadLocal.withInitial(ClimateGrid::new) : null;
         int biomeSize = climateSettings.biomeShape.biomeSize;
 		
@@ -161,12 +166,17 @@ public class ClimateModule {
 		cell.regionTemperature = region.temperature;
         if (grid!=null) grid.get().apply(cell,x*4,z*4);
 		cell.macroBiomeId = region.macroBiome;
-		float continentEdge = region.continentEdge;
+		// A region center changes abruptly at Voronoi edges. Reuse the original
+		// column even when the biome lookup is warped a second time.
+		float continentEdge = continuousClimate ? cell.continentEdge : region.continentEdge;
 		if (mask) {
 			cell.biomeRegionEdge = this.edgeValue(edgeDistance, edgeDistance2);
 			this.modifyTerrain(cell, continentEdge);
 		}
-		cell.regionMoisture = this.modifyMoisture(cell.regionMoisture, continentEdge);
+		// Below the configured deep-ocean contour, skipped and ordinary
+		// continental cells supply the same maritime moisture boost.
+		float maritime = continuousClimate ? Math.max(continentEdge, controlPoints.deepOcean) : continentEdge;
+		cell.regionMoisture = this.modifyMoisture(cell.regionMoisture, maritime);
 
 		cell.biome = BiomeType.get(cell.regionTemperature, cell.regionMoisture);
 		cell.regionTemperature = this.modifyTemp(cell.height, cell.regionTemperature, originalX, originalZ);

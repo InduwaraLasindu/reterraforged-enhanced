@@ -1,4 +1,10 @@
 {
+  "reterraforged.gui.enum.rendermode.watershed": "Einzugsgebiet",
+  "reterraforged.gui.enum.rendermode.watershed.tooltip": "Relief, Schnee und Bewuchs um die Kartenmitte. Zum Verschieben ziehen, zum Zoomen scrollen.",
+  "reterraforged.gui.enum.rendermode.runoff": "Abfluss",
+  "reterraforged.gui.enum.rendermode.runoff.tooltip": "Je dunkler das Blau, desto mehr Wasser fließt hier zusammen.",
+  "reterraforged.gui.enum.rendermode.forest_potential": "Waldpotenzial",
+  "reterraforged.gui.enum.rendermode.forest_potential.tooltip": "Grün zeigt geeignete Waldstandorte anhand von Feuchte, Höhe und Hangneigung.",
   "biome.reterraforged.rye_downs": "Rye Downs",
   "biome.reterraforged.bracken_fields": "Bracken Fields",
   "biome.reterraforged.buttercup_vale": "Buttercup Vale",

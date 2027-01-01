@@ -1,4 +1,10 @@
 {
+  "reterraforged.gui.enum.rendermode.watershed": "流域",
+  "reterraforged.gui.enum.rendermode.watershed.tooltip": "预先计算地图中心附近的径流，显示地形、积雪和植被。拖动平移，滚轮缩放。",
+  "reterraforged.gui.enum.rendermode.runoff": "径流",
+  "reterraforged.gui.enum.rendermode.runoff.tooltip": "蓝色越深，汇集的径流越多。",
+  "reterraforged.gui.enum.rendermode.forest_potential": "森林潜力",
+  "reterraforged.gui.enum.rendermode.forest_potential.tooltip": "绿色表示根据湿度、海拔和坡度估算的森林覆盖潜力。",
   "biome.reterraforged.rye_downs": "Rye Downs",
   "biome.reterraforged.bracken_fields": "Bracken Fields",
   "biome.reterraforged.buttercup_vale": "Buttercup Vale",

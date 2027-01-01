@@ -1,4 +1,10 @@
 {
+  "reterraforged.gui.enum.rendermode.watershed": "유역",
+  "reterraforged.gui.enum.rendermode.watershed.tooltip": "지도 중심 주변의 지형, 눈, 식생을 표시합니다. 드래그하여 이동하고 휠로 확대하거나 축소하세요.",
+  "reterraforged.gui.enum.rendermode.runoff": "유출량",
+  "reterraforged.gui.enum.rendermode.runoff.tooltip": "파란색이 진할수록 모이는 물의 양이 많습니다.",
+  "reterraforged.gui.enum.rendermode.forest_potential": "산림 적합도",
+  "reterraforged.gui.enum.rendermode.forest_potential.tooltip": "습도, 고도, 경사를 바탕으로 숲이 자라기 좋은 곳을 녹색으로 표시합니다.",
   "biome.reterraforged.rye_downs": "Rye Downs",
   "biome.reterraforged.bracken_fields": "Bracken Fields",
   "biome.reterraforged.buttercup_vale": "Buttercup Vale",

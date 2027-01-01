@@ -1,4 +1,10 @@
 {
+  "reterraforged.gui.enum.rendermode.watershed": "Bacia hidrográfica",
+  "reterraforged.gui.enum.rendermode.watershed.tooltip": "Relevo, neve e vegetação ao redor do centro. Arraste o mapa e use a roda do mouse para ampliar.",
+  "reterraforged.gui.enum.rendermode.runoff": "Escoamento",
+  "reterraforged.gui.enum.rendermode.runoff.tooltip": "Quanto mais escuro o azul, maior o fluxo acumulado.",
+  "reterraforged.gui.enum.rendermode.forest_potential": "Potencial florestal",
+  "reterraforged.gui.enum.rendermode.forest_potential.tooltip": "O verde indica áreas favoráveis a florestas conforme a umidade, a altitude e a inclinação.",
   "biome.reterraforged.rye_downs": "Rye Downs",
   "biome.reterraforged.bracken_fields": "Bracken Fields",
   "biome.reterraforged.buttercup_vale": "Buttercup Vale",

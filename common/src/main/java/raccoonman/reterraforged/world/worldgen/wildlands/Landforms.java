@@ -35,7 +35,7 @@ public final class Landforms {
 
     public Landforms(long seed, Levels levels, int worldHeight, int level, Headwaters profile) {
         this.uplands = level == 0 ? null : new Uplands(seed, level, worldHeight, profile);
-        network=profile.hiking() ? new TrailNetwork(seed) : null;
+        network=profile.hiking() ? new TrailNetwork(seed,profile.continuousClimate()) : null;
         this.seed = seed;
         this.living = level > 0 && profile.living();
         this.poolScale = level > 0 ? 1 + (level - 1) * 0.013 : 1;
@@ -43,6 +43,8 @@ public final class Landforms {
         this.ceiling = worldHeight - 18;
         this.caldera = profile.trails() ? new Caldera(seed,level,ceiling) : null;
     }
+
+    Hillslope transport(Heightmap map) { return uplands.transport(map); }
 
     Hillslope.Window window(Heightmap map, int x, int z) {
         return uplands.transport(map).window(x,z);

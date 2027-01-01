@@ -64,4 +64,41 @@ class TrailNetworkTest {
         int[] actual=IntStream.range(-64,64).parallel().map(i->signature(net.at(i*SIDE,0,PLAIN))).toArray();
         assertArrayEquals(expected,actual);
     }
+
+    @Test void revisionNineBendsStayConnected() {
+        int longest=0;
+        for(int seed=0;seed<128;seed++){
+            var net=new TrailNetwork(seed,true);
+            var p=net.at(-SIDE,0,PLAIN);
+            var east=net.at(0,0,PLAIN);
+            assertEquals(4,p.links());
+            assertEquals(p.pass(1),east.pass(3));
+            assertTrue(p.path(-1,p.pass(1)) && east.path(0,p.pass(1)));
+            var seen=new BitSet();
+            var queue=new ArrayDeque<Integer>();
+            queue.add(p.pass(0));
+            while(!queue.isEmpty()) {
+                int k=queue.remove();
+                if(k<0||k>=SIDE*SIDE||seen.get(k)||!p.path(k%SIDE-SIDE,k/SIDE))continue;
+                seen.set(k);
+                if(k%SIDE>0)queue.add(k-1);
+                if(k%SIDE<SIDE-1)queue.add(k+1);
+                queue.add(k+SIDE);
+                queue.add(k-SIDE);
+            }
+            for(int z=0;z<SIDE;z++){
+                int row=0,col=0;
+                for(int x=0;x<SIDE;x++) {
+                    if(p.path(x-SIDE,z))assertTrue(seen.get(z*SIDE+x),"disconnected seed "+seed);
+                    row=p.path(x-SIDE,z)?row+1:0;
+                    col=p.path(z-SIDE,x)?col+1:0;
+                    longest=Math.max(longest,Math.max(row,col));
+                }
+            }
+        }
+        assertTrue(longest<40,"longest axis run "+longest);
+        var saddle=new TrailNetwork(64,true).at(0,0,(x,z)->x==48 && z!=144?170:100);
+        assertTrue(saddle.path(48,144));
+        for(int z=0;z<SIDE;z++)if(Math.abs(z-144)>2)assertFalse(saddle.path(48,z));
+    }
 }

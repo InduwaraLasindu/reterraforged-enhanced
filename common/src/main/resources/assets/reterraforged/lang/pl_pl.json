@@ -1,4 +1,10 @@
 {
+  "reterraforged.gui.enum.rendermode.watershed": "Zlewnia",
+  "reterraforged.gui.enum.rendermode.watershed.tooltip": "Rzeźba terenu, śnieg i roślinność wokół środka mapy. Przeciągnij mapę i użyj kółka do powiększania.",
+  "reterraforged.gui.enum.rendermode.runoff": "Spływ",
+  "reterraforged.gui.enum.rendermode.runoff.tooltip": "Ciemniejszy niebieski oznacza większy skumulowany przepływ.",
+  "reterraforged.gui.enum.rendermode.forest_potential": "Potencjał leśny",
+  "reterraforged.gui.enum.rendermode.forest_potential.tooltip": "Zieleń wskazuje obszary sprzyjające lasom na podstawie wilgotności, nachylenia i wysokości.",
   "biome.reterraforged.rye_downs": "Rye Downs",
   "biome.reterraforged.bracken_fields": "Bracken Fields",
   "biome.reterraforged.buttercup_vale": "Buttercup Vale",

@@ -1,4 +1,10 @@
 {
+  "reterraforged.gui.enum.rendermode.watershed": "Водосбор",
+  "reterraforged.gui.enum.rendermode.watershed.tooltip": "Рельеф, снег и растительность у центра карты. Перетащите карту для перемещения, используйте колесо для масштаба.",
+  "reterraforged.gui.enum.rendermode.runoff": "Сток",
+  "reterraforged.gui.enum.rendermode.runoff.tooltip": "Чем темнее синий цвет, тем больше накопленный сток.",
+  "reterraforged.gui.enum.rendermode.forest_potential": "Лесной потенциал",
+  "reterraforged.gui.enum.rendermode.forest_potential.tooltip": "Зелёный показывает условия для роста леса с учётом влаги, высоты и уклона.",
   "biome.reterraforged.rye_downs": "Rye Downs",
   "biome.reterraforged.bracken_fields": "Bracken Fields",
   "biome.reterraforged.buttercup_vale": "Buttercup Vale",

@@ -79,6 +79,7 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	private static final Map<Screen, Map<Class<?>, Map<String, DefaultValue>>> DEFAULTS = new WeakHashMap<>();
 	private CycleButton<RenderMode> renderMode;
 	private ValueButton<Integer> seed;
+    private int mapFactor=3;
 	@Nullable
 	private Preview preview;
 	protected final PresetEntry preset;
@@ -468,7 +469,11 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 			RTFCommon.LOGGER.error("Could not clear the generator caches for the preview", e);
 		}
 
-		this.renderMode = PresetWidgets.createCycle(ImmutableList.copyOf(RenderMode.values()), this.renderMode != null ? this.renderMode.getValue() : RenderMode.BIOME_TYPE, Optional.empty(), (button, value) -> {
+		var misc = this.preset.getPreset().miscellaneous();
+        var modes = java.util.Arrays.stream(RenderMode.values())
+            .filter(m -> !m.planned() || (misc.epic() && misc.headwaters.continuousClimate())).toList();
+        RenderMode selected = this.renderMode == null ? RenderMode.BIOME_TYPE : this.renderMode.getValue();
+        this.renderMode = PresetWidgets.createCycle(ImmutableList.copyOf(modes), modes.contains(selected) ? selected : RenderMode.BIOME_TYPE, Optional.empty(), (button, value) -> {
 			this.regenerate();
 		}, RenderMode::name);
 		this.seed = PresetWidgets.createRandomButton(RTFTranslationKeys.GUI_BUTTON_SEED, (int) this.screen.getSettings().options().seed(), (i) -> {
@@ -481,6 +486,13 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 
 		this.right.addWidget(this.renderMode);
 		this.right.addWidget(this.seed);
+        if(modes.contains(RenderMode.WATERSHED)) {
+            this.right.addWidget(PresetWidgets.createCycle(List.of(2,3,4),this.mapFactor,Optional.empty(),
+                (button,value)->{
+                    this.mapFactor=value;
+                    if(this.renderMode.getValue().planned()) this.regenerate();
+                }, value -> "Plan • "+(16<<value)+" px"));
+        }
 		this.right.addWidget(this.preview);
 		this.searchBox = this.createSearchBox();
 	}
@@ -511,6 +523,7 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	// was still drawn to the end on the background threads
 	private static final class Job {
 		private volatile boolean cancelled;
+        private volatile int progress = -1;
 		@Nullable
 		private volatile CompletableFuture<Tile> tile;
 
@@ -551,6 +564,8 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	    
 	    private int offsetX = PresetEditorPage.this.screen.previewOffsetX, offsetZ = PresetEditorPage.this.screen.previewOffsetZ;
 	    private boolean clicked = false;
+        private long revealStart;
+        private boolean revealed;
 	    private int clickOffsetX, clickOffsetZ;
 	    private int zoomValue = PresetEditorPage.this.screen.previewZoom;
 	    private int generation;
@@ -573,14 +588,16 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 
 	    public void regenerate() {
 			this.dirty = true;
+            if(this.job!=null && this.job.progress>=0) this.job.cancelled=true;
 	    }
 	    
 	    private void pollPicture() {
 			if(this.pending != null && this.pending.isDone()) {
 				try {
-					this.show(this.pending.join());
+					Drawn result=this.pending.join();
+                    if(!this.dirty) this.show(result);
 				} catch (RuntimeException e) {
-					RTFCommon.LOGGER.error("Could not draw the preset preview", e);
+					if(!this.dirty) RTFCommon.LOGGER.error("Could not draw the preset preview", e);
 				}
 				this.pending = null;
 				this.job = null;
@@ -593,14 +610,16 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 				RegistryAccess.Frozen registries = settings.worldgenLoadContext();
 				int seed = GeneratorContext.terrainSeed(settings.options().seed(), edited);
 				RenderMode mode = PresetEditorPage.this.renderMode.getValue();
-				int x = this.offsetX, z = this.offsetZ, zoom = this.getZoom();
+				int factor=mode.planned()?PresetEditorPage.this.mapFactor:FACTOR;
+                int x=this.offsetX, z=this.offsetZ, zoom=this.getZoom()<<(FACTOR-factor);
 				Job job = new Job();
-				this.job = job;
-				this.pending = CompletableFuture.supplyAsync(() -> draw(job, edited, registries, seed, x, z, zoom, mode), Util.backgroundExecutor());
+				if(mode.planned()) job.progress=0;
+                this.job = job;
+				this.pending = CompletableFuture.supplyAsync(() -> draw(job, edited, registries, seed, x, z, zoom, mode, factor), Util.backgroundExecutor());
 			}
 	    }
 	    
-	    private static Drawn draw(Job job, Preset edited, RegistryAccess.Frozen registries, int seed, int centerX, int centerZ, int zoom, RenderMode renderMode) {
+	    private static Drawn draw(Job job, Preset edited, RegistryAccess.Frozen registries, int seed, int offsetX, int offsetZ, int zoom, RenderMode renderMode,int factor) {
 	        job.check();
 	        HolderLookup.Provider provider = edited.buildPatch(registries);
 	        HolderGetter<Preset> presets = provider.lookupOrThrow(RTFRegistries.PRESET);
@@ -609,9 +628,23 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	        WorldSettings.Properties properties = preset.world().properties;
 	        
 	        job.check();
-	        GeneratorContext generatorContext = GeneratorContext.makeUncached(preset, noises, seed, FACTOR, 0, PerformanceConfig.makeDefault().batchCount());
+	        GeneratorContext generatorContext = GeneratorContext.makeUncached(preset, noises, seed, factor, 0, Math.min(1<<factor, PerformanceConfig.makeDefault().batchCount()));
 	        job.check();
-	        Tile tile = job.join(generatorContext.generator.generateZoomed(centerX, centerZ, zoom, false));
+	        boolean planned=renderMode.planned() && preset.miscellaneous().headwaters.continuousClimate()
+                && preset.miscellaneous().epic() && generatorContext.generator.getHeightmap().landforms()!=null;
+            var origin=planned ? properties.spawnType.getSearchCenter(generatorContext) : net.minecraft.core.BlockPos.ZERO;
+            int centerX=origin.getX()+offsetX,centerZ=origin.getZ()+offsetZ;
+            if(planned) {
+                raccoonman.reterraforged.world.worldgen.wildlands.DrainagePlan.attach(
+                    generatorContext,true,centerX,centerZ,rows -> {
+                        job.check();
+                        job.progress=rows*25/64;
+                    });
+            }
+            job.check();
+            Tile tile = job.join(planned ? generatorContext.generator.generatePreview(centerX,centerZ,zoom,
+                () -> job.cancelled, percent -> job.progress=25+percent*65/100)
+                : generatorContext.generator.generateZoomed(centerX, centerZ, zoom, false));
 	        job.check();
 	        Levels levels = new Levels(properties.terrainScaler(), properties.seaLevel);
 	        int topY = properties.worldHeight - 1;
@@ -621,10 +654,17 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	        int[] colors = new int[width * width];
 	        int[] hash = { 1 };
 	        tile.iterate((cell, x, z) -> {
-	            if (x < stroke || z < stroke || x >= width - stroke || z >= width - stroke) {
+	            if(planned && x==0) {
+                    job.check();
+                    job.progress=90+z*10/width;
+                }
+                if (x < stroke || z < stroke || x >= width - stroke || z >= width - stroke) {
 	                colors[z * width + x] = Color.BLACK.getRGB();
 	            } else {
-	                int color = ARGB.fromABGR(renderMode.getColor(cell, levels, topY));
+	                int color = planned ? WatershedColors.color(tile,generatorContext.generator.getHeightmap(),cell,x,z,
+                        centerX+(x-width/2)*zoom,centerZ+(z-width/2)*zoom,zoom,seed,
+                        preset.miscellaneous().snowLine.height,topY,renderMode)
+                        : ARGB.fromABGR(renderMode.getColor(cell, levels, topY));
 	                colors[z * width + x] = color;
 	                hash[0] = hash[0] * 31 + color;
 	            }
@@ -645,12 +685,16 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 			int width = this.tile.getBlockSize().size();
 			NativeImage pixels = this.texture.pixels();
 			int[] colors = drawn.colors();
-			for(int z = 0; z < width; z++) {
-				for(int x = 0; x < width; x++) {
-					pixels.setPixel(x, z, colors[z * width + x]);
+			for(int z=0;z<SIZE;z++) {
+                for(int x=0;x<SIZE;x++) {
+                    pixels.setPixel(x,z,colors[(z*width/SIZE)*width+x*width/SIZE]);
 				}
 			}
 			this.texture.upload();
+            if(!this.revealed && PresetEditorPage.this.renderMode.getValue().planned()) {
+                this.revealed=true;
+                this.revealStart=System.nanoTime();
+            }
 			this.generation++;
 			this.hash = drawn.hash();
 	    }
@@ -686,9 +730,19 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	        int y = this.getY();
 	        
 	        this.height = this.getWidth(); // ensure height equals width for click area
-	        this.texture.draw(guiGraphics, x, y, this.width, this.height);
+	        int inset=revealInset();
+            guiGraphics.enableScissor(x,y,x+this.width,y+this.height);
+            try {
+                this.texture.draw(guiGraphics,x-inset,y-inset,this.width+2*inset,this.height+2*inset);
+            } finally {
+                guiGraphics.disableScissor();
+            }
 
-	        this.updateLegend(mx, my);
+	        if(this.job!=null && this.job.progress>=0) {
+                guiGraphics.fill(x,y,x+this.width,y+3,0xff192a34);
+                guiGraphics.fill(x,y,x+this.width*this.job.progress/100,y+3,0xff56d9bb);
+            }
+            this.updateLegend(mx, my);
 
 	        this.renderLegend(guiGraphics, mx, my, this.legendLabels, this.legendValues, x, y + this.width, 10, 0xFFFFFFFF);
 	    }
@@ -706,7 +760,8 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	    @Override
 	    protected void onDrag(MouseButtonEvent event, double dragX, double dragY) {
 	        int zoom = getZoom();
-	        double blocksPerPixel = zoom; // preview size = 256
+	        this.revealStart=0;
+            double blocksPerPixel = zoom * (double) SIZE / Math.max(1,this.width);
 	        offsetX -= dragX * blocksPerPixel;
 	        offsetZ -= dragY * blocksPerPixel;
 	        PresetEditorPage.this.screen.previewOffsetX = offsetX;
@@ -729,7 +784,7 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	            // Treat as click: copy coordinates if hoveredCoords is not empty
 	            if (updateLegend((int) mouseX, (int) mouseY) && !hoveredCoords.isEmpty()) {
 	                playDownSound(Minecraft.getInstance().getSoundManager());
-	                PresetEditorPage.this.screen.minecraft.keyboardHandler.setClipboard(hoveredCoords);
+	                Minecraft.getInstance().keyboardHandler.setClipboard(hoveredCoords);
 	            }
 	        }
 	        // Otherwise, drag already applied in onDrag, nothing more to do
@@ -783,10 +838,11 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	            int height = Math.max(1, this.tile.getBlockSize().size() * zoom);
 	            this.legendValues[0] = width + "x" + height;
 	            if (mx >= left && mx <= left + size && my >= top && my <= top + size) {
-	                float fx = (mx - left) / size;
-	                float fz = (my - top) / size;
-	                int ix = NoiseUtil.round(fx * this.tile.getBlockSize().size());
-	                int iz = NoiseUtil.round(fz * this.tile.getBlockSize().size());
+	                int inset=revealInset();
+                    float fx = (mx-left+inset)/(size+2*inset);
+	                float fz = (my-top+inset)/(size+2*inset);
+	                int ix=Math.min(this.tile.getBlockSize().size()-1,(int)(fx*this.tile.getBlockSize().size()));
+	                int iz=Math.min(this.tile.getBlockSize().size()-1,(int)(fz*this.tile.getBlockSize().size()));
 	                Cell cell = this.tile.lookup(ix, iz);
 	                this.legendValues[1] = getTerrainName(cell);
 	                int y = this.levels != null ? this.levels.scale(cell.height) : 0;
@@ -808,7 +864,7 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	    }
 
 	    private float getLegendScale() {
-	        int index = PresetEditorPage.this.screen.minecraft.options.guiScale().get() - 1;
+	        int index = Minecraft.getInstance().options.guiScale().get() - 1;
 	        if (index < 0 || index >= LEGEND_SCALES.length) {
 	            // index=-1 == GuiScale(AUTO) which is the same as GuiScale(4)
 	            // values above 4 don't exist but who knows what mods might try set it to
@@ -853,7 +909,13 @@ public abstract class PresetEditorPage extends BisectedPage<PresetConfigScreen, 
 	        }
 	    }
 	
-	    private int getZoom() {
+	    private int revealInset() {
+            if(this.revealStart==0)return 0;
+            double t=Math.clamp((System.nanoTime()-this.revealStart)/750_000_000.0,0,1);
+            return (int)Math.round(this.width*.65*(1-t)*(1-t));
+        }
+
+        private int getZoom() {
 	        return NoiseUtil.round(1.5F * (101 - (float) this.zoomValue));
 	    }
 	

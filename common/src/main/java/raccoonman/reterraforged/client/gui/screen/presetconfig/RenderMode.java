@@ -112,7 +112,12 @@ public enum RenderMode {
             float brightness = 0.8F;
             return rgba(cell.terrain.getRenderHue(), saturation, brightness);
         }
-    };
+    },
+    WATERSHED, RUNOFF, FOREST_POTENTIAL;
+
+    public boolean planned() {
+        return this==WATERSHED || this==RUNOFF || this==FOREST_POTENTIAL;
+    }
 
     // topY: the world's top. Terrain above it (cut flat there in the world) is magenta in every mode (#12)
     public int getColor(Cell cell, Levels levels, int topY) {
@@ -135,7 +140,9 @@ public enum RenderMode {
         return getColor(cell, levels, scale, bias);
     }
 
-    public abstract int getColor(Cell cell, Levels levels, float scale, float bias);
+    public int getColor(Cell cell, Levels levels, float scale, float bias) {
+        return BIOME_TYPE.getColor(cell,levels,scale,bias);
+    }
 
     public boolean handlesWater() {
         return false;

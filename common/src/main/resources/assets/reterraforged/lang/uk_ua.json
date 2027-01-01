@@ -1,4 +1,10 @@
 {
+  "reterraforged.gui.enum.rendermode.watershed": "Водозбір",
+  "reterraforged.gui.enum.rendermode.watershed.tooltip": "Рельєф, сніг і рослинність у центрі карти. Перетягуйте карту та змінюйте масштаб коліщатком.",
+  "reterraforged.gui.enum.rendermode.runoff": "Стік",
+  "reterraforged.gui.enum.rendermode.runoff.tooltip": "Темніший синій колір означає більший накопичений стік.",
+  "reterraforged.gui.enum.rendermode.forest_potential": "Лісовий потенціал",
+  "reterraforged.gui.enum.rendermode.forest_potential.tooltip": "Зелений показує придатність для лісу за вологістю, висотою та нахилом.",
   "biome.reterraforged.rye_downs": "Rye Downs",
   "biome.reterraforged.bracken_fields": "Bracken Fields",
   "biome.reterraforged.buttercup_vale": "Buttercup Vale",

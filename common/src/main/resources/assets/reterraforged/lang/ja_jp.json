@@ -1,4 +1,10 @@
 {
+  "reterraforged.gui.enum.rendermode.watershed": "流域",
+  "reterraforged.gui.enum.rendermode.watershed.tooltip": "地図の中心付近の地形、雪、植生を表示します。ドラッグで移動し、ホイールで拡大・縮小します。",
+  "reterraforged.gui.enum.rendermode.runoff": "流出量",
+  "reterraforged.gui.enum.rendermode.runoff.tooltip": "青が濃いほど集まる水の量が多くなります。",
+  "reterraforged.gui.enum.rendermode.forest_potential": "森林適性",
+  "reterraforged.gui.enum.rendermode.forest_potential.tooltip": "湿度、標高、傾斜から推定した森林の育ちやすさを緑で示します。",
   "biome.reterraforged.rye_downs": "Rye Downs",
   "biome.reterraforged.bracken_fields": "Bracken Fields",
   "biome.reterraforged.buttercup_vale": "Buttercup Vale",

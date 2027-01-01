@@ -25,6 +25,7 @@ public final class WildSurface {
     private final Function<BlockPos, Holder<Biome>> biomes;
     private final BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
     private final Landforms.Basin lake;
+    private final Cascade cascade;
     private final TrailNetwork.Plan route;
     private final Caverns caves;
     private final boolean epic;
@@ -68,6 +69,7 @@ public final class WildSurface {
         int ox = cp.getBlockX(0), oz = cp.getBlockZ(0);
         route=map.landforms().route(map,ox,oz);
         lake = map.landforms().basin(map, ox, oz);
+        cascade = profile.continuousClimate() ? Cascade.forBasin(lake) : null;
         epic = ctx.preset.miscellaneous().epic();
         level = ctx.preset.miscellaneous().epicScale;
         snow = ctx.preset.miscellaneous().snowLine;
@@ -207,8 +209,14 @@ public final class WildSurface {
         if (profile.trails()) bed=TrailRelief.bed(water,distance,bed);
         else if (distance > 1.01) bed = Math.max(water + 1, bed);
         if (epic && distance < 0.80) bed = Math.min(water - 2, bed);
+        boolean falling = false;
+        if (cascade != null && cascade.along(x,z)>=Cascade.LIP) {
+            bed = cascade.bed(x,z,bed);
+            water -= Cascade.DROP;
+            falling = cascade.falls(x,z);
+        }
         // The inside of the shoreline has a sealed two-block liner, even over a vanilla cave.
-        for (int k = profile.trails() ? Math.min(bed - 2,water - 4) : bed - 2; k <= Math.max(y, Math.max(water, bed)); k++) {
+        for (int k = profile.trails() ? Math.min(bed - 2,water - 4) : bed - 2; k <= Math.max(y, Math.max(lake.water(), bed)); k++) {
             BlockState old = read(k);
             if (!old.isAir() && !ground(old) && !old.is(WATER) && !old.is(SNOW)
                     && !(profile.trails() && (old.is(BlockTags.DIRT) || old.is(ICE) || old.is(PACKED_ICE)))) continue;
@@ -216,6 +224,10 @@ public final class WildSurface {
             else if (k == bed) set(k, bed > water + 1 && cell.gradient < 0.4 ? GRASS_BLOCK
                 : epic ? shore(x, z, bed - water, noise(seed + 82, x, z, 24), true)
                 : Strata.TARN.pick(key, seed, x, k, z));
+            else if (falling && k>water && k<=lake.water()) {
+                chunk.setBlockState(p.setY(k), WATER.defaultBlockState().setValue(
+                    net.minecraft.world.level.block.LiquidBlock.LEVEL, 8));
+            }
             else set(k, k <= water ? WATER : AIR);
         }
     }

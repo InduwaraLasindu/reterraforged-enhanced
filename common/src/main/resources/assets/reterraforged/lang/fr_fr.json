@@ -1,4 +1,10 @@
 {
+  "reterraforged.gui.enum.rendermode.watershed": "Bassin versant",
+  "reterraforged.gui.enum.rendermode.watershed.tooltip": "Relief, neige et végétation autour du centre. Faites glisser la carte et zoomez avec la molette.",
+  "reterraforged.gui.enum.rendermode.runoff": "Ruissellement",
+  "reterraforged.gui.enum.rendermode.runoff.tooltip": "Plus le bleu est foncé, plus le débit cumulé est élevé.",
+  "reterraforged.gui.enum.rendermode.forest_potential": "Potentiel forestier",
+  "reterraforged.gui.enum.rendermode.forest_potential.tooltip": "Le vert indique les zones propices aux arbres selon l’humidité, la pente et l’altitude.",
   "biome.reterraforged.rye_downs": "Rye Downs",
   "biome.reterraforged.bracken_fields": "Bracken Fields",
   "biome.reterraforged.buttercup_vale": "Buttercup Vale",

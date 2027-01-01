@@ -33,6 +33,7 @@ public final class GeneratorContext {
         this.generator = new TileGenerator(Heightmap.make(this), new WorldFilters(this), tileSize, tileBorder, batchCount);
         this.cache = cached ? new TileCache(tileSize, queue, this.generator) : null;
         this.lookup = new WorldLookup(this);
+        if(cached) raccoonman.reterraforged.world.worldgen.wildlands.DrainagePlan.attach(this,false,0,0,ignored -> {});
     }
 
     // the int seed of a world's terrain: its low 32 bits, as before; with the full seed a seed that does not fit in an int
