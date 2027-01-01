@@ -15,10 +15,50 @@ public class SeamSurvey {
         if(args.length>0) WildlandsPreset.applyScale(p,1);
         var provider=new RegistrySetBuilder().add(RTFRegistries.NOISE,c->PresetNoiseData.bootstrap(p,c))
                 .build(RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY));
-        int seed=args.length>0?387367203:20261013;
+        String mode=args.length==0?"original":args[0];
+        int seed=switch(mode) {
+            case "residual" -> 1729903059;
+            case "ocean" -> 387367203;
+            case "corner","original" -> 20261013;
+            default -> throw new IllegalArgumentException(mode);
+        };
         var ctx=GeneratorContext.makeCached(p,provider.lookupOrThrow(RTFRegistries.NOISE),seed,3,4,false);
         var map=ctx.generator.getHeightmap();
-        if(args.length>0) {
+        if(mode.equals("residual")) {
+            int x=-23815,z=165559;
+            var here=ClimateWindows.sample(map,x,z);
+            double worst=0;
+            for(int axis=0;axis<2;axis++) {
+                var prev=ClimateWindows.sample(map,x-axis,z-1+axis);
+                double step=Math.abs(here.wet()-prev.wet());
+                System.out.println("axis="+axis+" delta="+step+" from "+prev+" to "+here);
+                worst=Math.max(step,worst);
+            }
+            if(worst>.006314)throw new AssertionError("Residual increased "+worst);
+            return;
+        }
+        if(mode.equals("corner")) {
+            var tiles=new raccoonman.reterraforged.world.worldgen.densityfunction.tile.Tile[4];
+            for(int k=0;k<4;k++)tiles[k]=ctx.generator.generate(-2+k%2,-2+k/2).join();
+            double height=0;
+            for(int x=-132;x<-124;x++)for(int z=-132;z<-124;z++) {
+                var owner=tiles[(x>=-128?1:0)+(z>=-128?2:0)];
+                var c=owner.lookup(x,z);
+                if(owner.getChunkReader(x>>4,z>>4).getCell(x,z)!=c)throw new AssertionError("chunk lookup");
+                for(var t:tiles) {
+                    int pad=t.getBlockSize().border();
+                    var v=t.getCellRaw(x-t.getBlockX()+pad,z-t.getBlockZ()+pad);
+                    if(v.regionTemperature!=c.regionTemperature || v.regionMoisture!=c.regionMoisture
+                        || v.riverMask!=c.riverMask || v.biomeRegionEdge!=c.biomeRegionEdge)
+                        throw new AssertionError("tile overlap "+x+" "+z+" "+c.regionMoisture+" "+v.regionMoisture);
+                    height=Math.max(height,Math.abs(c.height-v.height));
+                }
+            }
+            System.out.println("corner max normalized height delta="+height);
+            if(height!=0)throw new AssertionError("height mismatch");
+            return;
+        }
+        if(mode.equals("ocean")) {
             for(int x=-96772;x<=-96765;x++) {
                 var left=new Cell(); var right=new Cell();
                 map.applyColumn(left,x,-32260,true);

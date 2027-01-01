@@ -72,4 +72,66 @@ class DrainagePlanTest {
             }
         }
     }
+
+    @Test void overlappingPreviewsShareTheLastDiskSlot() throws Exception {
+        for(int i=0;i<4095;i++)Files.createFile(root.resolve(i+"_90.bin"));
+        var left=make(3,2,0);
+        var right=make(3,2,0);
+        var a=new DrainagePlan(root,left);
+        var b=new DrainagePlan(root,right);
+        var start=new CyclicBarrier(2);
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var first=pool.submit(()->{start.await(); a.prepare(0,0,n->{}); return true;});
+            var second=pool.submit(()->{start.await(); b.prepare(16*right.pitch,0,n->{}); return true;});
+            first.get(30,TimeUnit.SECONDS);
+            second.get(30,TimeUnit.SECONDS);
+        }
+        try(var files=Files.list(root)){assertEquals(4096,files.count());}
+        var reference=make(3,2,0);
+        var reload=new DrainagePlan(root,make(3,2,0));
+        int persisted=0;
+        for(int z=-16;z<16;z++)for(int x=-16;x<32;x++) {
+            var expected=reference.node(x,z);
+            if(x<16)assertEquals(expected,a.lookup(x,z));
+            if(x>=0)assertEquals(expected,b.lookup(x,z));
+            var cached=reload.lookup(x,z);
+            if(cached!=null) {
+                persisted++;
+                assertEquals(expected,cached);
+            }
+        }
+        assertEquals(256,persisted);
+    }
+
+    @Test void forwardRainMatchesRecursiveUpstreamFlow() {
+        // Push each source downstream, independently of the solver's upstream traversal.
+        for(int quality=1;quality<=3;quality++) {
+            var h=make(3,quality,0);
+            double[][] expected=new double[16][16];
+            for(int i=-8-h.steps;i<8+h.steps;i++)for(int j=-8-h.steps;j<8+h.steps;j++) {
+                int x=i,z=j;
+                double lee=Math.tanh((.62*h.height(i-2,j)+.38*h.height(i-5,j-1)-h.height(i,j))/(2.4*h.pitch));
+                double rain=Math.clamp(.5+.32*Field.noise(174381-538,i*h.pitch,j*h.pitch,617)
+                    -.30*lee+.13*Hillslope.hardness(174381,i*h.pitch,j*h.pitch),.04,1);
+                for(int n=0;n<=h.steps;n++) {
+                    if(x>=-8 && x<8 && z>=-8 && z<8)expected[z+8][x+8]+=rain;
+                    int best=4;
+                    double grade=0;
+                    for(int dir=0;dir<9;dir++) {
+                        if(dir==4)continue;
+                        int dx=dir%3-1,dz=dir/3-1;
+                        double g=(h.height(x,z)-h.height(x+dx,z+dz))/Math.hypot(dx,dz);
+                        if(g>grade){best=dir; grade=g;}
+                    }
+                    assertEquals(best,h.direction(x,z));
+                    if(best==4)break;
+                    x+=best%3-1;
+                    z+=best/3-1;
+                    rain*=.92;
+                }
+            }
+            for(int z=0;z<16;z++)for(int x=0;x<16;x++)
+                assertEquals(expected[z][x],h.node(x-8,z-8).flow(),1e-10);
+        }
+    }
 }

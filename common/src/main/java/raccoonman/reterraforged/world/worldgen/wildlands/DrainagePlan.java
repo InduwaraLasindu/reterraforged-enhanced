@@ -5,7 +5,7 @@ import java.nio.file.*;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.HashSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 import java.util.function.IntConsumer;
 import java.util.zip.CRC32C;
@@ -26,7 +26,9 @@ public final class DrainagePlan {
     private final Path directory;
     // One directory snapshot per context. Distant terrain never probes the
     // filesystem on a hot cache miss. Missing tiles use the same solver.
-    private final Set<String> available=new HashSet<>();
+    private static final int MAX_PAGES=4096;
+    private static final Object PUBLISH_LOCK=new Object();
+    private final Set<String> available=ConcurrentHashMap.newKeySet();
     private final Hillslope slopes;
     private final java.util.concurrent.atomic.AtomicReferenceArray<Page> pages =
         new java.util.concurrent.atomic.AtomicReferenceArray<>(64);
@@ -38,7 +40,7 @@ public final class DrainagePlan {
         if(Files.isDirectory(directory)) {
             try(var stream=Files.newDirectoryStream(directory,"*.bin")) {
                 for(Path file:stream) {
-                    if(available.size()>=4096)break;
+                    if(available.size()>=MAX_PAGES)break;
                     available.add(file.getFileName().toString());
                 }
             } catch(IOException | DirectoryIteratorException ignored) {
@@ -162,11 +164,25 @@ public final class DrainagePlan {
             Path tmp=Files.createTempFile(directory,"page-", ".tmp");
             try {
                 Files.write(tmp,b.array());
-                Files.move(tmp,path(p.x,p.z),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-                available.add(path(p.x,p.z).getFileName().toString());
+                Path target=path(p.x,p.z);
+                // Multiple editor jobs can start from the same directory snapshot.
+                // Serialize only admission and publication, never terrain sampling.
+                synchronized(PUBLISH_LOCK) {
+                    if(!Files.exists(target) && full())return;
+                    Files.move(tmp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+                    if(available.size()<MAX_PAGES)available.add(target.getFileName().toString());
+                }
             } finally { Files.deleteIfExists(tmp); }
-        } catch(IOException ignored) {
+        } catch(IOException | DirectoryIteratorException ignored) {
             // Read-only installations keep the exact in-memory solution.
+        }
+    }
+
+    private boolean full() throws IOException {
+        try(var files=Files.newDirectoryStream(directory,"*.bin")) {
+            int count=0;
+            for(Path ignored:files)if(++count>=MAX_PAGES)return true;
+            return false;
         }
     }
 }

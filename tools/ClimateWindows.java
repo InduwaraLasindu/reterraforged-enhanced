@@ -26,7 +26,7 @@ public class ClimateWindows {
         var random=new SplittableRandom(20261013);
         try(var workers=Executors.newFixedThreadPool(3);
             var out=new PrintWriter(args[0])) {
-            out.println("seed,scale,x,z,height,land,heat,wet,river,edge,ns");
+            out.println("seed,scale,x,z,height,y,land,heat,wet,river,edge,ns");
             for(int i=0;i<32;i++) {
                 int seed=i==0?20261013:i==1?174381:random.nextInt();
                 if(args.length==3 && i%Integer.parseInt(args[2])!=Integer.parseInt(args[1])) {
@@ -50,9 +50,13 @@ public class ClimateWindows {
                             long start=System.nanoTime();
                             Column v=sample(map,x,z);
                             long ns=System.nanoTime()-start;
+                            int y=ctx.levels.scale(v.height);
+                            var bounds=p.world().properties;
+                            if(y < -bounds.worldDepth || y >= bounds.worldHeight)
+                                throw new AssertionError("Outside world at "+seed+" "+scale+" "+x+" "+z+" y="+y);
                             if(!Float.isFinite(v.height) || !(v.wet>=0 && v.wet<=1 && v.heat>=0 && v.heat<=1))
                                 throw new AssertionError(seed+" "+scale+" "+x+" "+z+" "+v);
-                            out.println(seed+","+scale+","+x+","+z+","+v.height+","+v.land+","+v.heat+","+v.wet+","+v.river+","+v.edge+","+ns);
+                            out.println(seed+","+scale+","+x+","+z+","+v.height+","+y+","+v.land+","+v.heat+","+v.wet+","+v.river+","+v.edge+","+ns);
                             checks.add(()->{
                                 Column replay=sample(map,x,z);
                                 if(!v.equals(replay))throw new AssertionError(seed+" "+scale+" "+x+" "+z+" "+v+" "+replay);
